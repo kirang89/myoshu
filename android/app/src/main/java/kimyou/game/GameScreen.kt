@@ -29,7 +29,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
@@ -281,30 +280,36 @@ private fun PlayerRow(view: GameView, top: Boolean) {
     }
 }
 
-/** First, previous, where we are, next, latest: Expressive's floating toolbar, under the board. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * First, previous, where we are, next, latest, under the board. A plain row, not a toolbar
+ * container: nothing scrolls behind it, and the screen already has enough filled shapes.
+ */
 @Composable
 private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
-    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-        HorizontalFloatingToolbar(expanded = true) {
-            NavigationButton(R.drawable.ic_first_page, R.string.first_move, navigation.canGoBack) { onShow(0) }
-            NavigationButton(R.drawable.ic_chevron_left, R.string.previous_move, navigation.canGoBack) { onShow(navigation.shown - 1) }
-            val spoken = stringResource(R.string.move_position_spoken, navigation.shown, navigation.latest)
-            Text(
-                stringResource(R.string.move_position, navigation.shown, navigation.latest),
-                style = MaterialTheme.typography.labelLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.CenterVertically)
-                    .padding(horizontal = 8.dp)
-                    .semantics {
-                        contentDescription = spoken
-                        liveRegion = LiveRegionMode.Polite
-                    }
-            )
-            NavigationButton(R.drawable.ic_chevron_right, R.string.next_move, navigation.canGoForward) { onShow(navigation.shown + 1) }
-            NavigationButton(R.drawable.ic_last_page, R.string.latest_move, navigation.canGoForward) { onShow(navigation.latest) }
-        }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        NavigationButton(R.drawable.ic_first_page, R.string.first_move, navigation.canGoBack) { onShow(0) }
+        NavigationButton(R.drawable.ic_chevron_left, R.string.previous_move, navigation.canGoBack) { onShow(navigation.shown - 1) }
+        val spoken = stringResource(R.string.move_position_spoken, navigation.shown, navigation.latest)
+        Text(
+            stringResource(R.string.move_position, navigation.shown, navigation.latest),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            // Wide enough for "Move 999/999", so the arrows stay put as the numbers change.
+            modifier = Modifier
+                .widthIn(min = 112.dp)
+                .semantics {
+                    contentDescription = spoken
+                    liveRegion = LiveRegionMode.Polite
+                }
+        )
+        NavigationButton(R.drawable.ic_chevron_right, R.string.next_move, navigation.canGoForward) { onShow(navigation.shown + 1) }
+        NavigationButton(R.drawable.ic_last_page, R.string.latest_move, navigation.canGoForward) { onShow(navigation.latest) }
     }
 }
 
