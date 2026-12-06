@@ -19,12 +19,14 @@ const actionsOf = (view: GameView): Array<string> => view.actions.map(a => a.act
 
 test('a tap previews the stone; Submit sends it; the server echo clears the preview', async () => {
   const { server, screen, view } = await openGame();
-  assert.equal(view().message, 'Your move.');
+  assert.equal(view().message, '', 'the player line shows whose move it is');
+  assert.equal(view().players.black.toMove, true);
   assert.deepEqual(actionsOf(view()), ['pass', 'resign']);
 
   screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
   assert.deepEqual(view().board?.preview, { x: 4, y: 4, color: 'black' });
   assert.deepEqual(actionsOf(view()), ['submit', 'cancel', 'resign']);
+  assert.equal(view().message, '', 'Submit and Cancel say what a preview needs');
 
   screen.dispatch({ type: 'submit' });
   assert.equal(server.record().moves.length, 1);
@@ -45,7 +47,7 @@ test('an illegal tap says why and keeps the board as it was', async () => {
   const { screen, view } = await openGame(recordOf([{ color: 'black', point: { x: 4, y: 4 } }, { color: 'white', point: { x: 0, y: 0 } }]));
   screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
   assert.equal(view().board?.preview, null);
-  assert.notEqual(view().message, 'Your move.');
+  assert.notEqual(view().message, '', 'the message says why');
   screen.close();
 });
 

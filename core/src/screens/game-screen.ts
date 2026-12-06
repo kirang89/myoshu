@@ -226,8 +226,10 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         if (!mine) {
           return `${record.players[record.nextColor].name} to move.`;
         }
+        // Nothing to say on my turn: the player line shows whose move it is, and the buttons show
+        // what a preview needs (Submit or Cancel).
         if (isMyTurn()) {
-          return preview ? 'Submit to play there, or tap somewhere else.' : 'Your move.';
+          return '';
         }
         return `Waiting for ${record.players[opponentOf(mine)].name}.`;
       case 'scoring':

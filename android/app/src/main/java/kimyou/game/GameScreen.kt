@@ -288,6 +288,7 @@ private fun NavigationButton(icon: Int, label: Int, enabled: Boolean, onClick: (
 
 @Composable
 private fun Message(text: String) {
+    if (text.isEmpty()) return
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,
@@ -299,33 +300,34 @@ private fun Message(text: String) {
     )
 }
 
-/** The core's buttons: the primary one filled and largest, the rest tonal or outlined. */
+/**
+ * The core's buttons, all the same size side by side (Submit and Cancel, Accept and Resume): the
+ * primary one filled, Cancel outlined, the rest tonal.
+ */
 @Composable
 private fun ActionButtons(buttons: List<ActionButton>, press: (ActionButton) -> Unit) {
     if (buttons.isEmpty()) return
+    val height = ButtonDefaults.MediumContainerHeight
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         buttons.forEach { button ->
-            val height = if (button.primary) ButtonDefaults.MediumContainerHeight else ButtonDefaults.MinHeight
             val modifier = Modifier
                 .heightIn(min = height)
-                .weight(if (button.primary) 2f else 1f)
+                .weight(1f)
+            val padding = ButtonDefaults.contentPaddingFor(height)
+            val onClick = { press(button) }
             val label: @Composable () -> Unit = { Text(button.label, style = ButtonDefaults.textStyleFor(height)) }
+            val shapes = ButtonDefaults.shapes()
             when {
-                button.primary -> Button(onClick = {
-                    press(button)
-                }, shapes = ButtonDefaults.shapes(), modifier = modifier, contentPadding = ButtonDefaults.contentPaddingFor(height)) {
-                    label()
-                }
+                button.primary -> Button(onClick = onClick, modifier = modifier, shapes = shapes, contentPadding = padding) { label() }
 
-                button.action == GameAction.CANCEL -> OutlinedButton(onClick = {
-                    press(button)
-                }, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+                button.action == GameAction.CANCEL ->
+                    OutlinedButton(onClick = onClick, modifier = modifier, shapes = shapes, contentPadding = padding) { label() }
 
-                else -> FilledTonalButton(onClick = { press(button) }, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+                else -> FilledTonalButton(onClick = onClick, modifier = modifier, shapes = shapes, contentPadding = padding) { label() }
             }
         }
     }
