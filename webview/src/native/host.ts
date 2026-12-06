@@ -16,12 +16,13 @@ interface NativeLook {
 
 /**
  * The board is drawn over the app's own surface, so the page is transparent. Goban then takes the
- * ink for coordinates and marks from the page's color-scheme, which follows the app's theme.
+ * ink for its marks from the page's color-scheme, which follows the app's theme. No coordinates:
+ * on a phone the board needs the room more.
  */
 function boardLook(lookJson: string): BoardLook {
   const look = JSON.parse(lookJson) as NativeLook;
   document.documentElement.style.colorScheme = look.dark ? 'dark' : 'light';
-  return { style: look.style, background: 'transparent' };
+  return { style: look.style, background: 'transparent', coordinates: false };
 }
 
 /** window.KimyouNative: Kotlin's methods, which take and return strings and numbers only. */

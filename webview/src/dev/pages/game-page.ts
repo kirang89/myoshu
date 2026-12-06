@@ -14,7 +14,7 @@ export function showGamePage(root: HTMLElement, account: Account, gameId: number
   const moves = moveNavigation(move => screen.dispatch({ type: 'show-move', move }));
   root.append(h('header', {}, h('a', { href: '#/' }, '‹ Games'), h('h1', {}, `Game ${gameId}`)), rows.white.element, boardBox, rows.black.element, moves.element, message, actions);
 
-  const board = gobanBoard(boardBox, { style: boardStyle(), background: 'dark' }, `Game ${gameId}`, intent => screen.dispatch(intent));
+  const board = gobanBoard(boardBox, { style: boardStyle(), background: 'dark', coordinates: true }, `Game ${gameId}`, intent => screen.dispatch(intent));
   let shownActions = '';
 
   const stop = screen.subscribe((view: GameView) => {

@@ -6,11 +6,12 @@ import type { Board, Style } from '@kiranpg/goban';
 import { gobanGameOf } from '@core';
 import type { GameIntent, GameView, Point } from '@core';
 
-/** How the board looks: Goban's style, and what's drawn around it. */
+/** How the board looks: Goban's style, what's drawn around it, and whether it has coordinates. */
 export interface BoardLook {
   readonly style: Style;
   /** 'transparent' lets the app's own surface show around the board. */
   readonly background: 'dark' | 'light' | 'transparent';
+  readonly coordinates: boolean;
 }
 
 export interface GobanBoard {
@@ -51,6 +52,7 @@ export function gobanBoard(container: HTMLElement, look: BoardLook, label: strin
       label,
       style: wanted.style,
       background: wanted.background,
+      coordinates: wanted.coordinates,
       navigation: false,
       sound: true,
     });
@@ -79,7 +81,7 @@ export function gobanBoard(container: HTMLElement, look: BoardLook, label: strin
     },
     restyle(next) {
       wanted = next;
-      void board?.configure({ style: next.style, background: next.background });
+      void board?.configure({ style: next.style, background: next.background, coordinates: next.coordinates });
     },
     destroy() {
       destroyed = true;

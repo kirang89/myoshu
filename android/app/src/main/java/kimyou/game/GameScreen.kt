@@ -126,15 +126,17 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions)
                 Column(
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp),
+                        .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     // Not stretched across a tablet in portrait: the board stays a comfortable size.
                     Column(Modifier.widthIn(max = 640.dp)) {
-                        view?.let { PlayerRow(it, top = true) }
+                        val inset = Modifier.padding(horizontal = 16.dp)
+                        view?.let { Box(inset) { PlayerRow(it, top = true) } }
+                        // Edge to edge on a phone, unlike the rest: the board is what the screen is
+                        // for, and on 19x19 every point is a tap target.
                         Board(board, Modifier.fillMaxWidth().aspectRatio(1f))
-                        Controls(view, press, actions, withPlayers = true)
+                        Column(inset) { Controls(view, press, actions, withPlayers = true) }
                     }
                 }
             }
