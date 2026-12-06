@@ -74,7 +74,15 @@ enum class BoardStyle(val wire: String) {
     REALISTIC("realistic")
 }
 
+/**
+ * How the board looks: Goban's style, and whether the app around it is dark. The board is drawn
+ * over the app's own surface, so its coordinates and marks follow the app's theme.
+ */
+data class BoardLook(val style: BoardStyle, val dark: Boolean)
+
 internal object CoreJson {
+    fun look(look: BoardLook): JSONObject = JSONObject().put("style", look.style.wire).put("dark", look.dark)
+
     fun gamesView(json: JSONObject) = GamesView(
         loading = json.optBoolean("loading"),
         message = json.optString("message"),

@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -54,7 +55,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     private var ready = false
     private val waiting = mutableListOf<String>()
     private var gamesOpen = false
-    private var gameOpen: Pair<Long, BoardStyle>? = null
+    private var gameOpen: Pair<Long, BoardLook>? = null
 
     private val webView = MutableStateFlow(newWebView())
 
@@ -77,10 +78,10 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     fun refreshGames() = command("gamesIntent(${quote("""{"type":"refresh"}""")})")
 
-    fun openGame(gameId: Long, style: BoardStyle) {
-        gameOpen = gameId to style
+    fun openGame(gameId: Long, look: BoardLook) {
+        gameOpen = gameId to look
         gameView.value = null
-        command("openGame($gameId, ${quote(look(style))})")
+        command("openGame($gameId, ${quote(CoreJson.look(look).toString())})")
     }
 
     fun closeGame() {
@@ -91,9 +92,9 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     fun send(intent: GameIntent) = command("gameIntent(${quote(CoreJson.intent(intent).toString())})")
 
-    fun restyle(style: BoardStyle) {
-        gameOpen = gameOpen?.copy(second = style)
-        command("restyle(${quote(look(style))})")
+    fun restyle(look: BoardLook) {
+        gameOpen = gameOpen?.copy(second = look)
+        command("restyle(${quote(CoreJson.look(look).toString())})")
     }
 
     /** The session changed (signed in or out): the core connects again with the new token. */
@@ -126,7 +127,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         webView.value = newWebView()
         dead.destroy()
         if (gamesOpen) openGames()
-        gameOpen?.let { (gameId, style) -> openGame(gameId, style) }
+        gameOpen?.let { (gameId, look) -> openGame(gameId, look) }
     }
 
     // JavaScript is the core. Only the app's own assets load (AssetsOnlyClient), so no other page
@@ -134,6 +135,10 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     @SuppressLint("SetJavaScriptEnabled")
     private fun newWebView(): WebView = WebView(context).apply {
         setBackgroundColor(Color.TRANSPARENT)
+        // Fill whatever space the screen gives the board. Without this, Compose's AndroidView gives
+        // it WRAP_CONTENT, and a WebView that wraps its content lays the page out 0px high, so the
+        // page's height: 100% is 0 and the board is clipped away.
+        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         overScrollMode = View.OVER_SCROLL_NEVER
         isVerticalScrollBarEnabled = false
         isHorizontalScrollBarEnabled = false
@@ -215,9 +220,6 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
             .toString()
 
         const val INSTALL_ID = "install_id"
-
-        /** The board is transparent, so the native surface shows around it in either theme. */
-        fun look(style: BoardStyle): String = JSONObject().put("style", style.wire).put("background", "transparent").toString()
 
         /** A string as a JavaScript string literal (JSON's string syntax is JavaScript's). */
         fun quote(text: String): String = JSONObject.quote(text)

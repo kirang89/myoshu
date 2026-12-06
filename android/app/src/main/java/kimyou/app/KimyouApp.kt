@@ -8,9 +8,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import kimyou.BuildConfig
+import kimyou.core.BoardLook
 import kimyou.core.BoardStyle
 import kimyou.core.GameIntent
 import kimyou.design.ThemeChoice
+import kimyou.design.isDark
 import kimyou.game.GameActions
 import kimyou.game.GameScreen
 import kimyou.games.GamesActions
@@ -77,12 +79,14 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
     val view by app.core.game.collectAsStateWithLifecycle()
     val board by app.core.board.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
+    val theme by app.settings.theme.collectAsStateWithLifecycle()
+    val look = BoardLook(style, dark = theme.isDark())
 
     DisposableEffect(gameId) {
-        app.core.openGame(gameId, style)
+        app.core.openGame(gameId, look)
         onDispose { app.core.closeGame() }
     }
-    LaunchedEffect(style) { app.core.restyle(style) }
+    LaunchedEffect(look) { app.core.restyle(look) }
 
     GameScreen(
         gameId = gameId,

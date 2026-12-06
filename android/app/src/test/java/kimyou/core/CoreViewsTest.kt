@@ -76,4 +76,11 @@ class CoreViewsTest {
         assertTrue(MoveNavigation(0, 5).canGoForward)
         assertFalse(MoveNavigation(5, 5).canGoForward)
     }
+
+    @Test
+    fun `the board's look goes out as the page reads it`() {
+        val look = CoreJson.look(BoardLook(BoardStyle.REALISTIC, dark = true))
+        assertEquals("realistic", look.getString("style"))
+        assertTrue(look.getBoolean("dark"))
+    }
 }

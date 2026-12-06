@@ -8,6 +8,22 @@ import type { GameIntent, GameScreen, GameView, GamesIntent, GamesScreen, Platfo
 import { gobanBoard } from '../board/goban-board.ts';
 import type { BoardLook, GobanBoard } from '../board/goban-board.ts';
 
+/** How Kotlin asks for the board to look (CoreJson.look): Goban's style, and whether the app is dark. */
+interface NativeLook {
+  readonly style: BoardLook['style'];
+  readonly dark: boolean;
+}
+
+/**
+ * The board is drawn over the app's own surface, so the page is transparent. Goban then takes the
+ * ink for coordinates and marks from the page's color-scheme, which follows the app's theme.
+ */
+function boardLook(lookJson: string): BoardLook {
+  const look = JSON.parse(lookJson) as NativeLook;
+  document.documentElement.style.colorScheme = look.dark ? 'dark' : 'light';
+  return { style: look.style, background: 'transparent' };
+}
+
 /** window.KimyouNative: Kotlin's methods, which take and return strings and numbers only. */
 export interface NativeBridge {
   getToken(): string;
@@ -78,7 +94,7 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     openGame(gameId, lookJson) {
       closeGame();
       const screen = openGameScreen(account, gameId);
-      const board = gobanBoard(boardContainer, JSON.parse(lookJson) as BoardLook, `Game ${gameId}`, intent => screen.dispatch(intent));
+      const board = gobanBoard(boardContainer, boardLook(lookJson), `Game ${gameId}`, intent => screen.dispatch(intent));
       const stop = screen.subscribe(view => {
         board.show(view);
         bridge.showGame(JSON.stringify(forNative(view)));
@@ -90,7 +106,8 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
       game?.screen.dispatch(JSON.parse(intentJson) as GameIntent);
     },
     restyle(lookJson) {
-      game?.board.restyle(JSON.parse(lookJson) as BoardLook);
+      // Asking for 'transparent' again makes Goban read the page's colours again.
+      game?.board.restyle(boardLook(lookJson));
     },
     reconnect() {
       closeGames();
