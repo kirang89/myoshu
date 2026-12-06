@@ -6,10 +6,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && vite build",
-    "typecheck": "tsc -p tsconfig.json",
+    "build": "npm run typecheck && vite build",
+    "typecheck": "tsc -p core && tsc -p webview",
     "lint": "oxlint",
-    "test": "node --test web/test/*.test.ts",
+    "test": "node --test core/test/*.test.ts",
+    "props": "node --test core/props/*.props.ts",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "engines": {
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@cloudflare/oxlint-config": "0.2.0",
     "@types/node": "24.19.4",
+    "fast-check": "4.11.0",
     "oxlint": "1.95.0",
     "typescript": "7.0.2",
     "vite": "8.4.1"

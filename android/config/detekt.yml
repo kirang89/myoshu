@@ -1,0 +1,14 @@
+# detekt's defaults (buildUponDefaultConfig in `just lint`), with these changes.
+
+style:
+  MaxLineLength:
+    maxLineLength: 140
+  # Constants are named where they mean something; HTTP timeouts and the like read fine inline.
+  MagicNumber:
+    ignorePropertyDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+
+naming:
+  # Test names are sentences in backticks.
+  FunctionNaming:
+    excludes: ['**/test/**']

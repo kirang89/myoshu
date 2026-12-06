@@ -1,6 +1,7 @@
 set positional-arguments
 
 export ANDROID_HOME := env_var_or_default("ANDROID_HOME", "/opt/homebrew/share/android-commandlinetools")
+adb := ANDROID_HOME / "platform-tools/adb"
 
 default:
     @just --list
@@ -9,21 +10,47 @@ default:
 dev:
     npm run dev
 
-# Build the web app into the Android app's assets.
-web:
-    npm run build
+# Lint everything that's fast enough for the pre-commit hook: TypeScript (oxlint), Kotlin (ktlint, detekt).
+lint: lint-ts lint-kotlin
 
-# Lint all the JavaScript and TypeScript with oxlint (run npm install first).
-lint:
+# Lint the TypeScript with oxlint (run npm install first).
+lint-ts:
     npm run lint
 
-# Check the TypeScript types.
+# Lint the Kotlin with ktlint and detekt (brew install ktlint detekt).
+lint-kotlin:
+    cd android && ktlint "app/src/**/*.kt" "*.kts" "app/*.kts"
+    cd android && detekt --input app/src --config config/detekt.yml --build-upon-default-config
+
+# Fix what ktlint can fix in the Kotlin.
+format-kotlin:
+    cd android && ktlint --format "app/src/**/*.kt" "*.kts" "app/*.kts"
+
+# Android Lint: thorough but slow (a Gradle build), so it isn't in the pre-commit hook.
+lint-android:
+    cd android && ./gradlew lint
+
+# Check the TypeScript types: the core (without the DOM) and the WebView renderer.
 typecheck:
     npm run typecheck
 
-# Run the unit tests.
-test:
+# Run the unit tests: the core's in Node, and the Android app's on the JVM (no device needed).
+test: test-core test-android
+
+# Run the core's unit tests.
+test-core:
     npm test
+
+# Run the Android app's unit tests.
+test-android:
+    cd android && ./gradlew testDebugUnitTest
+
+# Run the property tests, 200 runs each by default: just props 5000
+props runs="200":
+    KIMYOU_PROPERTY_RUNS={{runs}} npm run props
+
+# Everything before a pull request: types, lint, unit tests, property tests, Android Lint.
+check: typecheck lint test props lint-android
 
 # Turn on the pre-commit hook, which runs just lint (npm install does this too).
 hooks:
@@ -33,19 +60,19 @@ hooks:
 apk:
     cd android && ./gradlew assembleDebug
 
-# Install the debug APK on the connected phone or emulator and start it.
+# Install the debug APK on the connected phone or emulator, and open it.
 install:
     cd android && ./gradlew installDebug
-    $ANDROID_HOME/platform-tools/adb shell am start -n in.kirang.kimyou/.MainActivity
-
-# Start the emulator made by `just avd`.
-emulator:
-    $ANDROID_HOME/emulator/emulator -avd kimyou &
+    {{adb}} shell am start -n in.kirang.kimyou/kimyou.MainActivity
 
 # Create an emulator (Android 17, arm64) named kimyou.
 avd:
-    $ANDROID_HOME/cmdline-tools/latest/bin/avdmanager create avd -n kimyou -k "system-images;android-37.0;google_apis;arm64-v8a" -d pixel_8
+    avdmanager create avd -n kimyou -k "system-images;android-37.0;google_apis;arm64-v8a" -d pixel_8
+
+# Start the emulator made by just avd.
+emulator:
+    $ANDROID_HOME/emulator/emulator -avd kimyou &
 
 # Show the app's logs, including the WebView's console.
 logs:
-    $ANDROID_HOME/platform-tools/adb logcat -s Kimyou chromium
+    {{adb}} logcat -s Kimyou chromium

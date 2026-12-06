@@ -1,0 +1,92 @@
+// The words the rest of the app uses for a game of Go. Nothing here knows about OGS's formats or
+// about Goban: the OGS adapter translates into these types, and rules.ts works out positions.
+
+export type Color = 'black' | 'white';
+
+export function opponentOf(color: Color): Color {
+  return color === 'black' ? 'white' : 'black';
+}
+
+/** An intersection, counted from the top-left corner, starting at 0. */
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+export function samePoint(a: Point, b: Point): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+export interface Stone extends Point {
+  readonly color: Color;
+}
+
+/**
+ * A stone placed, or a pass (point null), by one color. Setup and handicap stones are moves too,
+ * placed before the game proper, so a whole game is one list and each entry says whose it is.
+ */
+export interface Move {
+  readonly color: Color;
+  readonly point: Point | null;
+}
+
+export interface Player {
+  readonly id: number;
+  readonly name: string;
+}
+
+/** Territory counting (Japanese, Korean) or area counting (Chinese, AGA and the rest). */
+export type ScoringMethod = 'territory' | 'area';
+
+/** 'scoring' is the stone removal phase after two passes, while the players agree on dead stones. */
+export type Phase = 'playing' | 'scoring' | 'finished';
+
+export interface GameResult {
+  /** Null when the server reports no winner, such as for an annulled game. */
+  readonly winner: Color | null;
+  /** As OGS words it: 'Resignation', 'Timeout', '3.5 points'… */
+  readonly reason: string;
+}
+
+/** Everything known about a game, at one moment. Records are never changed; a new event makes a new record. */
+export interface GameRecord {
+  readonly id: number;
+  readonly name: string;
+  /** The board is size × size. */
+  readonly size: number;
+  readonly komi: number;
+  readonly scoring: ScoringMethod;
+  readonly players: Readonly<Record<Color, Player>>;
+  /** Setup stones first (setupMoves of them), then the game's moves in order. */
+  readonly moves: ReadonlyArray<Move>;
+  readonly setupMoves: number;
+  readonly phase: Phase;
+  /** Stones marked dead while scoring, and in a game finished by scoring. */
+  readonly deadStones: ReadonlyArray<Point>;
+  /** The color whose turn it is once every move is played. */
+  readonly nextColor: Color;
+  readonly result: GameResult | null;
+}
+
+/** A game in the list of my games: enough to show it and say whose move it is. */
+export interface GameSummary {
+  readonly id: number;
+  readonly name: string;
+  readonly size: number;
+  readonly players: Readonly<Record<Color, Player>>;
+  readonly phase: Phase;
+  /** The id of the player to move; null if the server didn't say. */
+  readonly playerToMove: number | null;
+}
+
+export function colorOfPlayer(record: GameRecord, playerId: number): Color | null {
+  if (record.players.black.id === playerId) {
+    return 'black';
+  }
+  return record.players.white.id === playerId ? 'white' : null;
+}
+
+/** Moves played in the game proper, not counting setup stones. */
+export function moveNumber(record: GameRecord): number {
+  return record.moves.length - record.setupMoves;
+}

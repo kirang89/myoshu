@@ -1,0 +1,10 @@
+{
+  // The core has no DOM: leaving it out of lib makes any use of document or window a type error,
+  // which keeps the core runnable behind a native renderer.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["es2024"],
+    "types": ["node"]
+  },
+  "include": ["src", "test", "props"]
+}

@@ -1,17 +1,19 @@
 #!/bin/sh
-# Lint all the JavaScript and TypeScript before each commit (about a third of a second).
-# This lints the working tree, so unstaged changes are checked too.
+# Lint the TypeScript (oxlint) and the Kotlin (ktlint, detekt) before each commit: about two and
+# a half seconds in all. This lints the working tree, so unstaged changes are checked too. Android
+# Lint is slower and runs on demand: just lint-android.
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
 
-if ! command -v just >/dev/null 2>&1; then
-    echo "pre-commit: just is not installed." >&2
+missing() {
+    echo "pre-commit: $1 is not installed. $2" >&2
     exit 1
-fi
-if [ ! -x node_modules/.bin/oxlint ]; then
-    echo "pre-commit: oxlint is not installed. Run npm install first." >&2
-    exit 1
-fi
+}
+
+command -v just >/dev/null 2>&1 || missing just "brew install just"
+[ -x node_modules/.bin/oxlint ] || missing oxlint "Run npm install first."
+command -v ktlint >/dev/null 2>&1 || missing ktlint "brew install ktlint"
+command -v detekt >/dev/null 2>&1 || missing detekt "brew install detekt"
 
 exec just lint

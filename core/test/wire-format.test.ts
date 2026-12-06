@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { clockFrom, decodePoints, encodePoints, recordFromGameData, scoringFor, summaryFrom } from '../src/ogs/wire-format.ts';
+import type { WireGameData } from '../src/ogs/wire-format.ts';
+
+function gameData(overrides: Partial<WireGameData>): WireGameData {
+  return {
+    game_id: 1,
+    width: 9,
+    height: 9,
+    rules: 'japanese',
+    komi: 6.5,
+    moves: [],
+    phase: 'play',
+    black_player_id: 10,
+    white_player_id: 20,
+    players: { black: { id: 10, username: 'b' }, white: { id: 20, username: 'w' } },
+    ...overrides,
+  };
+}
+
+test('points are letter pairs, and passes decode to nothing', () => {
+  assert.equal(encodePoints([{ x: 3, y: 3 }, { x: 18, y: 0 }]), 'ddsa');
+  assert.deepEqual(decodePoints('..dd'), [{ x: 3, y: 3 }]);
+});
+
+test('Japanese and Korean rules count territory; the others count area', () => {
+  assert.equal(scoringFor('Korean'), 'territory');
+  assert.equal(scoringFor('aga'), 'area');
+});
+
+test('moves alternate from Black, and a pass is a move with no point', () => {
+  const record = recordFromGameData(gameData({ moves: [[2, 2, 0], [-1, -1, 0], [3, 3, 0]] }));
+  assert.deepEqual(
+    record.moves.map(m => m.color),
+    ['black', 'white', 'black'],
+  );
+  assert.equal(record.moves[1]?.point, null);
+  assert.equal(record.nextColor, 'white');
+});
+
+test('a fixed handicap arrives as setup stones, and White moves first', () => {
+  const record = recordFromGameData(gameData({ handicap: 2, initial_state: { black: 'ccgg' }, initial_player: 'white', moves: [[4, 4, 0]] }));
+  assert.equal(record.setupMoves, 2);
+  assert.deepEqual(
+    record.moves.map(m => m.color),
+    ['black', 'black', 'white'],
+  );
+  assert.equal(record.nextColor, 'black');
+});
+
+test('with free handicap placement Black places the stones, skipping old placement passes', () => {
+  const record = recordFromGameData(
+    gameData({ rules: 'chinese', handicap: 2, free_handicap_placement: true, moves: [[2, 2, 0], [-1, -1, 0], [6, 6, 0], [4, 4, 0]] }),
+  );
+  assert.deepEqual(
+    record.moves.map(m => m.color),
+    ['black', 'black', 'white'],
+  );
+});
+
+test('a finished game says who won and how', () => {
+  const record = recordFromGameData(gameData({ phase: 'finished', winner: 20, outcome: 'Resignation' }));
+  assert.deepEqual(record.result, { winner: 'white', reason: 'Resignation' });
+});
+
+test('clocks: byo-yomi, a paused clock, and simple time from the expiration', () => {
+  const clock = clockFrom({
+    current_player: 10,
+    black_player_id: 10,
+    white_player_id: 20,
+    last_move: 1000,
+    black_time: { thinking_time: 30, periods: 5, period_time: 10 },
+    white_time: { thinking_time: 60 },
+  });
+  assert.equal(clock.running, 'black');
+  assert.deepEqual(clock.times.black, { system: 'byo-yomi', seconds: 30, periods: 5, periodSeconds: 10 });
+  assert.deepEqual(clock.times.white, { system: 'main', seconds: 60 });
+  assert.equal(clockFrom({ current_player: 10, black_player_id: 10, white_player_id: 20, last_move: 0, pause: { paused: true } }).running, null);
+  const simple = clockFrom({ current_player: 20, black_player_id: 10, white_player_id: 20, last_move: 1000, expiration: 31_000, white_time: 99 });
+  assert.deepEqual(simple.times.white, { system: 'per-move', seconds: 30 });
+});
+
+test('a game summary finds whose move it is in either shape OGS sends', () => {
+  const players = { black: { id: 1, username: 'a' }, white: { id: 2, username: 'b' } };
+  assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, player_to_move: 2 }).playerToMove, 2);
+  assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, json: { clock: { current_player: 1 } } }).playerToMove, 1);
+});
