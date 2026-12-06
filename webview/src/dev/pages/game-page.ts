@@ -1,8 +1,8 @@
 import { openGameScreen } from '@core';
-import type { Account, Color, GameView, PlayerLine } from '@core';
+import type { Account, Color, GameView, MoveNavigation, PlayerLine } from '@core';
 import { boardStyle } from '../board-style.ts';
 import { actionButton, h } from '../dom.ts';
-import { gobanBoard } from '../goban-board.ts';
+import { gobanBoard } from '../../board/goban-board.ts';
 
 /** One game: White's line, the board, Black's line, the message and the screen's buttons. */
 export function showGamePage(root: HTMLElement, account: Account, gameId: number): () => void {
@@ -11,9 +11,10 @@ export function showGamePage(root: HTMLElement, account: Account, gameId: number
   const boardBox = h('div', { class: 'board' });
   const message = h('p', { class: 'status' });
   const actions = h('div', { class: 'actions' });
-  root.append(h('header', {}, h('a', { href: '#/' }, '‹ Games'), h('h1', {}, `Game ${gameId}`)), rows.white.element, boardBox, rows.black.element, message, actions);
+  const moves = moveNavigation(move => screen.dispatch({ type: 'show-move', move }));
+  root.append(h('header', {}, h('a', { href: '#/' }, '‹ Games'), h('h1', {}, `Game ${gameId}`)), rows.white.element, boardBox, rows.black.element, moves.element, message, actions);
 
-  const board = gobanBoard(boardBox, boardStyle(), `Game ${gameId}`, intent => screen.dispatch(intent));
+  const board = gobanBoard(boardBox, { style: boardStyle(), background: 'dark' }, `Game ${gameId}`, intent => screen.dispatch(intent));
   let shownActions = '';
 
   const stop = screen.subscribe((view: GameView) => {
@@ -21,6 +22,7 @@ export function showGamePage(root: HTMLElement, account: Account, gameId: number
       rows[color].show(view.players[color], color);
     }
     board.show(view);
+    moves.show(view.navigation);
     message.textContent = view.message;
     // Rebuilt only when the buttons change, so a button waiting for its second tap stays armed
     // while the clocks tick.
@@ -35,6 +37,33 @@ export function showGamePage(root: HTMLElement, account: Account, gameId: number
     stop();
     screen.close();
     board.destroy();
+  };
+}
+
+/** First, previous, the move shown, next, last. */
+interface MoveNavigationRow {
+  readonly element: HTMLElement;
+  show(navigation: MoveNavigation | null): void;
+}
+
+function moveNavigation(showMove: (move: number) => void): MoveNavigationRow {
+  let current: MoveNavigation | null = null;
+  const go = (pick: (n: MoveNavigation) => number) => () => current && showMove(pick(current));
+  const first = h('button', { type: 'button', onclick: go(() => 0) }, '⏮');
+  const previous = h('button', { type: 'button', onclick: go(n => n.shown - 1) }, '◀');
+  const position = h('span', { class: 'position' });
+  const next = h('button', { type: 'button', onclick: go(n => n.shown + 1) }, '▶');
+  const last = h('button', { type: 'button', onclick: go(n => n.latest) }, '⏭');
+  const element = h('div', { class: 'moves' }, first, previous, position, next, last);
+  return {
+    element,
+    show(navigation) {
+      current = navigation;
+      element.hidden = navigation === null;
+      position.textContent = navigation ? `${navigation.shown} / ${navigation.latest}` : '';
+      first.disabled = previous.disabled = !navigation || navigation.shown === 0;
+      next.disabled = last.disabled = !navigation || navigation.shown === navigation.latest;
+    },
   };
 }
 

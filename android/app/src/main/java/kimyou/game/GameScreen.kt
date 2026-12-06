@@ -1,0 +1,359 @@
+package kimyou.game
+
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import kimyou.R
+import kimyou.core.ActionButton
+import kimyou.core.GameAction
+import kimyou.core.GameIntent
+import kimyou.core.GameView
+import kimyou.core.MoveNavigation
+import kimyou.core.PlayerLine
+import kimyou.core.StoneColor
+import kimyou.design.ConfirmDialog
+import kimyou.design.Stone
+
+/** What the game screen can ask for. */
+interface GameActions {
+    fun send(intent: GameIntent)
+
+    fun openOnOgs()
+
+    fun back()
+}
+
+/**
+ * One game. The board is the core's WebView, drawn by Goban; everything around it is native and
+ * comes from the core's view: the players and clocks, the move navigation, the message, and the
+ * buttons. Resign is in the overflow menu, away from the buttons used every move.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions) {
+    var confirming by remember { mutableStateOf<ActionButton?>(null) }
+    val press = { button: ActionButton ->
+        if (button.confirm != null) confirming = button else actions.send(GameIntent.Press(button.action))
+    }
+    val resign = view?.actions?.firstOrNull { it.action == GameAction.RESIGN }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(title(gameId, view), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = actions::back) {
+                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = { OverflowMenu(resign, onResign = { resign?.let(press) }, onOpenOnOgs = actions::openOnOgs) }
+            )
+        }
+    ) { padding ->
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .padding(padding)
+        ) {
+            // Wide and short (a phone on its side, a tablet, a foldable open): board beside the rest.
+            val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
+            if (twoPanes) {
+                Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Board(board, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                    Column(
+                        Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Controls(view, press, actions)
+                    }
+                }
+            } else {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Not stretched across a tablet in portrait: the board stays a comfortable size.
+                    Column(Modifier.widthIn(max = 640.dp)) {
+                        view?.let { PlayerRow(it, top = true) }
+                        Board(board, Modifier.fillMaxWidth().aspectRatio(1f))
+                        Controls(view, press, actions, withPlayers = true)
+                    }
+                }
+            }
+        }
+    }
+
+    confirming?.let { button ->
+        val confirm = button.confirm ?: return@let
+        ConfirmDialog(
+            title = confirm.title,
+            text = confirm.text,
+            confirmLabel = confirm.confirmLabel,
+            destructive = button.destructive,
+            onConfirm = { actions.send(GameIntent.Press(button.action)) },
+            onDismiss = { confirming = null }
+        )
+    }
+}
+
+@Composable
+private fun title(gameId: Long, view: GameView?): String {
+    val opponent = view?.let { opponentLine(it).name }.orEmpty()
+    return if (opponent.isEmpty()) stringResource(R.string.game_title_loading, gameId) else stringResource(R.string.game_title, opponent)
+}
+
+/** The players, top and bottom: me at the bottom, nearest the buttons; when watching, Black. */
+private fun bottomColor(view: GameView): StoneColor = view.myColor ?: StoneColor.BLACK
+
+private fun opponentLine(view: GameView): PlayerLine = view.player(
+    if (bottomColor(view) ==
+        StoneColor.BLACK
+    ) {
+        StoneColor.WHITE
+    } else {
+        StoneColor.BLACK
+    }
+)
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ColumnScope.Controls(view: GameView?, press: (ActionButton) -> Unit, actions: GameActions, withPlayers: Boolean = false) {
+    if (view == null || !view.loaded) {
+        Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                if (view?.message.isNullOrEmpty() || view?.message?.endsWith("…") == true) LoadingIndicator()
+                view?.message?.let { Message(it) }
+            }
+        }
+        return
+    }
+    if (withPlayers) {
+        PlayerRow(view, top = false)
+    } else {
+        PlayerRow(view, top = true)
+        PlayerRow(view, top = false)
+    }
+    view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
+    Message(view.message)
+    ActionButtons(view.actions.filter { it.action != GameAction.RESIGN }, press)
+    Spacer(Modifier.size(16.dp))
+}
+
+/** The WebView with the board. A new WebView can replace it (if Android killed the old one's renderer). */
+@Composable
+private fun Board(board: View, modifier: Modifier) {
+    val label = stringResource(R.string.game_board_label)
+    key(board) {
+        AndroidView(
+            factory = {
+                // The same view moves between screens and replacements; it can only have one parent.
+                (board.parent as? ViewGroup)?.removeView(board)
+                board
+            },
+            onRelease = { (it.parent as? ViewGroup)?.removeView(it) },
+            modifier = modifier.semantics { contentDescription = label }
+        )
+    }
+}
+
+@Composable
+private fun PlayerRow(view: GameView, top: Boolean) {
+    val color = if (top) {
+        if (bottomColor(view) == StoneColor.BLACK) StoneColor.WHITE else StoneColor.BLACK
+    } else {
+        bottomColor(view)
+    }
+    val line = view.player(color)
+    val background by animateColorAsState(
+        if (line.toMove) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        label = "to move"
+    )
+    val toMove = stringResource(R.string.to_move)
+    Surface(
+        color = background,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .semantics(mergeDescendants = true) {}
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Stone(black = color == StoneColor.BLACK, size = 24.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                line.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (line.toMove) {
+                Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Spacer(Modifier.width(12.dp))
+            }
+            if (line.clock.isNotEmpty()) {
+                Text(line.clock, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
+            }
+        }
+    }
+}
+
+/** First, previous, where we are, next, latest: Expressive's floating toolbar, under the board. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+        HorizontalFloatingToolbar(expanded = true) {
+            NavigationButton(R.drawable.ic_first_page, R.string.first_move, navigation.canGoBack) { onShow(0) }
+            NavigationButton(R.drawable.ic_chevron_left, R.string.previous_move, navigation.canGoBack) { onShow(navigation.shown - 1) }
+            Text(
+                stringResource(R.string.move_position, navigation.shown, navigation.latest),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .padding(horizontal = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            NavigationButton(R.drawable.ic_chevron_right, R.string.next_move, navigation.canGoForward) { onShow(navigation.shown + 1) }
+            NavigationButton(R.drawable.ic_last_page, R.string.latest_move, navigation.canGoForward) { onShow(navigation.latest) }
+        }
+    }
+}
+
+@Composable
+private fun NavigationButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> Unit) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(painterResource(icon), contentDescription = stringResource(label))
+    }
+}
+
+@Composable
+private fun Message(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
+    )
+}
+
+/** The core's buttons: the primary one filled and largest, the rest tonal or outlined. */
+@Composable
+private fun ActionButtons(buttons: List<ActionButton>, press: (ActionButton) -> Unit) {
+    if (buttons.isEmpty()) return
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        buttons.forEach { button ->
+            val height = if (button.primary) ButtonDefaults.MediumContainerHeight else ButtonDefaults.MinHeight
+            val modifier = Modifier
+                .heightIn(min = height)
+                .weight(if (button.primary) 2f else 1f)
+            val label: @Composable () -> Unit = { Text(button.label, style = ButtonDefaults.textStyleFor(height)) }
+            when {
+                button.primary -> Button(onClick = {
+                    press(button)
+                }, shapes = ButtonDefaults.shapes(), modifier = modifier, contentPadding = ButtonDefaults.contentPaddingFor(height)) {
+                    label()
+                }
+
+                button.action == GameAction.CANCEL -> OutlinedButton(onClick = {
+                    press(button)
+                }, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+
+                else -> FilledTonalButton(onClick = { press(button) }, shapes = ButtonDefaults.shapes(), modifier = modifier) { label() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverflowMenu(resign: ActionButton?, onResign: () -> Unit, onOpenOnOgs: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.open_on_ogs)) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) },
+                onClick = {
+                    open = false
+                    onOpenOnOgs()
+                }
+            )
+            if (resign != null) {
+                DropdownMenuItem(
+                    text = { Text(resign.label, color = MaterialTheme.colorScheme.error) },
+                    onClick = {
+                        open = false
+                        onResign()
+                    }
+                )
+            }
+        }
+    }
+}

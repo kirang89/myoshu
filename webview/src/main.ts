@@ -1,33 +1,19 @@
-// The WebView renderer's entry point. Pages, by URL hash: #/ (my games), #/game/<id>, #/settings.
-// Each page returns a function that tears it down. The Android app opens #/game/<id> when a
-// notification is tapped.
-import { createAccount } from '@core';
-import { showGamePage } from './pages/game-page.ts';
-import { showGamesPage } from './pages/games-page.ts';
-import { showSettingsPage } from './pages/settings-page.ts';
-import { webPlatform } from './platform.ts';
+// The page's entry point. Inside the Android app (window.KimyouNative is there) it hosts the core
+// for the native UI and draws only the board. In a desktop browser, for development, it loads the
+// dev renderer instead: plain HTML pages over the same core.
+import { startNativeHost } from './native/host.ts';
+import './native/host.css';
 
-const root = document.querySelector<HTMLElement>('#app');
+const root = document.querySelector<HTMLElement>('#root');
 if (!root) {
-  throw new Error('index.html needs a #app element.');
+  throw new Error('index.html needs a #root element.');
 }
-const app = root;
-const account = createAccount(webPlatform());
-let teardown: (() => void) | null = null;
+const container = root;
 
-function showPage(): void {
-  teardown?.();
-  app.replaceChildren();
-  const path = location.hash.replace(/^#/, '') || '/';
-  const gameId = /^\/game\/(\d+)$/.exec(path)?.[1];
-  if (!account.hasToken() || path === '/settings') {
-    teardown = showSettingsPage(app, account);
-  } else if (gameId) {
-    teardown = showGamePage(app, account, Number(gameId));
-  } else {
-    teardown = showGamesPage(app, account);
-  }
+if (window.KimyouNative) {
+  document.documentElement.dataset.host = 'native';
+  startNativeHost(window.KimyouNative, container);
+} else {
+  const { startDevApp } = await import('./dev/app.ts');
+  startDevApp(container);
 }
-
-addEventListener('hashchange', showPage);
-showPage();

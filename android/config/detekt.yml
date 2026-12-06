@@ -4,11 +4,38 @@ style:
   MaxLineLength:
     maxLineLength: 140
   # Constants are named where they mean something; HTTP timeouts and the like read fine inline.
+  # Composables draw: their sizes and offsets are layout, not magic.
   MagicNumber:
     ignorePropertyDeclaration: true
     ignoreCompanionObjectPropertyDeclaration: true
+    ignoreAnnotated: ['Composable']
+  ThrowsCount:
+    max: 3
 
 naming:
-  # Test names are sentences in backticks.
+  # Composables are named like classes (Compose's convention); test names are sentences in backticks.
   FunctionNaming:
+    ignoreAnnotated: ['Composable']
     excludes: ['**/test/**']
+  # A screen's file holds the screen and the small types it takes (its state, its actions).
+  MatchingDeclarationName:
+    active: false
+
+complexity:
+  # A composable is as long as its layout; split where a part has a name, not to meet a count.
+  LongMethod:
+    ignoreAnnotated: ['Composable']
+  LongParameterList:
+    ignoreDefaultParameters: true
+    ignoreAnnotated: ['Composable']
+  # Deep modules (few public functions hiding a lot) have many private helpers; count only what
+  # callers see.
+  TooManyFunctions:
+    ignorePrivate: true
+    thresholdInFiles: 15
+    thresholdInClasses: 15
+
+exceptions:
+  # Some exceptions are outcomes (a refused grant, being offline); name them `expected`.
+  SwallowedException:
+    allowedExceptionNameRegex: '_|(ignore|expected).*'

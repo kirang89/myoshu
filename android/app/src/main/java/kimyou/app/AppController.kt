@@ -1,0 +1,146 @@
+package kimyou.app
+
+import android.content.Context
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.content.edit
+import kimyou.account.Account
+import kimyou.account.SignInOutcome
+import kimyou.account.SignedInUser
+import kimyou.core.CoreHost
+import kimyou.core.CoreSession
+import kimyou.settings.AppSettings
+import kimyou.signin.SignInState
+import kimyou.turns.TurnCheckWorker
+import kimyou.turns.TurnNotifications
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/** The app's screens, as keys on the back stack. */
+sealed interface Screen {
+    data object SignIn : Screen
+
+    data object Games : Screen
+
+    data class Game(val id: Long) : Screen
+
+    data object Settings : Screen
+}
+
+/**
+ * Ties the domains together, so none of them knows the others: the account says who's signed in,
+ * and this keeps the core's connection, the background turn check, the notifications and the back
+ * stack in line with it. Screens get their state from here and send their actions here.
+ */
+class AppController(private val context: Context, private val scope: CoroutineScope) {
+    val account = Account.get(context)
+    val settings = AppSettings(context)
+    val notifications = TurnNotifications(context)
+    val core = CoreHost(
+        context,
+        object : CoreSession {
+            override fun accessToken(): String = account.accessTokenBlocking()
+
+            override fun tokenRefused() = account.sessionRefused()
+        }
+    )
+
+    private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private var applied: SignedInUser? = null
+
+    val backStack = mutableStateListOf<Screen>(if (account.user.value == null) Screen.SignIn else Screen.Games)
+
+    var signIn by mutableStateOf(SignInState(available = account.canSignIn))
+        private set
+
+    /** Whether to ask, on the games screen, to turn notifications on. */
+    var askForNotifications by mutableStateOf(false)
+        private set
+
+    init {
+        applied = account.user.value
+        if (applied != null) startSession()
+        refreshNotificationPrompt()
+        scope.launch {
+            account.user.collect { user ->
+                if (user?.id != applied?.id) {
+                    applied = user
+                    if (user != null) signedIn() else signedOut()
+                }
+            }
+        }
+    }
+
+    fun beginSignIn(): Uri {
+        signIn = signIn.copy(error = null)
+        return account.beginSignIn()
+    }
+
+    /** The redirect from OGS, or null if the person closed the browser. */
+    fun finishSignIn(redirect: Uri?) {
+        scope.launch {
+            signIn = signIn.copy(working = true, error = null)
+            val outcome = account.finishSignIn(redirect)
+            signIn = signIn.copy(working = false, error = (outcome as? SignInOutcome.Failed)?.reason)
+        }
+    }
+
+    fun signOut() {
+        scope.launch { account.signOut() }
+    }
+
+    fun openGame(gameId: Long) {
+        if (account.user.value == null || backStack.lastOrNull() == Screen.Game(gameId)) return
+        backStack.removeAll { it is Screen.Game }
+        backStack += Screen.Game(gameId)
+    }
+
+    fun openSettings() {
+        if (backStack.lastOrNull() != Screen.Settings) backStack += Screen.Settings
+    }
+
+    fun back() {
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+    }
+
+    fun notificationPermissionAnswered() {
+        prefs.edit { putBoolean(NOTIFICATIONS_ASKED, true) }
+        refreshNotificationPrompt()
+    }
+
+    fun dismissNotificationPrompt() = notificationPermissionAnswered()
+
+    fun refreshNotificationPrompt() {
+        askForNotifications = !notifications.allowed && !prefs.getBoolean(NOTIFICATIONS_ASKED, false)
+    }
+
+    fun destroy() = core.destroy()
+
+    private fun startSession() {
+        core.openGames()
+        TurnCheckWorker.schedule(context)
+    }
+
+    private fun signedIn() {
+        core.reconnect()
+        startSession()
+        backStack.clear()
+        backStack += Screen.Games
+    }
+
+    private fun signedOut() {
+        core.closeGames()
+        core.reconnect()
+        TurnCheckWorker.cancel(context)
+        notifications.removeAll()
+        backStack.clear()
+        backStack += Screen.SignIn
+    }
+
+    private companion object {
+        const val NOTIFICATIONS_ASKED = "notifications_asked"
+    }
+}

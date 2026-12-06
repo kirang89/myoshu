@@ -70,16 +70,15 @@ export interface OgsConnection {
 export async function signIn(platform: Platform): Promise<OgsConnection> {
   const token = platform.readToken();
   if (!token) {
-    throw new SignInError('no-token', 'No OGS token yet. Paste one in Settings.');
+    throw new SignInError('no-token', 'Not signed in to OGS.');
   }
   const rest = restClient(token);
   const config = await rest<{ user?: { id: number; username: string; anonymous?: boolean }; user_jwt?: string }>('ui/config');
   // OGS answers an unknown token as it would a guest, rather than refusing it.
   if (!config.user || config.user.anonymous || !config.user_jwt) {
-    throw new SignInError('token-refused', 'OGS did not recognise the token (it treated you as a guest). Paste a fresh one.');
+    throw new SignInError('token-refused', 'OGS treated the sign-in as a guest. Sign in again.');
   }
   const me: Player = { id: config.user.id, name: config.user.username };
-  platform.rememberUserId(me.id);
   return new Connection(me, rest, openSocket(platform, config.user_jwt));
 }
 
@@ -94,7 +93,7 @@ function restClient(token: string): RestClient {
       throw new SignInError('server-error', "Can't reach OGS. Check the connection.");
     }
     if (response.status === 401 || response.status === 403) {
-      throw new SignInError('token-refused', 'OGS refused the token. Paste a new one in Settings.');
+      throw new SignInError('token-refused', 'OGS refused the sign-in. Sign in again.');
     }
     if (!response.ok) {
       throw new SignInError('server-error', `OGS answered ${response.status} for ${path}.`);

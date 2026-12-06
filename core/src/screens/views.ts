@@ -3,7 +3,7 @@
 // the same page (the WebView) or across a bridge (a native Android UI).
 //
 // Renderers decide nothing about the game: what's legal, what a tap means while scoring, which
-// buttons exist and what they say all come from the screen.
+// buttons exist, what they say and what they ask before acting all come from the screen.
 import type { Color, GameRecord, Point, Stone } from '../game/game-record.ts';
 import type { Position } from '../game/rules.ts';
 
@@ -43,13 +43,24 @@ export interface GameView {
   readonly players: Readonly<Record<Color, PlayerLine>>;
   /** My color in this game, or null when watching. */
   readonly myColor: Color | null;
-  /** Null until the game has loaded, or when it can't be shown (the message says why). */
+  /** The board as it should be drawn. Null until the game has loaded, or when it can't be shown (the message says why). */
   readonly board: BoardView | null;
-  /** The game itself, for a renderer that rebuilds it (the WebView rebuilds it as a Goban game). */
+  /**
+   * The game as the board shows it, up to the shown move, for a renderer that rebuilds it (the
+   * WebView rebuilds it as a Goban game). Null when board is.
+   */
   readonly record: GameRecord | null;
+  /** Which move the board shows. Null when board is. */
+  readonly navigation: MoveNavigation | null;
   readonly message: string;
   /** The buttons to show, in order. */
   readonly actions: ReadonlyArray<ActionButton>;
+}
+
+/** Stepping through the game: the board shows the position after `shown` of `latest` moves. */
+export interface MoveNavigation {
+  readonly shown: number;
+  readonly latest: number;
 }
 
 export interface PlayerLine {
@@ -69,9 +80,23 @@ export type GameAction = 'submit' | 'cancel' | 'pass' | 'resign' | 'accept-score
 export interface ActionButton {
   readonly action: GameAction;
   readonly label: string;
-  /** For actions that can't be taken back: the label to show while waiting for a second tap. */
-  readonly confirmLabel: string | null;
+  /** For actions that can't be taken back: what to ask before taking it. */
+  readonly confirm: Confirmation | null;
+  /** The one action that matters most right now; at most one button has it. */
   readonly primary: boolean;
+  /** Ends the game or gives something up, for a renderer that marks such actions (Resign). */
+  readonly destructive: boolean;
 }
 
-export type GameIntent = { readonly type: 'tap'; readonly point: Point } | { readonly type: GameAction };
+export interface Confirmation {
+  readonly title: string;
+  readonly text: string;
+  /** The label of the button that goes ahead. */
+  readonly confirmLabel: string;
+}
+
+export type GameIntent =
+  | { readonly type: 'tap'; readonly point: Point }
+  | { readonly type: GameAction }
+  /** Show the position after this many moves; the latest move number goes back to following the game. */
+  | { readonly type: 'show-move'; readonly move: number };

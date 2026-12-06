@@ -17,8 +17,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 }
 
 /**
- * A button for one of a screen's actions. An action with a confirm label asks again: the first
- * tap shows that label for three seconds, and a second tap within them runs the action.
+ * A button for one of a screen's actions. An action that asks first takes a second tap: the first
+ * shows the confirmation's title for three seconds, and a second tap within them runs the action.
  */
 export function actionButton(button: ActionButton, run: () => void): HTMLButtonElement {
   const element = h('button', { type: 'button', class: button.primary ? 'primary' : '' }, button.label);
@@ -30,8 +30,8 @@ export function actionButton(button: ActionButton, run: () => void): HTMLButtonE
     element.classList.remove('armed');
   };
   element.addEventListener('click', () => {
-    if (button.confirmLabel !== null && armed === undefined) {
-      element.textContent = button.confirmLabel;
+    if (button.confirm !== null && armed === undefined) {
+      element.textContent = `${button.confirm.title} Tap again.`;
       element.classList.add('armed');
       armed = setTimeout(disarm, 3000);
       return;

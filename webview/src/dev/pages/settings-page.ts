@@ -1,7 +1,7 @@
 import type { Account } from '@core';
 import { boardStyle, setBoardStyle } from '../board-style.ts';
+import type { DevPlatform } from '../dev-platform.ts';
 import { h } from '../dom.ts';
-import { runningInApp } from '../platform.ts';
 
 const TOKEN_HELP = `Register a Public app at online-go.com/oauth2/applications/ with the
 "Resource owner password-based" grant, then run:
@@ -14,14 +14,16 @@ curl -s https://online-go.com/oauth2/token/ \\
 and paste the access_token here. It lasts 30 days.`;
 
 /** The OGS token, and how boards look. */
-export function showSettingsPage(root: HTMLElement, account: Account): () => void {
+export function showSettingsPage(root: HTMLElement, account: Account, platform: DevPlatform): () => void {
   const token = h('textarea', { rows: 3, placeholder: 'OGS access token', spellcheck: false });
   const status = h('p', { class: 'status' });
   const save = h('button', { type: 'button', class: 'primary' }, 'Save and check');
   save.addEventListener('click', async () => {
     status.textContent = 'Checking…';
     try {
-      const me = await account.useToken(token.value);
+      platform.saveToken(token.value);
+      account.reconnect();
+      const { me } = await account.connection();
       status.textContent = `Signed in as ${me.name}.`;
       location.hash = '#/';
     } catch (error) {
@@ -37,7 +39,7 @@ export function showSettingsPage(root: HTMLElement, account: Account): () => voi
     h('header', {}, account.hasToken() ? h('a', { href: '#/' }, '‹ Games') : '', h('h1', {}, 'Settings')),
     h('section', { class: 'panel' }, h('label', { class: 'panel' }, 'OGS token', token), save, status, h('pre', { class: 'help' }, TOKEN_HELP)),
     h('section', { class: 'panel' }, h('label', { class: 'panel' }, 'Board style', style)),
-    h('p', { class: 'muted' }, runningInApp() ? 'Running in the Android app.' : 'Running in a browser: the token is kept in localStorage.'),
+    h('p', { class: 'muted' }, 'Development page: the token is kept in localStorage. The Android app signs in with OGS instead.'),
   );
   return () => {};
 }

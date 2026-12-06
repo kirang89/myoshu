@@ -63,7 +63,7 @@ apk:
 # Install the debug APK on the connected phone or emulator, and open it.
 install:
     cd android && ./gradlew installDebug
-    {{adb}} shell am start -n in.kirang.kimyou/kimyou.MainActivity
+    {{adb}} shell am start -n in.kirang.kimyou/kimyou.app.MainActivity
 
 # Create an emulator (Android 17, arm64) named kimyou.
 avd:

@@ -1,0 +1,28 @@
+/* The page in the Android app is only the board: the native UI around it draws the rest, so the
+   page is transparent and the board fills it. */
+html[data-host='native'],
+html[data-host='native'] body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+html[data-host='native'] #root {
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+
+html[data-host='native'] #root > * {
+  width: 100%;
+}
+
+/* Goban's line under the board (the count while scoring, the result): the native UI shows the
+   core's message instead. .goban-info is Goban's own class, not public API, so check this after
+   upgrading Goban. */
+html[data-host='native'] .goban-info {
+  display: none;
+}

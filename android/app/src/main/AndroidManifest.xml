@@ -5,6 +5,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- Sign-in opens in a browser's Auth Tab or Custom Tab; this lets the app find one. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+
     <!-- Backups are off so the OGS token isn't copied off the device: data_extraction_rules.xml for
          Android 12 and later, backup_rules.xml before. enableOnBackInvokedCallback turns on
          predictive back on Android 13 and later (tools:targetApi). -->
@@ -19,16 +26,25 @@
         android:theme="@style/Theme.Kimyou"
         tools:targetApi="33">
 
-        <!-- singleTop, so tapping a notification while the app is open reaches onNewIntent.
-             The WebView handles rotation and size changes itself instead of being recreated. -->
+        <!-- singleTask, so a notification or the sign-in redirect brings back the one instance (to
+             onNewIntent) instead of stacking another. The app handles rotation, resizing and
+             light/dark changes itself (Compose redraws), so the WebView isn't rebuilt. -->
         <activity
-            android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:name=".app.MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:launchMode="singleTask">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- OGS's sign-in redirect, for browsers without Auth Tab (which fall back to a Custom
+                 Tab, so the redirect arrives as an intent). Must match OgsOAuth.REDIRECT_SCHEME. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="in.kirang.kimyou" />
             </intent-filter>
         </activity>
     </application>

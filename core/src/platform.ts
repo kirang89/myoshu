@@ -1,13 +1,13 @@
 /**
- * What the core needs from the app around it. The WebView implements it over the Android bridge
- * (or localStorage in a desktop browser); a native host would implement the same.
+ * What the core needs from the app around it. The host owns signing in: it gets, keeps and renews
+ * the OGS token, and the core only reads it. The Android app implements this over the WebView's
+ * bridge; a desktop browser during development implements it over localStorage.
  */
 export interface Platform {
-  /** The OGS access token, or '' before one is saved. */
+  /** The current OGS access token, or '' when nobody is signed in. */
   readToken(): string;
-  saveToken(token: string): void;
-  /** Tells the host whose turn to look for when it checks games in the background. */
-  rememberUserId(id: number): void;
+  /** OGS refused the token, so the person has to sign in again. */
+  tokenRefused(): void;
   /** A stable id for this install, which OGS asks for when the socket logs in. */
   deviceId(): string;
   appVersion(): string;

@@ -90,3 +90,24 @@ export function colorOfPlayer(record: GameRecord, playerId: number): Color | nul
 export function moveNumber(record: GameRecord): number {
   return record.moves.length - record.setupMoves;
 }
+
+/**
+ * The record as it stood after move `move` (setup stones always included), for looking back
+ * through a game. The whole record from its last move on. Earlier positions are always in play:
+ * the scoring and result of the whole game don't apply to them.
+ */
+export function recordUpTo(record: GameRecord, move: number): GameRecord {
+  if (move >= moveNumber(record)) {
+    return record;
+  }
+  const end = record.setupMoves + Math.max(0, move);
+  return {
+    ...record,
+    moves: record.moves.slice(0, end),
+    phase: 'playing',
+    deadStones: [],
+    result: null,
+    // Whoever played the move that came next.
+    nextColor: record.moves[end]?.color ?? record.nextColor,
+  };
+}

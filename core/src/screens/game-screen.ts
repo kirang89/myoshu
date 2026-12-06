@@ -1,12 +1,13 @@
 // One game as a screen. It owns the rules of interaction: a tap previews a stone only on my turn
 // and only where it's legal, Submit sends the previewed stone, a tap while scoring marks a whole
-// group, and the board always shows the server's record plus at most one previewed stone.
+// group, and the board shows the server's record plus at most one previewed stone, or an earlier
+// position when the person steps back through the game.
 import type { Account } from '../account.ts';
 import { clockText } from '../game/clock.ts';
 import type { GameClock } from '../game/clock.ts';
-import { colorOfPlayer, opponentOf, samePoint } from '../game/game-record.ts';
+import { colorOfPlayer, moveNumber, opponentOf, recordUpTo, samePoint } from '../game/game-record.ts';
 import type { Color, GameRecord, Player, Point } from '../game/game-record.ts';
-import { groupAt, isSupportedSize, legalityOf, positionOf } from '../game/rules.ts';
+import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../game/rules.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
 import type { ActionButton, BoardView, GameIntent, GameView, PlayerLine, Screen } from './views.ts';
 
@@ -20,12 +21,24 @@ export interface GameScreenOptions {
 }
 
 const BUTTONS = {
-  submit: { action: 'submit', label: 'Submit', confirmLabel: null, primary: true },
-  cancel: { action: 'cancel', label: 'Cancel', confirmLabel: null, primary: false },
-  pass: { action: 'pass', label: 'Pass', confirmLabel: 'Tap again to pass', primary: false },
-  resign: { action: 'resign', label: 'Resign', confirmLabel: 'Tap again to resign', primary: false },
-  acceptScore: { action: 'accept-score', label: 'Accept score', confirmLabel: null, primary: true },
-  resumePlay: { action: 'resume-play', label: 'Resume play', confirmLabel: null, primary: false },
+  submit: { action: 'submit', label: 'Submit', confirm: null, primary: true, destructive: false },
+  cancel: { action: 'cancel', label: 'Cancel', confirm: null, primary: false, destructive: false },
+  pass: {
+    action: 'pass',
+    label: 'Pass',
+    confirm: { title: 'Pass?', text: 'If your opponent passes too, the game moves on to scoring.', confirmLabel: 'Pass' },
+    primary: false,
+    destructive: false,
+  },
+  resign: {
+    action: 'resign',
+    label: 'Resign',
+    confirm: { title: 'Resign this game?', text: 'Your opponent wins. This can’t be undone.', confirmLabel: 'Resign' },
+    primary: false,
+    destructive: true,
+  },
+  acceptScore: { action: 'accept-score', label: 'Accept score', confirm: null, primary: true, destructive: false },
+  resumePlay: { action: 'resume-play', label: 'Resume play', confirm: null, primary: false, destructive: false },
 } as const satisfies Record<string, ActionButton>;
 
 export function openGameScreen(account: Account, gameId: number, options: GameScreenOptions = {}): GameScreen {
@@ -36,6 +49,10 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   let record: GameRecord | null = null;
   let clock: GameClock | null = null;
   let preview: Point | null = null;
+  /** The move the board shows when stepping back through the game; null follows the latest. */
+  let shownMove: number | null = null;
+  /** The record up to shownMove, kept so the clock's ticks don't replay it. */
+  let shown: { record: GameRecord; move: number; upTo: GameRecord } | null = null;
   /** Something to say that overrides the usual line: a refusal, "Sending…". Cleared by the next record. */
   let notice = 'Connecting…';
   let closed = false;
@@ -55,6 +72,21 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
 
   function isMyTurn(): boolean {
     return record?.phase === 'playing' && record.nextColor === myColor();
+  }
+
+  function isShowingEarlierMove(): boolean {
+    return shownMove !== null;
+  }
+
+  /** The record as the board shows it: the whole game, or the game up to the shown move. */
+  function shownRecord(current: GameRecord): GameRecord {
+    if (shownMove === null) {
+      return current;
+    }
+    if (shown?.record !== current || shown.move !== shownMove) {
+      shown = { record: current, move: shownMove, upTo: recordUpTo(current, shownMove) };
+    }
+    return shown.upTo;
   }
 
   function receive(update: GameUpdate): void {
@@ -84,8 +116,14 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       return;
     }
     const mine = myColor();
-    if (intent.type === 'tap') {
-      tap(record, channel, mine, intent.point);
+    if (intent.type === 'show-move') {
+      showMove(record, intent.move);
+    } else if (intent.type === 'tap') {
+      if (isShowingEarlierMove()) {
+        notice = 'This is an earlier move. Go to the latest move to play.';
+      } else {
+        tap(record, channel, mine, intent.point);
+      }
     } else if (record.phase === 'playing' && mine) {
       // The notice is set before sending: the server's answer may arrive at once and replace it.
       if (intent.type === 'submit' && preview && isMyTurn()) {
@@ -111,6 +149,14 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       }
     }
     emit();
+  }
+
+  function showMove(current: GameRecord, move: number): void {
+    const latest = moveNumber(current);
+    const clamped = Math.min(Math.max(0, Math.trunc(move)), latest);
+    shownMove = clamped === latest ? null : clamped;
+    preview = null;
+    notice = '';
   }
 
   function tap(current: GameRecord, live: GameChannel, mine: Color | null, point: Point): void {
@@ -145,7 +191,8 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       players: { black: playerLine('black'), white: playerLine('white') },
       myColor: mine,
       board: boardOf(),
-      record,
+      record: record ? shownRecord(record) : null,
+      navigation: record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record) } : null,
       message: notice || defaultMessage(mine),
       actions: actionsFor(mine),
     };
@@ -164,12 +211,15 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     if (!record) {
       return null;
     }
-    return { ...positionOf(record, preview), preview: preview ? { ...preview, color: record.nextColor } : null };
+    return { ...positionOf(shownRecord(record), preview), preview: preview ? { ...preview, color: record.nextColor } : null };
   }
 
   function defaultMessage(mine: Color | null): string {
     if (!record) {
       return '';
+    }
+    if (shownMove !== null) {
+      return `Move ${shownMove} of ${moveNumber(record)}.`;
     }
     switch (record.phase) {
       case 'playing':
@@ -181,7 +231,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         }
         return `Waiting for ${record.players[opponentOf(mine)].name}.`;
       case 'scoring':
-        return 'Tap groups to mark them dead or alive, then accept the score.';
+        return `${countText(record)}Tap groups to mark them dead or alive, then accept the score.`;
       case 'finished':
         return resultText(record, mine);
     }
@@ -247,6 +297,12 @@ function problemWith(record: GameRecord): string {
   } catch (error) {
     return `This game could not be replayed: ${error instanceof Error ? error.message : String(error)}`;
   }
+}
+
+/** The count so far while scoring, as "Black 41 · White 38.5. " (komi included), or '' if there's none. */
+function countText(record: GameRecord): string {
+  const score = scoreOf(record);
+  return score ? `Black ${score.black} · White ${score.white}. ` : '';
 }
 
 function resultText(record: GameRecord, mine: Color | null): string {

@@ -149,7 +149,7 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
   };
 
   return {
-    account: { hasToken: () => true, connection: () => Promise.resolve(connection), useToken: () => Promise.resolve(ME) },
+    account: { hasToken: () => true, connection: () => Promise.resolve(connection), reconnect: () => {} },
     record: () => record,
     refused,
     opponentMoves(preferred) {

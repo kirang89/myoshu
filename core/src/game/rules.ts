@@ -33,6 +33,15 @@ export function positionOf(record: GameRecord, preview: Point | null = null): Po
   return describe(record, gobanGameOf(record, preview));
 }
 
+/** The count while scoring, or null at other times: each side's points, komi included. */
+export function scoreOf(record: GameRecord): Readonly<Record<Color, number>> | null {
+  if (record.phase !== 'scoring') {
+    return null;
+  }
+  const score = gobanGameOf(record, null).score;
+  return score && score.black !== null && score.white !== null ? { black: score.black, white: score.white } : null;
+}
+
 /** Whether the color to move could play at the point. */
 export function legalityOf(record: GameRecord, point: Point): Legality {
   const result = play(turnTo(replay(record), record.nextColor), point);

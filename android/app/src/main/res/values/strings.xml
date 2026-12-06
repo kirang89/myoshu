@@ -1,6 +1,66 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Kimyou</string>
+
+    <!-- Sign in -->
+    <string name="sign_in_tagline">Your OGS games, at your fingertips.</string>
+    <string name="sign_in_button">Sign in with OGS</string>
+    <string name="sign_in_working">Signing in…</string>
+    <string name="sign_in_explainer">You sign in on online-go.com, and Kimyou never sees your password.</string>
+    <string name="sign_in_unavailable">This build has no OGS client ID. Set kimyou.ogsClientId in ~/.gradle/gradle.properties.</string>
+
+    <!-- Games -->
+    <string name="games_title">Your games</string>
+    <string name="games_empty">No active games. Start one on online-go.com and it will show up here.</string>
+    <string name="turn_mine">Your move</string>
+    <string name="turn_theirs">Their move</string>
+    <string name="turn_scoring">Scoring</string>
+    <string name="game_details">%1$d×%1$d · %2$s</string>
+    <string name="game_details_no_name">%1$d×%1$d</string>
+    <string name="playing_black">You play black</string>
+    <string name="playing_white">You play white</string>
+    <string name="notifications_card_title">Know when it\'s your move</string>
+    <string name="notifications_card_text">Kimyou checks your correspondence games every 15 minutes and lets you know when one is waiting on you.</string>
+    <string name="notifications_card_allow">Turn on</string>
+    <string name="notifications_card_dismiss">Not now</string>
+
+    <!-- Game -->
+    <string name="game_title">Game with %1$s</string>
+    <string name="game_title_loading">Game %1$d</string>
+    <string name="game_board_label">Go board</string>
+    <string name="open_on_ogs">Open on OGS</string>
+    <string name="first_move">First move</string>
+    <string name="previous_move">Previous move</string>
+    <string name="next_move">Next move</string>
+    <string name="latest_move">Latest move</string>
+    <string name="move_position">Move %1$d of %2$d</string>
+    <string name="to_move">to move</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="settings_board">Board</string>
+    <string name="board_classic">Classic</string>
+    <string name="board_realistic">Realistic</string>
+    <string name="board_realistic_note">Realistic boards are path-traced with WebGL and use more battery.</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_text">Choose which notifications Kimyou may show</string>
+    <string name="settings_account">Account</string>
+    <string name="signed_in_as">Signed in as %1$s</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out of OGS?</string>
+    <string name="sign_out_text">Kimyou forgets your sign-in on this device and stops checking for your turn.</string>
+    <string name="settings_about">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="back">Back</string>
+    <string name="more_options">More options</string>
+
+    <!-- Notifications -->
     <string name="channel_your_move">Your move</string>
     <string name="channel_your_move_description">When it is your turn in an OGS game</string>
     <string name="notification_your_move">Your move</string>

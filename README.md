@@ -1,14 +1,16 @@
 # Kimyou
 
-Kimyou is an Android app for playing my games on [OGS](https://online-go.com), with the board drawn by [Goban](https://github.com/kirang89/goban). The game logic, the OGS connection and the screens are a TypeScript core that knows nothing about how it is drawn. Today a WebView draws it; a native Android UI could replace the WebView without changing the core.
+Kimyou is an Android app for playing my games on [OGS](https://online-go.com), with the board drawn by [Goban](https://github.com/kirang89/goban). The game logic, the OGS connection and each screen's state are a TypeScript core that knows nothing about how it is drawn. The screens are native Android (Jetpack Compose, Material 3 Expressive); only the board is drawn by Goban, in a WebView.
 
 ## Features
 
-- List my active OGS games, with the ones waiting on me first.
-- Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask twice. Clocks count down for main time, byo-yomi, Canadian and per-move time.
-- Score a finished game: tap groups to mark them dead or alive, then accept the score or resume play.
+- Sign in with OGS: the sign-in page opens in the browser (an Auth Tab), so Kimyou never sees the password. The session renews itself and lasts until I sign out.
+- List my active OGS games, with the ones waiting on me first. Pull down to check again.
+- Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
+- Step back through a game's moves and return to the latest one.
+- Score a finished game: tap groups to mark them dead or alive, then accept the score or resume play. The count shows as I mark.
 - Get a notification when it's my move, from a check that runs every 15 minutes while the app is closed.
-- Sign in by pasting an OGS OAuth access token in Settings. The screen says how to get one.
+- Warm light and dark themes, following the system or chosen in Settings.
 
 Kimyou plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other games show in the list but open with a message saying why they can't be played here.
 
@@ -27,16 +29,26 @@ git clone https://github.com/kirang89/kimyou.git
 cd kimyou
 npm install                 # also turns on the pre-commit hook
 sdkmanager --licenses       # once, to accept the Android SDK licenses
-sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
+sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" \
   "emulator" "system-images;android-37.0;google_apis;arm64-v8a"
 ```
 
 Run `just dev` and open <http://localhost:5173/>. If the Settings page appears, the setup works.
 
+### OGS sign-in
+
+Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and redirect URI `in.kirang.kimyou:/oauth`. Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
+
+```properties
+kimyou.ogsClientId=<client ID>
+```
+
+A public client's ID isn't a secret, but it is per developer, so it isn't committed. Without it the app builds and runs, and the sign-in screen says what's missing.
+
 ## Usage
 
 ```sh
-just dev        # the app in a desktop browser; the token is kept in localStorage
+just dev        # the core and a plain web UI in a desktop browser; paste a token in its Settings
 just apk        # build a debug APK (the Gradle build runs the web build first)
 just install    # install it on the connected phone or emulator, and open it
 just avd        # create an emulator, then `just emulator` to start it
@@ -50,15 +62,17 @@ In a debug build, `chrome://inspect` on the desktop can debug the WebView.
 ```mermaid
 %%{init: {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "themeVariables": {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "fontSize": "13px"}, "flowchart": {"nodeSpacing": 20, "rankSpacing": 40, "padding": 8}}}%%
 flowchart LR
-    subgraph android ["Android app, Kotlin (android/)"]
-        Activity("<b>MainActivity</b><br/>hosts an AppUi")
-        WebUi("<b>WebAppUi</b><br/>kimyou/webview/")
-        Turns("<b>Turn check</b><br/>kimyou/turns/, kimyou/ogs/")
+    subgraph android ["Android app, Kotlin (android/app/src/main/java/kimyou/)"]
+        App("<b>App</b><br/>app/")
+        Screens2("<b>Screens</b><br/>signin/, games/, game/, settings/")
+        Host("<b>Core host</b><br/>core/")
+        Account("<b>Account</b><br/>account/")
+        Turns("<b>Turn check</b><br/>turns/, ogs/")
     end
 
-    subgraph renderer ["Renderer (webview/)"]
-        Pages("<b>Pages</b><br/>webview/src/pages/")
-        Board("<b>Goban board</b><br/>webview/src/goban-board.ts")
+    subgraph webview ["WebView (webview/)"]
+        Native("<b>Native host</b><br/>webview/src/native/")
+        Board("<b>Goban board</b><br/>webview/src/board/")
     end
 
     subgraph core ["Core, no DOM (core/src/)"]
@@ -67,34 +81,58 @@ flowchart LR
         Ogs("<b>OGS</b><br/>core/src/ogs/")
     end
 
-    Activity --> WebUi
-    Activity --> Turns
-    WebUi -->|loads| Pages
-    Pages -->|intents| Screens
-    Screens -->|views| Pages
-    Pages --> Board
+    App --> Screens2
+    App --> Account
+    App --> Turns
+    Screens2 -->|intents| Host
+    Host -->|views| Screens2
+    Host -->|bridge| Native
+    Native --> Screens
+    Native --> Board
+    Host -->|token| Account
+    Turns --> Account
     Screens --> Game
     Screens --> Ogs
     Ogs --> Game
 
     classDef part fill:#8c959f1f,stroke:#8c959f,stroke-width:1px
-    class Activity,WebUi,Turns,Pages,Board,Screens,Game,Ogs part
+    class App,Screens2,Host,Account,Turns,Native,Board,Screens,Game,Ogs part
     style android fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
-    style renderer fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
+    style webview fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
     style core fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
 ```
 
 The core has three parts, and each hides one thing:
 
 - **Game** (`core/src/game/`) is the domain: game records, clocks, and the rules. `rules.ts` is the only module that uses Goban's game functions, so the rest of the core doesn't depend on them.
-- **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records, and `connection.ts` signs in, keeps the socket up, and sends moves.
-- **Screens** (`core/src/screens/`) hold each screen's state. A renderer subscribes to a screen and gets a *view*: plain JSON that says what to show, down to which buttons to offer. It sends back *intents*, such as a tap on a point or a press of Submit. `views.ts` is the whole contract between the core and a renderer.
+- **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records, and `connection.ts` keeps the socket up and sends moves.
+- **Screens** (`core/src/screens/`) hold each screen's state. A renderer subscribes to a screen and gets a *view*: plain JSON that says what to show, down to which buttons to offer, what they say, and whether to ask first. It sends back *intents*, such as a tap on a point, a press of Submit, or a move to show. `views.ts` is the whole contract between the core and a renderer.
 
-The renderer draws views and sends intents, and does nothing else. To replace the WebView with a native UI, implement `AppUi` (`android/app/src/main/java/kimyou/AppUi.kt`) and draw the same views. The core can run in a JavaScript engine, with views and intents crossing as JSON, or the screens can be ported to Kotlin against the same contract. A view carries the board as stones, territory and dead stones, so a native board doesn't need Goban.
+The core runs in one WebView for the life of the app. `CoreHost` (`kimyou/core/`) owns it: it passes intents in and views out as JSON, and decodes the views into Kotlin types (`CoreViews.kt`). The page in the WebView draws nothing but the board; the screens around it are Compose, and every button is native. Only taps on the board go through the WebView.
 
-The Android side does only what a page can't: it keeps the token, runs the background turn check, and shows notifications. The turn check makes one REST call; everything else that talks to OGS is in the core.
+The Android packages each hide one thing, and depend one way, towards `account` and `core`:
 
-The boundaries are checked: the core's `tsconfig.json` has no DOM types, and import rules in `oxlint.config.mts` keep Goban inside `rules.ts` and OGS's socket inside `connection.ts`, and make the renderer import the core only through `@core`.
+- **account** is OAuth with OGS: the Auth Tab sign-in with PKCE, keeping the tokens, renewing them before they expire, and revoking them on sign-out. Everyone else asks it for a token. There is one per process, because OGS replaces the refresh token on each renewal, and the app and the background check both renew.
+- **core** is the bridge to the TypeScript core.
+- **signin**, **games**, **game** and **settings** are the screens. Each takes its state and an interface of actions, and knows nothing of the others.
+- **turns** is the background check and its notifications; **ogs** is the two REST calls Kotlin makes.
+- **design** is the theme and shared pieces (the stone, the confirm dialog).
+- **app** ties them together: the activity, the back stack (Navigation 3), and keeping the core, the turn check and the screens in step with who is signed in.
+
+`just dev` runs the same core with a plain web UI (`webview/src/dev/`), for working on the core in a desktop browser.
+
+The boundaries are checked: the core's `tsconfig.json` has no DOM types, and import rules in `oxlint.config.mts` keep Goban inside `rules.ts` and OGS's socket inside `connection.ts`, make the WebView code import the core only through `@core`, and keep the board apart from the native host and the dev UI.
+
+### Design
+
+Kimyou follows [Android's design guidelines](https://developer.android.com/design/ui/mobile) and targets Android 17:
+
+- It draws edge to edge and supports predictive back.
+- On wide screens (landscape, tablets, foldables), the board sits beside the controls, and lists stay phone-width.
+- It asks for the notification permission in context, on the games list, saying what it's for. Settings links to Android's notification settings.
+- Resign is in the overflow menu, away from the buttons used every move, and asks first in the error colour.
+
+The theme is Material 3 Expressive (`MaterialExpressiveTheme`, expressive motion, shape-morphing buttons, connected button groups, the loading indicator) with warm palettes: paper and burnt sienna in light, charcoal and amber in dark. Dynamic colour is off, on purpose, so the palette stays warm. Some Expressive components are still experimental and are opted into where used.
 
 ## Contributing
 

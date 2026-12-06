@@ -93,3 +93,46 @@ test('clocks show while playing', async () => {
   assert.equal(view().players.black.toMove, true);
   screen.close();
 });
+
+test('stepping back shows an earlier position, refuses taps there, and the latest move follows the game again', async () => {
+  const moves = [
+    { color: 'black', point: { x: 2, y: 2 } },
+    { color: 'white', point: { x: 6, y: 6 } },
+  ] as const;
+  const { server, screen, view } = await openGame(recordOf([...moves]));
+  assert.deepEqual(view().navigation, { shown: 2, latest: 2 });
+
+  screen.dispatch({ type: 'show-move', move: 1 });
+  assert.deepEqual(view().navigation, { shown: 1, latest: 2 });
+  assert.equal(view().board?.stones.length, 1);
+  assert.equal(view().message, 'Move 1 of 2.');
+
+  screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
+  assert.equal(view().board?.preview, null);
+  assert.match(view().message, /earlier move/);
+
+  // The opponent's next move doesn't pull the board forward while looking back.
+  server.opponentMoves({ x: 0, y: 0 });
+  screen.dispatch({ type: 'show-move', move: 99 });
+  assert.deepEqual(view().navigation, { shown: 2, latest: 2 });
+  assert.equal(view().record, server.record());
+  screen.close();
+});
+
+test('while scoring, the message gives the count', async () => {
+  const { server, screen, view } = await openGame(recordOf([{ color: 'black', point: { x: 2, y: 2 } }, { color: 'white', point: { x: 6, y: 6 } }]));
+  screen.dispatch({ type: 'pass' });
+  server.opponentPasses();
+  assert.equal(view().record?.phase, 'scoring');
+  assert.match(view().message, /^Black [\d.]+ · White [\d.]+\. Tap groups/);
+  screen.close();
+});
+
+test('Pass and Resign say what they will do before they do it', async () => {
+  const { view } = await openGame();
+  const pass = view().actions.find(a => a.action === 'pass');
+  const resign = view().actions.find(a => a.action === 'resign');
+  assert.equal(pass?.confirm?.confirmLabel, 'Pass');
+  assert.equal(resign?.destructive, true);
+  assert.equal(resign?.confirm?.confirmLabel, 'Resign');
+});

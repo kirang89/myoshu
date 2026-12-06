@@ -3,13 +3,16 @@ import javax.inject.Inject
 // AGP 9 compiles Kotlin itself (built-in Kotlin), so there is no separate Kotlin plugin.
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
 }
 
 android {
     // The Kotlin package; the application id below is what Android and the Play Store know the
     // app by. They differ because "in" (of in.kirang) is a Kotlin keyword.
     namespace = "kimyou"
+    // Android 17 QPR2 (37.2): Compose 1.13 needs at least 37.1.
     compileSdk = 37
+    compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "in.kirang.kimyou"
@@ -17,6 +20,15 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1.0"
+
+        // The OAuth application registered on OGS (a Public client: its id isn't a secret). Set
+        // kimyou.ogsClientId in gradle.properties.
+        buildConfigField("String", "OGS_CLIENT_ID", "\"${providers.gradleProperty("kimyou.ogsClientId").getOrElse("")}\"")
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
     }
 
     buildTypes {
@@ -44,10 +56,19 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.activity)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.browser)
+    implementation(libs.androidx.compose.material3)
+    implementation(libs.androidx.compose.ui)
+    implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.navigation3.runtime)
+    implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.work)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)

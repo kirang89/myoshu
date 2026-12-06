@@ -8,7 +8,9 @@ import cloudflare from '@cloudflare/oxlint-config';
 // On top of those, import rules keep the layers apart (see README.md, Architecture):
 // - Goban's game functions are used only in core/src/game/rules.ts, and OGS's socket only in
 //   core/src/ogs/connection.ts, so each dependency sits behind one module.
-// - The WebView renderer reaches the core only through '@core' (core/src/index.ts).
+// - The WebView reaches the core only through '@core' (core/src/index.ts). Inside it, the board
+//   (webview/src/board/) is shared by the Android host page (native/) and the desktop dev
+//   renderer (dev/), and native/ never loads dev/.
 
 const gobanOnlyInRules = { name: '@kiranpg/goban', message: 'Goban is used through core/src/game/rules.ts.' };
 const socketOnlyInConnection = { name: 'goban-engine', message: "OGS's socket is used through core/src/ogs/connection.ts." };
@@ -49,6 +51,38 @@ export default {
           {
             paths: [socketOnlyInConnection],
             patterns: [{ group: ['**/core/**'], message: "Import the core through '@core'." }],
+          },
+        ],
+      },
+    },
+    {
+      // The board is shared by both renderers, so it knows neither.
+      files: ['webview/src/board/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [socketOnlyInConnection],
+            patterns: [
+              { group: ['**/core/**'], message: "Import the core through '@core'." },
+              { group: ['**/native/**', '**/dev/**'], message: 'The board is shared by both renderers and knows neither.' },
+            ],
+          },
+        ],
+      },
+    },
+    {
+      // The page in the Android app never loads the dev renderer.
+      files: ['webview/src/native/**'],
+      rules: {
+        'no-restricted-imports': [
+          'error',
+          {
+            paths: [socketOnlyInConnection],
+            patterns: [
+              { group: ['**/core/**'], message: "Import the core through '@core'." },
+              { group: ['**/dev/**'], message: 'The dev renderer is for desktop browsers only.' },
+            ],
           },
         ],
       },

@@ -15,7 +15,8 @@ type Step =
   | { readonly kind: 'tap-and-submit'; readonly x: number; readonly y: number }
   | { readonly kind: 'press'; readonly action: GameAction }
   | { readonly kind: 'opponent-moves'; readonly x: number; readonly y: number }
-  | { readonly kind: 'opponent-passes' };
+  | { readonly kind: 'opponent-passes' }
+  | { readonly kind: 'show-move'; readonly move: number };
 
 const press = (action: GameAction, weight: number): fc.WeightedArbitrary<Step> => ({ weight, arbitrary: fc.constant({ kind: 'press' as const, action }) });
 
@@ -32,6 +33,8 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   press('accept-score', 6),
   press('resume-play', 6),
   press('resign', 1),
+  // Stepping back through the game, now and then past either end.
+  { weight: 10, arbitrary: fc.integer({ min: -2, max: 80 }).map(move => ({ kind: 'show-move' as const, move })) },
 );
 
 /** Every rule a view must follow, whatever happened before it. */
@@ -60,6 +63,19 @@ function checkView(view: GameView): void {
     false,
     'only one player to move',
   );
+  assert.ok(view.actions.filter(a => a.primary).length <= 1, 'at most one primary button');
+  for (const button of view.actions) {
+    assert.equal(button.confirm !== null, button.action === 'pass' || button.action === 'resign', 'Pass and Resign ask first');
+  }
+  const navigation = view.navigation;
+  assert.equal(navigation === null, record === null, 'navigation exactly when there is a game');
+  if (navigation && record) {
+    assert.ok(navigation.shown >= 0 && navigation.shown <= navigation.latest, 'the shown move is in the game');
+    assert.equal(record.moves.length - record.setupMoves, navigation.shown, 'the record is cut at the shown move');
+    if (navigation.shown < navigation.latest) {
+      assert.equal(preview, null, 'no preview on an earlier move');
+    }
+  }
 }
 
 /** Plays a session through the screen, checking every view, and returns the server's final record. */
@@ -93,8 +109,13 @@ async function playSession(iAmBlack: boolean, steps: ReadonlyArray<Step>): Promi
       case 'opponent-passes':
         server.opponentPasses();
         break;
+      case 'show-move':
+        screen.dispatch({ type: 'show-move', move: next.move });
+        break;
     }
   }
+  // Back to the latest move, where the board shows the whole game.
+  screen.dispatch({ type: 'show-move', move: Number.MAX_SAFE_INTEGER });
 
   assert.deepEqual(server.refused, []);
   // The screen ends showing the server's latest record.

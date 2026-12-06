@@ -1,16 +1,15 @@
-// The signed-in account: the saved token and one shared connection to OGS. Screens ask it for the
-// connection; it signs in the first time and again after the token changes.
-import { signIn } from './ogs/connection.ts';
+// The signed-in account: one shared connection to OGS, made with the host's token. Screens ask it
+// for the connection; it signs in the first time, and again after reconnect().
+import { signIn, SignInError } from './ogs/connection.ts';
 import type { OgsConnection } from './ogs/connection.ts';
 import type { Platform } from './platform.ts';
-import type { Player } from './game/game-record.ts';
 
 export interface Account {
   hasToken(): boolean;
-  /** The connection, signing in first if needed. Rejects with a SignInError saying what to do. */
+  /** The connection, signing in first if needed. Rejects with a SignInError saying what went wrong. */
   connection(): Promise<OgsConnection>;
-  /** Saves a new token and signs in with it, resolving to who it belongs to. */
-  useToken(token: string): Promise<Player>;
+  /** Drops the connection, so the next one signs in with the host's current token (after signing in or out). */
+  reconnect(): void;
 }
 
 export type SignIn = (platform: Platform) => Promise<OgsConnection>;
@@ -22,6 +21,9 @@ export function createAccount(platform: Platform, connect: SignIn = signIn): Acc
     current ??= connect(platform).catch((error: unknown) => {
       // A failed sign-in isn't kept, so the next screen tries again.
       current = null;
+      if (error instanceof SignInError && error.problem === 'token-refused') {
+        platform.tokenRefused();
+      }
       throw error;
     });
     return current;
@@ -30,12 +32,10 @@ export function createAccount(platform: Platform, connect: SignIn = signIn): Acc
   return {
     hasToken: () => platform.readToken() !== '',
     connection,
-    async useToken(token) {
+    reconnect() {
       const previous = current;
       current = null;
       void previous?.then(c => c.close()).catch(() => {});
-      platform.saveToken(token.trim());
-      return (await connection()).me;
     },
   };
 }

@@ -1,20 +1,30 @@
 // The board, drawn by Goban. It shows each view's record and preview, and reports taps as intents;
-// Goban runs controlled, so it never changes the game itself.
+// Goban runs controlled, so it never changes the game itself. Only the board is drawn here: move
+// navigation and every button belong to the renderer around it.
 import { createBoard } from '@kiranpg/goban';
 import type { Board, Style } from '@kiranpg/goban';
 import { gobanGameOf } from '@core';
 import type { GameIntent, GameView, Point } from '@core';
 
+/** How the board looks: Goban's style, and what's drawn around it. */
+export interface BoardLook {
+  readonly style: Style;
+  /** 'transparent' lets the app's own surface show around the board. */
+  readonly background: 'dark' | 'light' | 'transparent';
+}
+
 export interface GobanBoard {
   show(view: GameView): void;
+  restyle(look: BoardLook): void;
   destroy(): void;
 }
 
-export function gobanBoard(container: HTMLElement, style: Style, label: string, onIntent: (intent: GameIntent) => void): GobanBoard {
+export function gobanBoard(container: HTMLElement, look: BoardLook, label: string, onIntent: (intent: GameIntent) => void): GobanBoard {
   let board: Board | null = null;
   let creating = false;
   let destroyed = false;
   let latest: GameView | null = null;
+  let wanted = look;
   // What the board shows, to skip redrawing when only the clocks changed.
   let shown: { record: GameView['record']; preview: Point | null } | null = null;
 
@@ -36,7 +46,14 @@ export function gobanBoard(container: HTMLElement, style: Style, label: string, 
       return;
     }
     creating = true;
-    const created = await createBoard(container, { game: gobanGameOf(view.record, null), label, style, navigation: false, sound: true });
+    const created = await createBoard(container, {
+      game: gobanGameOf(view.record, null),
+      label,
+      style: wanted.style,
+      background: wanted.background,
+      navigation: false,
+      sound: true,
+    });
     if (destroyed) {
       created.destroy();
       return;
@@ -59,6 +76,10 @@ export function gobanBoard(container: HTMLElement, style: Style, label: string, 
       } else if (!creating) {
         void create(view);
       }
+    },
+    restyle(next) {
+      wanted = next;
+      void board?.configure({ style: next.style, background: next.background });
     },
     destroy() {
       destroyed = true;
