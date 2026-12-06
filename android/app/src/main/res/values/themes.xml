@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#16181C</color>
+    <color name="accent">#D9A441</color>
+    <color name="board">#DCB35C</color>
+
+    <!-- Dark, to match the web app and avoid a white flash before the page loads. -->
+    <style name="Theme.Kimyou" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorAccent">@color/accent</item>
+    </style>
+</resources>

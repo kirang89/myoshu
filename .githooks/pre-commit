@@ -1,0 +1,17 @@
+#!/bin/sh
+# Lint all the JavaScript and TypeScript before each commit (about a third of a second).
+# This lints the working tree, so unstaged changes are checked too.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+if ! command -v just >/dev/null 2>&1; then
+    echo "pre-commit: just is not installed." >&2
+    exit 1
+fi
+if [ ! -x node_modules/.bin/oxlint ]; then
+    echo "pre-commit: oxlint is not installed. Run npm install first." >&2
+    exit 1
+fi
+
+exec just lint
