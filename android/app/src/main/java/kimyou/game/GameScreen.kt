@@ -81,7 +81,7 @@ interface GameActions {
 /**
  * One game. The board is the core's WebView, drawn by Goban; everything around it is native and
  * comes from the core's view: the players and clocks, the move navigation, the message, and the
- * buttons. Resign is in the overflow menu, away from the buttons used every move.
+ * buttons. Pass and Resign are in the overflow menu, away from the buttons used every move.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +90,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, a
     val press = { button: ActionButton ->
         if (button.confirm != null) confirming = button else actions.send(GameIntent.Press(button.action))
     }
-    val resign = view?.actions?.firstOrNull { it.action == GameAction.RESIGN }
+    val menuActions = view?.actions?.filter { it.action in MENU_ACTIONS }.orEmpty()
 
     Scaffold(
         topBar = {
@@ -101,7 +101,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, a
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                     }
                 },
-                actions = { OverflowMenu(resign, onResign = { resign?.let(press) }, onOpenOnOgs = actions::openOnOgs) }
+                actions = { OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs) }
             )
         }
     ) { padding ->
@@ -217,7 +217,7 @@ private fun ColumnScope.Controls(view: GameView, press: (ActionButton) -> Unit, 
     }
     view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
     Message(view.message)
-    ActionButtons(view.actions.filter { it.action != GameAction.RESIGN }, press)
+    ActionButtons(view.actions.filter { it.action !in MENU_ACTIONS }, press)
     Spacer(Modifier.size(16.dp))
 }
 
@@ -367,8 +367,14 @@ private fun ActionButtons(buttons: List<ActionButton>, press: (ActionButton) -> 
     }
 }
 
+/**
+ * Pass and Resign go in the overflow menu, away from the board and the buttons used every move:
+ * both are rare, and both end or move the game on. Each still asks to confirm.
+ */
+private val MENU_ACTIONS = setOf(GameAction.PASS, GameAction.RESIGN)
+
 @Composable
-private fun OverflowMenu(resign: ActionButton?, onResign: () -> Unit, onOpenOnOgs: () -> Unit) {
+private fun OverflowMenu(menuActions: List<ActionButton>, press: (ActionButton) -> Unit, onOpenOnOgs: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -383,12 +389,14 @@ private fun OverflowMenu(resign: ActionButton?, onResign: () -> Unit, onOpenOnOg
                     onOpenOnOgs()
                 }
             )
-            if (resign != null) {
+            menuActions.forEach { button ->
                 DropdownMenuItem(
-                    text = { Text(resign.label, color = MaterialTheme.colorScheme.error) },
+                    text = {
+                        Text(button.label, color = if (button.destructive) MaterialTheme.colorScheme.error else Color.Unspecified)
+                    },
                     onClick = {
                         open = false
-                        onResign()
+                        press(button)
                     }
                 )
             }

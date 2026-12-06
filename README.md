@@ -133,7 +133,7 @@ Kimyou follows [Android's design guidelines](https://developer.android.com/desig
 - It draws edge to edge and supports predictive back.
 - On wide screens (landscape, tablets, foldables), the board sits beside the controls, and lists stay phone-width.
 - It asks for the notification permission in context, on the games list, saying what it's for. Settings links to Android's notification settings.
-- Resign is in the overflow menu, away from the buttons used every move, and asks first in the error colour.
+- Pass and Resign are in the overflow menu, away from the buttons used every move. Both ask first; Resign is in the error colour.
 
 The theme is Material 3 Expressive (`MaterialExpressiveTheme`, expressive motion, shape-morphing buttons, connected button groups, the loading indicator) with warm palettes: paper and burnt sienna in light, charcoal and amber in dark. Dynamic colour is off, on purpose, so the palette stays warm. Some Expressive components are still experimental and are opted into where used.
 
