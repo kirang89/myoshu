@@ -238,6 +238,8 @@ private fun Board(board: View, modifier: Modifier) {
     }
 }
 
+private const val TO_MOVE_ALPHA = 0.4f
+
 @Composable
 private fun PlayerRow(view: GameView, top: Boolean) {
     val color = if (top) {
@@ -246,13 +248,15 @@ private fun PlayerRow(view: GameView, top: Boolean) {
         bottomColor(view)
     }
     val line = view.player(color)
+    // A light wash, not a solid fill: it marks the turn without drawing the eye from the board.
     val background by animateColorAsState(
-        if (line.toMove) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
+        if (line.toMove) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = TO_MOVE_ALPHA) else Color.Transparent,
         label = "to move"
     )
     val toMove = stringResource(R.string.to_move)
     Surface(
         color = background,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
@@ -270,7 +274,7 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 modifier = Modifier.weight(1f)
             )
             if (line.toMove) {
-                Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
             }
             if (line.clock.isNotEmpty()) {
