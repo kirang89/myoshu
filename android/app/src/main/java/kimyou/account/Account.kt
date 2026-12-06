@@ -45,8 +45,12 @@ class Account private constructor(context: Context) {
     /** Who is signed in, or null. */
     val user: StateFlow<SignedInUser?> = signedIn.asStateFlow()
 
-    /** Whether this build can sign in at all (it needs the OAuth application's client id). */
-    val canSignIn: Boolean get() = BuildConfig.OGS_CLIENT_ID.isNotEmpty()
+    /**
+     * Whether the in-app sign-in works. Not yet: OGS accepts only https redirects (or http to the
+     * same computer), so Kimyou's needs an App Link first. Until then, debug builds get their
+     * tokens from `just login` on a computer (signInWithTokens).
+     */
+    val canSignIn: Boolean get() = false
 
     /** Starts a sign-in: the page to open in the browser. finishSignIn takes what it redirects to. */
     fun beginSignIn(): Uri {
@@ -74,20 +78,36 @@ class Account private constructor(context: Context) {
         }
     }
 
+    /** Debug builds: tokens from a sign-in done elsewhere (`just login` on a computer). */
+    suspend fun signInWithTokens(access: String, refresh: String, expiresInSeconds: Long): SignInOutcome = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        renewal.withLock {
+            try {
+                adopt(Tokens(access, refresh, issuedAt = now, expiresAt = now + expiresInSeconds * MILLIS_PER_SECOND))
+            } catch (expected: IOException) {
+                SignInOutcome.Failed("Couldn't reach OGS. Check the connection and try again.")
+            }
+        }
+    }
+
     private suspend fun exchange(code: String, verifier: String): SignInOutcome = renewal.withLock {
         try {
-            val tokens = oauth.exchange(code, verifier, System.currentTimeMillis())
-            val me = OgsApi.me(tokens.access) ?: return SignInOutcome.Failed("OGS treated the sign-in as a guest. Try again.")
-            val user = SignedInUser(me.id, me.username)
-            store.tokens = tokens
-            store.user = user
-            signedIn.value = user
-            SignInOutcome.SignedIn(user)
+            adopt(oauth.exchange(code, verifier, System.currentTimeMillis()))
         } catch (expected: GrantRefusedException) {
             SignInOutcome.Failed("OGS refused the sign-in: ${expected.message}")
         } catch (expected: IOException) {
             SignInOutcome.Failed("Couldn't reach OGS. Check the connection and try again.")
         }
+    }
+
+    /** Keeps the tokens if OGS says whose they are. Called holding [renewal]. */
+    private fun adopt(tokens: Tokens): SignInOutcome {
+        val me = OgsApi.me(tokens.access) ?: return SignInOutcome.Failed("OGS treated the sign-in as a guest. Try again.")
+        val user = SignedInUser(me.id, me.username)
+        store.tokens = tokens
+        store.user = user
+        signedIn.value = user
+        return SignInOutcome.SignedIn(user)
     }
 
     /**
@@ -133,6 +153,8 @@ class Account private constructor(context: Context) {
     }
 
     companion object {
+        private const val MILLIS_PER_SECOND = 1000L
+
         @Volatile private var instance: Account? = null
 
         fun get(context: Context): Account = instance ?: synchronized(this) {

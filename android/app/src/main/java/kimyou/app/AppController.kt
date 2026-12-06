@@ -88,6 +88,15 @@ class AppController(private val context: Context, private val scope: CoroutineSc
         }
     }
 
+    /** Debug builds: tokens from `just login` (see MainActivity). */
+    fun useTokens(access: String, refresh: String, expiresInSeconds: Long) {
+        scope.launch {
+            signIn = signIn.copy(working = true, error = null)
+            val outcome = account.signInWithTokens(access, refresh, expiresInSeconds)
+            signIn = signIn.copy(working = false, error = (outcome as? SignInOutcome.Failed)?.reason)
+        }
+    }
+
     fun signOut() {
         scope.launch { account.signOut() }
     }

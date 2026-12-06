@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kimyou.BuildConfig
 import kimyou.account.OgsOAuth
 import kimyou.design.KimyouTheme
 import kimyou.design.isDark
@@ -76,8 +77,18 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** A notification tapped, or the sign-in redirect from a browser without Auth Tab. */
+    /** A notification tapped, the sign-in redirect from a browser without Auth Tab, or (debug) `just login`. */
     private fun handle(intent: Intent?) {
+        if (BuildConfig.DEBUG && intent?.hasExtra(DEBUG_ACCESS) == true) {
+            app.useTokens(
+                intent.getStringExtra(DEBUG_ACCESS).orEmpty(),
+                intent.getStringExtra(DEBUG_REFRESH).orEmpty(),
+                intent.getLongExtra(DEBUG_EXPIRES_IN, 0L)
+            )
+            // Used once: a recreated activity mustn't sign in again with tokens OGS has since replaced.
+            listOf(DEBUG_ACCESS, DEBUG_REFRESH, DEBUG_EXPIRES_IN).forEach(intent::removeExtra)
+            return
+        }
         val data = intent?.data
         if (data?.scheme == OgsOAuth.REDIRECT_SCHEME) {
             app.finishSignIn(data)
@@ -106,5 +117,12 @@ class MainActivity : ComponentActivity() {
         override fun openGameOnOgs(gameId: Long) {
             startActivity(Intent(Intent.ACTION_VIEW, "https://online-go.com/game/$gameId".toUri()))
         }
+    }
+
+    private companion object {
+        // Sent by tools/ogs-login.ts (`just login`); only debug builds read them.
+        const val DEBUG_ACCESS = "kimyou.debug.access"
+        const val DEBUG_REFRESH = "kimyou.debug.refresh"
+        const val DEBUG_EXPIRES_IN = "kimyou.debug.expires_in"
     }
 }

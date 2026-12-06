@@ -24,6 +24,11 @@ export default {
   rules: {},
   overrides: [
     {
+      // Command-line tools (just login) talk to the person running them.
+      files: ['tools/**'],
+      rules: { 'no-console': 'off' },
+    },
+    {
       files: ['core/src/**'],
       rules: {
         'no-restricted-imports': [

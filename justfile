@@ -60,6 +60,10 @@ hooks:
 apk:
     cd android && ./gradlew assembleDebug
 
+# Sign in to OGS in this computer's browser and pass the tokens to the debug app on the connected device.
+login:
+    node tools/ogs-login.ts "$(sed -n 's/^kimyou.ogsClientId=//p' ~/.gradle/gradle.properties 2>/dev/null)" "{{adb}}"
+
 # Install the debug APK on the connected phone or emulator, and open it.
 install:
     cd android && ./gradlew installDebug

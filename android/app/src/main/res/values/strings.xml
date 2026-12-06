@@ -7,7 +7,7 @@
     <string name="sign_in_button">Sign in with OGS</string>
     <string name="sign_in_working">Signing in…</string>
     <string name="sign_in_explainer">You sign in on online-go.com, and Kimyou never sees your password.</string>
-    <string name="sign_in_unavailable">This build has no OGS client ID. Set kimyou.ogsClientId in ~/.gradle/gradle.properties.</string>
+    <string name="sign_in_unavailable">Signing in from the app isn\'t ready yet. With the phone or emulator connected, run just login on your computer.</string>
 
     <!-- Games -->
     <string name="games_title">Your games</string>

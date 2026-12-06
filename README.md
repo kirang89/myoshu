@@ -4,7 +4,7 @@ Kimyou is an Android app for playing my games on [OGS](https://online-go.com), w
 
 ## Features
 
-- Sign in with OGS: the sign-in page opens in the browser (an Auth Tab), so Kimyou never sees the password. The session renews itself and lasts until I sign out.
+- Sign in with OGS (for now from the computer, with `just login`; see [OGS sign-in](#ogs-sign-in)). Kimyou never sees the password. The session renews itself and lasts until I sign out.
 - List my active OGS games, with the ones waiting on me first. Pull down to check again.
 - Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
 - Step back through a game's moves and return to the latest one.
@@ -37,13 +37,15 @@ Run `just dev` and open <http://localhost:5173/>. If the Settings page appears, 
 
 ### OGS sign-in
 
-Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and redirect URI `in.kirang.kimyou:/oauth`. Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
+Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and redirect URI `http://127.0.0.1:8765/callback`. Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
 
 ```properties
 kimyou.ogsClientId=<client ID>
 ```
 
-A public client's ID isn't a secret, but it is per developer, so it isn't committed. Without it the app builds and runs, and the sign-in screen says what's missing.
+A public client's ID isn't a secret, but it is per developer, so it isn't committed.
+
+For now, a debug build signs in from the computer: with the phone or emulator connected and the app installed, `just login` opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb. The app renews them from then on. The in-app sign-in (an Auth Tab) is written but turned off: OGS accepts only `https` redirects, or `http` to the same computer, so it needs an App Link first.
 
 ## Usage
 
@@ -51,6 +53,7 @@ A public client's ID isn't a secret, but it is per developer, so it isn't commit
 just dev        # the core and a plain web UI in a desktop browser; paste a token in its Settings
 just apk        # build a debug APK (the Gradle build runs the web build first)
 just install    # install it on the connected phone or emulator, and open it
+just login      # sign the installed debug app in to OGS, through this computer's browser
 just avd        # create an emulator, then `just emulator` to start it
 just logs       # the app's logs, including the WebView's console
 ```
