@@ -22,6 +22,13 @@ test('games waiting on me come first, then games being scored, then the rest', (
   assert.equal(entries[0]?.opponent, THEM.name);
 });
 
+test("OGS's default name for a game is left out; a name the players chose is kept", () => {
+  const entries = listEntries([summary(1, { name: `${ME.name} vs. ${THEM.name}` }), summary(2, { name: 'Friendly Match' })], ME);
+  const nameOf = (gameId: number): string | undefined => entries.find(e => e.gameId === gameId)?.name;
+  assert.equal(nameOf(1), '');
+  assert.equal(nameOf(2), 'Friendly Match');
+});
+
 test('the screen loads the games and says when there are none', async () => {
   const empty = fakeServer(recordOf([]));
   const screen = openGamesScreen(empty.account);

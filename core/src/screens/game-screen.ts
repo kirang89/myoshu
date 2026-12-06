@@ -5,7 +5,7 @@
 import type { Account } from '../account.ts';
 import { clockText } from '../game/clock.ts';
 import type { GameClock } from '../game/clock.ts';
-import { colorOfPlayer, moveNumber, opponentOf, recordUpTo, samePoint } from '../game/game-record.ts';
+import { colorOfPlayer, moveNumber, recordUpTo, samePoint } from '../game/game-record.ts';
 import type { Color, GameRecord, Player, Point } from '../game/game-record.ts';
 import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../game/rules.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
@@ -214,24 +214,15 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     return { ...positionOf(shownRecord(record), preview), preview: preview ? { ...preview, color: record.nextColor } : null };
   }
 
+  // Only what nothing else on screen says. Whose move it is shows in the player lines (toMove),
+  // and which move is shown in the navigation, so play has nothing to add.
   function defaultMessage(mine: Color | null): string {
-    if (!record) {
+    if (!record || shownMove !== null) {
       return '';
-    }
-    if (shownMove !== null) {
-      return `Move ${shownMove} of ${moveNumber(record)}.`;
     }
     switch (record.phase) {
       case 'playing':
-        if (!mine) {
-          return `${record.players[record.nextColor].name} to move.`;
-        }
-        // Nothing to say on my turn: the player line shows whose move it is, and the buttons show
-        // what a preview needs (Submit or Cancel).
-        if (isMyTurn()) {
-          return '';
-        }
-        return `Waiting for ${record.players[opponentOf(mine)].name}.`;
+        return '';
       case 'scoring':
         return `${countText(record)}Tap groups to mark them dead or alive, then accept the score.`;
       case 'finished':

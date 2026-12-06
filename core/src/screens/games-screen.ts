@@ -91,5 +91,11 @@ function entryFor(game: GameSummary, me: Player): GameListEntry {
   const myColor = game.players.black.id === me.id ? 'black' : 'white';
   const opponent = myColor === 'black' ? game.players.white : game.players.black;
   const turn = game.phase === 'scoring' ? 'scoring' : game.playerToMove === me.id ? 'mine' : 'theirs';
-  return { gameId: game.id, name: game.name, opponent: opponent.name, myColor, size: game.size, turn };
+  return { gameId: game.id, name: nameOf(game), opponent: opponent.name, myColor, size: game.size, turn };
+}
+
+/** A game's own name. OGS names an unnamed game "Black vs. White", which the entry already says. */
+function nameOf(game: GameSummary): string {
+  const { black, white } = game.players;
+  return game.name === `${black.name} vs. ${white.name}` ? '' : game.name;
 }

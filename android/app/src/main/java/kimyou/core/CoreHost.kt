@@ -50,6 +50,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     private val gamesView = MutableStateFlow<GamesView?>(null)
     private val gameView = MutableStateFlow<GameView?>(null)
+    private val aspect = MutableStateFlow(1f)
 
     // Main thread only.
     private var ready = false
@@ -64,6 +65,9 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     /** The view that draws the board. A new one replaces it if the old one's renderer dies. */
     val board: StateFlow<View> = webView.asStateFlow()
+
+    /** The board's shape, width over height, as the page draws it (it differs by style and size). */
+    val boardAspect: StateFlow<Float> = aspect.asStateFlow()
 
     fun openGames() {
         gamesOpen = true
@@ -172,6 +176,11 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         @JavascriptInterface
         fun ready() {
             main.post(::pageReady)
+        }
+
+        @JavascriptInterface
+        fun boardAspect(ratio: Double) {
+            if (ratio > 0) aspect.value = ratio.toFloat()
         }
 
         @JavascriptInterface

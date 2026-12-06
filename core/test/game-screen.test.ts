@@ -31,7 +31,8 @@ test('a tap previews the stone; Submit sends it; the server echo clears the prev
   screen.dispatch({ type: 'submit' });
   assert.equal(server.record().moves.length, 1);
   assert.equal(view().board?.preview, null);
-  assert.equal(view().message, `Waiting for ${THEM.name}.`);
+  assert.equal(view().message, '', 'the player line shows it is their move');
+  assert.equal(view().players.white.toMove, true);
   screen.close();
 });
 
@@ -107,7 +108,7 @@ test('stepping back shows an earlier position, refuses taps there, and the lates
   screen.dispatch({ type: 'show-move', move: 1 });
   assert.deepEqual(view().navigation, { shown: 1, latest: 2 });
   assert.equal(view().board?.stones.length, 1);
-  assert.equal(view().message, 'Move 1 of 2.');
+  assert.equal(view().message, '', 'the navigation shows which move this is');
 
   screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
   assert.equal(view().board?.preview, null);

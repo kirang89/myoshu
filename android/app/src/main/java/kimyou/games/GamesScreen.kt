@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -175,8 +173,7 @@ private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions:
             shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
             modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
             leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
-            supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            trailingContent = { if (game.turn == Turn.MINE) YourMoveBadge() }
+            supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ) {
             Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
@@ -192,18 +189,6 @@ private fun details(game: GameListEntry): String {
     }
     val color = stringResource(if (game.myColor == StoneColor.BLACK) R.string.playing_black else R.string.playing_white)
     return "$size · $color"
-}
-
-@Composable
-private fun YourMoveBadge() {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-        Text(
-            stringResource(R.string.turn_mine),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
-    }
 }
 
 /** Asks for the notification permission in context, saying what it's for, as Android's guidelines ask. */

@@ -33,6 +33,8 @@ export interface NativeBridge {
   appVersion(): string;
   /** The page is ready for commands. */
   ready(): void;
+  /** The board's shape, width over height, so the WebView can fit it with no margin. */
+  boardAspect(ratio: number): void;
   showGames(viewJson: string): void;
   showGame(viewJson: string): void;
 }
@@ -57,6 +59,55 @@ declare global {
   }
 }
 
+/**
+ * Goban 0.1.1's board frame, in its own units (classic.mjs and plate-layout.mjs; the realistic top
+ * view frames the board the same way, its grid's top and bottom lines where classic's are). Goban
+ * leaves a margin around the wood for coordinates and the shadow; on a phone the board needs that
+ * room more, so the page draws the frame larger than the WebView and the WebView clips the margin.
+ * Not Goban's public API: check these after upgrading Goban.
+ */
+const FRAME = { width: 1432, height: 1448, gridCenterX: 716, gridCenterY: 714.67 };
+
+/** Where the grid's outer lines and the wood's edges are, in frame units from the grid's centre. */
+interface BoardGeometry {
+  readonly grid: { readonly halfWidth: number; readonly halfHeight: number };
+  readonly wood: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
+}
+
+const GRID_HALF = 604.48; // classic.mjs: 9 grid steps of 67.16
+const GEOMETRY: Record<BoardLook['style'], BoardGeometry> = {
+  // The photographed slab, 56 units inside the frame; its front edge makes the bottom deeper.
+  classic: { grid: { halfWidth: GRID_HALF, halfHeight: GRID_HALF }, wood: { left: 660, right: 660, top: 658.67, bottom: 677.33 } },
+  // A real board's proportions (realistic.mjs, realistic-shaders.mjs): grid steps of 2.2 cm
+  // across and 2.37 cm down, wood 21.2 cm across and 22.75 cm down from the centre.
+  realistic: {
+    grid: { halfWidth: GRID_HALF * (2.2 / 2.37), halfHeight: GRID_HALF },
+    wood: { left: 600.8, right: 600.8, top: 644.7, bottom: 644.7 },
+  },
+};
+
+/**
+ * Sizes the board's container so the wood just reaches the WebView's edges, or, where stones on
+ * the edge lines reach further (9×9), so they do. Returns the shape that leaves no margin: width
+ * over height, for the native UI to give the WebView.
+ */
+function frameBoard(container: HTMLElement, style: BoardLook['style'], size: number): number {
+  const { grid, wood } = GEOMETRY[style];
+  // A stone on an edge line reaches half a grid step past it.
+  const stoneX = grid.halfWidth * (1 + 1 / (size - 1));
+  const stoneY = grid.halfHeight * (1 + 1 / (size - 1));
+  const left = Math.max(wood.left, stoneX);
+  const right = Math.max(wood.right, stoneX);
+  const top = Math.max(wood.top, stoneY);
+  const bottom = Math.max(wood.bottom, stoneY);
+  const unit = 100 / (left + right); // vw per frame unit: the shown width fills the WebView
+  container.style.width = `${FRAME.width * unit}vw`;
+  container.style.height = `${FRAME.height * unit}vw`;
+  container.style.marginLeft = `${-(FRAME.gridCenterX - left) * unit}vw`;
+  container.style.marginTop = `${-(FRAME.gridCenterY - top) * unit}vw`;
+  return (left + right) / (top + bottom);
+}
+
 export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElement): void {
   const platform: Platform = {
     readToken: () => bridge.getToken(),
@@ -67,6 +118,14 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
   const account = createAccount(platform);
   let games: { screen: GamesScreen; stop: () => void } | null = null;
   let game: { screen: GameScreen; board: GobanBoard; stop: () => void } | null = null;
+  let framed = { style: 'classic' as BoardLook['style'], size: 19 };
+
+  function frame(style: BoardLook['style'], size: number): void {
+    if (style !== framed.style || size !== framed.size || !boardContainer.style.width) {
+      framed = { style, size };
+      bridge.boardAspect(frameBoard(boardContainer, style, size));
+    }
+  }
 
   function closeGames(): void {
     games?.stop();
@@ -95,8 +154,13 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     openGame(gameId, lookJson) {
       closeGame();
       const screen = openGameScreen(account, gameId);
-      const board = gobanBoard(boardContainer, boardLook(lookJson), `Game ${gameId}`, intent => screen.dispatch(intent));
+      const look = boardLook(lookJson);
+      frame(look.style, framed.size);
+      const board = gobanBoard(boardContainer, look, `Game ${gameId}`, intent => screen.dispatch(intent));
       const stop = screen.subscribe(view => {
+        if (view.record) {
+          frame(framed.style, view.record.size);
+        }
         board.show(view);
         bridge.showGame(JSON.stringify(forNative(view)));
       });
@@ -108,7 +172,9 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     },
     restyle(lookJson) {
       // Asking for 'transparent' again makes Goban read the page's colours again.
-      game?.board.restyle(boardLook(lookJson));
+      const look = boardLook(lookJson);
+      frame(look.style, framed.size);
+      game?.board.restyle(look);
     },
     reconnect() {
       closeGames();

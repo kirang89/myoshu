@@ -55,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -85,7 +86,7 @@ interface GameActions {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions) {
+fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, actions: GameActions) {
     var confirming by remember { mutableStateOf<ActionButton?>(null) }
     val press = { button: ActionButton ->
         if (button.confirm != null) confirming = button else actions.send(GameIntent.Press(button.action))
@@ -105,6 +106,15 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions)
             )
         }
     ) { padding ->
+        if (view == null || !view.loaded) {
+            Loading(
+                view?.message.orEmpty(),
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            )
+            return@Scaffold
+        }
         BoxWithConstraints(
             Modifier
                 .fillMaxSize()
@@ -114,7 +124,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions)
             val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
             if (twoPanes) {
                 Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Board(board, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true))
+                    Board(board, Modifier.fillMaxHeight().aspectRatio(boardAspect, matchHeightConstraintsFirst = true))
                     Column(
                         Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.Center
@@ -132,10 +142,10 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, actions: GameActions)
                     // Not stretched across a tablet in portrait: the board stays a comfortable size.
                     Column(Modifier.widthIn(max = 640.dp)) {
                         val inset = Modifier.padding(horizontal = 16.dp)
-                        view?.let { Box(inset) { PlayerRow(it, top = true) } }
+                        Box(inset) { PlayerRow(view, top = true) }
                         // Edge to edge on a phone, unlike the rest: the board is what the screen is
                         // for, and on 19x19 every point is a tap target.
-                        Board(board, Modifier.fillMaxWidth().aspectRatio(1f))
+                        Board(board, Modifier.fillMaxWidth().aspectRatio(boardAspect))
                         Column(inset) { Controls(view, press, actions, withPlayers = true) }
                     }
                 }
@@ -175,18 +185,31 @@ private fun opponentLine(view: GameView): PlayerLine = view.player(
     }
 )
 
+/** Before the game arrives: the loading indicator in the middle of the screen, or what went wrong. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ColumnScope.Controls(view: GameView?, press: (ActionButton) -> Unit, actions: GameActions, withPlayers: Boolean = false) {
-    if (view == null || !view.loaded) {
-        Box(Modifier.fillMaxWidth().padding(vertical = 24.dp), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                if (view?.message.isNullOrEmpty() || view?.message?.endsWith("…") == true) LoadingIndicator()
-                view?.message?.let { Message(it) }
-            }
+private fun Loading(message: String, modifier: Modifier) {
+    Column(
+        modifier.padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        if (message.isEmpty() || message.endsWith("…")) LoadingIndicator(Modifier.size(64.dp))
+        if (message.isNotEmpty()) {
+            Spacer(Modifier.size(16.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+            )
         }
-        return
     }
+}
+
+@Composable
+private fun ColumnScope.Controls(view: GameView, press: (ActionButton) -> Unit, actions: GameActions, withPlayers: Boolean = false) {
     if (withPlayers) {
         PlayerRow(view, top = false)
     } else {
@@ -266,12 +289,18 @@ private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
         HorizontalFloatingToolbar(expanded = true) {
             NavigationButton(R.drawable.ic_first_page, R.string.first_move, navigation.canGoBack) { onShow(0) }
             NavigationButton(R.drawable.ic_chevron_left, R.string.previous_move, navigation.canGoBack) { onShow(navigation.shown - 1) }
+            val spoken = stringResource(R.string.move_position_spoken, navigation.shown, navigation.latest)
             Text(
                 stringResource(R.string.move_position, navigation.shown, navigation.latest),
                 style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
+                    .align(Alignment.CenterVertically)
                     .padding(horizontal = 8.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .semantics {
+                        contentDescription = spoken
+                        liveRegion = LiveRegionMode.Polite
+                    }
             )
             NavigationButton(R.drawable.ic_chevron_right, R.string.next_move, navigation.canGoForward) { onShow(navigation.shown + 1) }
             NavigationButton(R.drawable.ic_last_page, R.string.latest_move, navigation.canGoForward) { onShow(navigation.latest) }
