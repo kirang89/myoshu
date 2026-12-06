@@ -60,6 +60,26 @@ just logs       # the app's logs, including the WebView's console
 
 In a debug build, `chrome://inspect` on the desktop can debug the WebView.
 
+### On a phone
+
+1. Turn on USB debugging: tap Settings → About phone → Build number seven times, then turn on Settings → System → Developer options → USB debugging.
+2. Plug the phone in, unlock it, and accept "Allow USB debugging?" (tick "Always allow from this computer"). If it doesn't appear, set the USB notification to File transfer, or try a cable that carries data.
+3. Check `adb devices` lists the phone as `device` (not `unauthorized`), then install and sign in:
+
+   ```sh
+   just install
+   just login
+   ```
+
+   With an emulator running as well, adb needs to know which device to use. Pass the phone's serial from `adb devices`:
+
+   ```sh
+   ANDROID_SERIAL=<serial> just install
+   ANDROID_SERIAL=<serial> just login
+   ```
+
+After that the phone can be unplugged; the app stays signed in. To update it, plug in and run `just install` again. Android 11 and later can also do this over Wi-Fi: Developer options → Wireless debugging, then `adb pair` and `adb connect` with the addresses it shows.
+
 ## Architecture
 
 ```mermaid
