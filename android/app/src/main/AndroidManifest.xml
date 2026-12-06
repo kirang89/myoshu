@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
-    <!-- Backups are off so the OGS token isn't copied off the device (see data_extraction_rules.xml).
-         enableOnBackInvokedCallback turns on predictive back. -->
+    <!-- Backups are off so the OGS token isn't copied off the device: data_extraction_rules.xml for
+         Android 12 and later, backup_rules.xml before. enableOnBackInvokedCallback turns on
+         predictive back on Android 13 and later (tools:targetApi). -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Kimyou">
+        android:theme="@style/Theme.Kimyou"
+        tools:targetApi="33">
 
         <!-- singleTop, so tapping a notification while the app is open reaches onNewIntent.
              The WebView handles rotation and size changes itself instead of being recreated. -->

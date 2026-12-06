@@ -7,6 +7,9 @@ import android.view.View
  * The app's user interface, as MainActivity sees it. Today it's the web app in a WebView
  * (webview/WebAppUi.kt); a native UI would implement the same, and MainActivity, the background
  * check and notifications would stay as they are.
+ *
+ * An implementation that can die on its own (the WebView's renderer can be killed to free memory)
+ * calls the onGone callback it was made with, and MainActivity starts over with a new one.
  */
 interface AppUi {
     val view: View
