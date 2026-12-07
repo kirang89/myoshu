@@ -19,7 +19,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kimyou.BuildConfig
 import kimyou.account.OgsOAuth
+import kimyou.core.BoardStyle
 import kimyou.design.KimyouTheme
+import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.turns.TurnNotifications
 
@@ -77,8 +79,12 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    /** A notification tapped, the sign-in redirect from a browser without Auth Tab, or (debug) `just login`. */
+    /**
+     * A notification tapped, the sign-in redirect from a browser without Auth Tab, or (debug)
+     * `just login` and `just device look`.
+     */
     private fun handle(intent: Intent?) {
+        if (BuildConfig.DEBUG) applyDebugLook(intent)
         if (BuildConfig.DEBUG && intent?.hasExtra(DEBUG_ACCESS) == true) {
             app.useTokens(
                 intent.getStringExtra(DEBUG_ACCESS).orEmpty(),
@@ -95,6 +101,17 @@ class MainActivity : ComponentActivity() {
             return
         }
         intent?.getLongExtra(TurnNotifications.EXTRA_GAME_ID, 0L)?.takeIf { it != 0L }?.let(app::openGame)
+    }
+
+    /** Debug builds: set the theme and board style from adb, as Settings would (tools/device.sh look). */
+    private fun applyDebugLook(intent: Intent?) {
+        intent?.getStringExtra(DEBUG_THEME)?.let { name ->
+            ThemeChoice.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(app.settings::setTheme)
+        }
+        intent?.getStringExtra(DEBUG_BOARD)?.let { name ->
+            BoardStyle.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(app.settings::setBoardStyle)
+        }
+        listOf(DEBUG_THEME, DEBUG_BOARD).forEach { intent?.removeExtra(it) }
     }
 
     private val platform = object : PlatformActions {
@@ -124,5 +141,9 @@ class MainActivity : ComponentActivity() {
         const val DEBUG_ACCESS = "kimyou.debug.access"
         const val DEBUG_REFRESH = "kimyou.debug.refresh"
         const val DEBUG_EXPIRES_IN = "kimyou.debug.expires_in"
+
+        // Sent by tools/device.sh (`just device look`); only debug builds read them.
+        const val DEBUG_THEME = "kimyou.debug.theme"
+        const val DEBUG_BOARD = "kimyou.debug.board"
     }
 }

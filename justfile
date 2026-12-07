@@ -77,6 +77,10 @@ avd:
 emulator:
     $ANDROID_HOME/emulator/emulator -avd kimyou &
 
+# Drive the debug app on the connected device: just device (lists the commands)
+device *args:
+    @tools/device.sh "$@"
+
 # Show the app's logs, including the WebView's console.
 logs:
     {{adb}} logcat -s Kimyou chromium
