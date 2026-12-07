@@ -42,7 +42,7 @@ const PRESETS: Readonly<Record<Exclude<TimePreset, 'custom'>, { label: string; t
   'day-per-move': { label: '1 day per move', time: { system: 'per-move', perMove: DAY } },
   // OGS's own default for correspondence games.
   'three-plus-one': { label: '3 days + 1 day', time: { system: 'fischer', initialTime: 3 * DAY, increment: DAY, maxTime: 7 * DAY } },
-  'seven-plus-one': { label: '7 days + 1 day', time: { system: 'fischer', initialTime: 7 * DAY, increment: DAY, maxTime: 14 * DAY } },
+  'seven-plus-one': { label: '1 week + 1 day', time: { system: 'fischer', initialTime: 7 * DAY, increment: DAY, maxTime: 14 * DAY } },
 };
 
 /** Each custom system's starting values: OGS's defaults for correspondence. */

@@ -113,8 +113,14 @@ export function rankRangeText(minRank: number, maxRank: number): string {
 const DAY = 86_400;
 const HOUR = 3600;
 
-/** A length of time in words: "3 days", "1½ days", "12 hours", "45 minutes". */
+const WEEK = 7 * DAY;
+
+/** A length of time in words, as OGS writes it but in full: "1 week 1 day", "3 days", "1½ days", "12 hours". */
 export function durationWords(seconds: number): string {
+  if (seconds >= WEEK && seconds % DAY === 0) {
+    const days = (seconds % WEEK) / DAY;
+    return `${counted(Math.floor(seconds / WEEK), 'week')}${days > 0 ? ` ${counted(days, 'day')}` : ''}`;
+  }
   if (seconds >= DAY && seconds % (DAY / 2) === 0) {
     return counted(seconds / DAY, 'day');
   }
@@ -150,7 +156,7 @@ export function timeSummary(time: TimeControl): string {
   }
 }
 
-/** A time control in full, for a confirmation: "3 days, plus 1 day per move, up to 7 days". */
+/** A time control in full, for a confirmation: "3 days, plus 1 day per move, up to 1 week". */
 export function timeDescription(time: TimeControl): string {
   switch (time.system) {
     case 'fischer':

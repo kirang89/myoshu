@@ -48,10 +48,16 @@ test('times read in days and hours', () => {
   assert.equal(durationWords(DAY), '1 day');
   assert.equal(durationWords(1.5 * DAY), '1½ days');
   assert.equal(durationWords(12 * 3600), '12 hours');
+  assert.equal(durationWords(6 * DAY), '6 days');
+  assert.equal(durationWords(7 * DAY), '1 week', 'a week and over reads in weeks, as OGS writes it');
+  assert.equal(durationWords(8 * DAY), '1 week 1 day');
+  assert.equal(durationWords(28 * DAY), '4 weeks');
+  assert.equal(durationWords(10.5 * DAY), '10½ days', 'half days stay in days');
+  assert.equal(timeSummary({ system: 'byo-yomi', mainTime: 28 * DAY, periodTime: 8 * DAY, periods: 5 }), '4 weeks + 5×1 week 1 day');
   assert.equal(timeSummary({ system: 'fischer', initialTime: 3 * DAY, increment: DAY, maxTime: 7 * DAY }), '3 days + 1 day');
   assert.equal(timeSummary({ system: 'per-move', perMove: DAY }), '1 day per move');
-  assert.equal(timeDescription({ system: 'fischer', initialTime: 3 * DAY, increment: DAY, maxTime: 7 * DAY }), '3 days, plus 1 day per move, up to 7 days');
-  assert.equal(timeDescription({ system: 'byo-yomi', mainTime: 7 * DAY, periodTime: DAY, periods: 5 }), '7 days, then 5 periods of 1 day');
+  assert.equal(timeDescription({ system: 'fischer', initialTime: 3 * DAY, increment: DAY, maxTime: 7 * DAY }), '3 days, plus 1 day per move, up to 1 week');
+  assert.equal(timeDescription({ system: 'byo-yomi', mainTime: 7 * DAY, periodTime: DAY, periods: 5 }), '1 week, then 5 periods of 1 day');
 });
 
 test('a seek graph entry becomes an open challenge; deleted and started ones come off the list', () => {
@@ -158,7 +164,7 @@ test('an entry says which colour I would play and the full terms', () => {
   assert.equal(entry.confirm.title, 'Play them?');
   assert.equal(
     entry.confirm.text,
-    '19×19, Chinese rules\nYou play black, 2 handicap stones, automatic komi\nUnranked\nTime: 3 days, plus 1 day per move, up to 7 days',
+    '19×19, Chinese rules\nYou play black, 2 handicap stones, automatic komi\nUnranked\nTime: 3 days, plus 1 day per move, up to 1 week',
   );
   assert.equal(openChallengeEntry(openChallenge(2)).myColor, null, 'automatic colour is decided at the start');
 });
