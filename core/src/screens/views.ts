@@ -23,6 +23,19 @@ export interface GamesView {
   readonly message: string;
   /** Games waiting on me first. */
   readonly games: ReadonlyArray<GameListEntry>;
+  /** My open challenges, waiting for someone to accept them; newest first. */
+  readonly waiting: ReadonlyArray<WaitingChallenge>;
+}
+
+/** One of my open challenges. */
+export interface WaitingChallenge {
+  readonly challengeId: number;
+  /** "19×19 · Ranked" */
+  readonly title: string;
+  /** "3 days + 1 day · Any rank" */
+  readonly details: string;
+  /** What to ask before withdrawing it. */
+  readonly withdraw: Confirmation;
 }
 
 export interface GameListEntry {
@@ -34,7 +47,7 @@ export interface GameListEntry {
   readonly turn: 'mine' | 'theirs' | 'scoring';
 }
 
-export type GamesIntent = { readonly type: 'refresh' };
+export type GamesIntent = { readonly type: 'refresh' } | { readonly type: 'withdraw'; readonly challengeId: number };
 
 // ─── One game ────────────────────────────────────────────────────────────────────────────────────
 
@@ -100,3 +113,106 @@ export type GameIntent =
   | { readonly type: GameAction }
   /** Show the position after this many moves; the latest move number goes back to following the game. */
   | { readonly type: 'show-move'; readonly move: number };
+
+// ─── New game: open challenges to accept ────────────────────────────────────────────────────────
+
+export interface NewGameView {
+  /** True until OGS has sent the open challenges. */
+  readonly loading: boolean;
+  /** Something to tell the person: no challenges, or why accepting failed. */
+  readonly message: string;
+  /** Chips that narrow the list, in order. */
+  readonly filters: ReadonlyArray<FilterChip>;
+  /** Challenges I can accept and the filters allow, newest first. */
+  readonly challenges: ReadonlyArray<OpenChallengeEntry>;
+  /** The challenge being accepted while OGS answers, or null. */
+  readonly accepting: number | null;
+  /** Set once a challenge is accepted: the game it started, which the renderer opens in place of this screen. */
+  readonly started: number | null;
+}
+
+export interface FilterChip {
+  readonly id: string;
+  readonly label: string;
+  readonly on: boolean;
+}
+
+export interface OpenChallengeEntry {
+  readonly challengeId: number;
+  readonly opponent: string;
+  /** "4k" */
+  readonly rank: string;
+  /** The colour I would play, or null when OGS decides it when the game starts. */
+  readonly myColor: Color | null;
+  /** "19×19 · Ranked · 3 days + 1 day" */
+  readonly details: string;
+  /** What to ask before accepting: the game's full terms. */
+  readonly confirm: Confirmation;
+}
+
+export type NewGameIntent = { readonly type: 'toggle-filter'; readonly filter: string } | { readonly type: 'accept'; readonly challengeId: number };
+
+// ─── Create a challenge ──────────────────────────────────────────────────────────────────────────
+
+/** A form, described field by field, so a renderer draws it without knowing what the fields mean. */
+export interface CreateChallengeView {
+  /** The fields shown at once, in order. */
+  readonly fields: ReadonlyArray<FormField>;
+  /** The fields under "More options", in order. */
+  readonly more: ReadonlyArray<FormField>;
+  /** The values under "More options" in a line, for when they're folded away. */
+  readonly moreSummary: string;
+  readonly postLabel: string;
+  /** True while OGS answers the post. */
+  readonly posting: boolean;
+  /** Why posting failed, or ''. */
+  readonly message: string;
+  /** Set once the challenge is posted: the renderer goes back to the games list. */
+  readonly posted: boolean;
+}
+
+export type FormField = ChoiceField | SwitchField | TextField;
+
+/** One value out of several. */
+export interface ChoiceField {
+  readonly kind: 'choice';
+  readonly id: string;
+  readonly label: string;
+  /** A line under the label, or ''. */
+  readonly note: string;
+  /** Segmented buttons for a few short options, chips for a few longer ones, a menu for many. */
+  readonly style: 'segmented' | 'chips' | 'menu';
+  readonly options: ReadonlyArray<ChoiceOption>;
+  /** The selected option's value. */
+  readonly selected: string;
+  /** False when the value is fixed by other choices (the note says why). */
+  readonly enabled: boolean;
+}
+
+export interface ChoiceOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+export interface SwitchField {
+  readonly kind: 'switch';
+  readonly id: string;
+  readonly label: string;
+  readonly note: string;
+  readonly on: boolean;
+}
+
+export interface TextField {
+  readonly kind: 'text';
+  readonly id: string;
+  readonly label: string;
+  readonly text: string;
+  /** Shown while the text is empty: what OGS uses then. */
+  readonly placeholder: string;
+}
+
+export type CreateChallengeIntent =
+  | { readonly type: 'choose'; readonly field: string; readonly value: string }
+  | { readonly type: 'switch'; readonly field: string; readonly on: boolean }
+  | { readonly type: 'type'; readonly field: string; readonly text: string }
+  | { readonly type: 'post' };

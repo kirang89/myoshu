@@ -63,6 +63,15 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     val games: StateFlow<GamesView?> = gamesView.asStateFlow()
     val game: StateFlow<GameView?> = gameView.asStateFlow()
 
+    /** Open challenges to accept. */
+    val newGame = CoreScreen("NewGame", CoreJson::newGameView) { intent: NewGameIntent -> CoreJson.intent(intent) }
+
+    /** The challenge form. */
+    val createChallenge =
+        CoreScreen("CreateChallenge", CoreJson::createChallengeView) { intent: CreateChallengeIntent -> CoreJson.intent(intent) }
+
+    private val screens = listOf(newGame, createChallenge)
+
     /** The view that draws the board. A new one replaces it if the old one's renderer dies. */
     val board: StateFlow<View> = webView.asStateFlow()
 
@@ -81,6 +90,8 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     }
 
     fun refreshGames() = command("gamesIntent(${quote("""{"type":"refresh"}""")})")
+
+    fun withdrawChallenge(challengeId: Long) = command("gamesIntent(${quote(CoreJson.withdraw(challengeId).toString())})")
 
     fun openGame(gameId: Long, look: BoardLook) {
         gameOpen = gameId to look
@@ -105,6 +116,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     fun reconnect() {
         gamesView.value = null
         gameView.value = null
+        screens.forEach { it.forget() }
         command("reconnect()")
     }
 
@@ -132,6 +144,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         dead.destroy()
         if (gamesOpen) openGames()
         gameOpen?.let { (gameId, look) -> openGame(gameId, look) }
+        screens.filter { it.isOpen }.forEach { it.open() }
     }
 
     // JavaScript is the core. Only the app's own assets load (AssetsOnlyClient), so no other page
@@ -157,6 +170,43 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         // chrome://inspect can debug the page in debug builds.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         loadUrl(PAGE_URL)
+    }
+
+    /**
+     * One of the core's screens without a board: opened while it's shown, its views decoded as they
+     * come. The page's commands for it are open<name>, close<name> and <name>Intent.
+     */
+    inner class CoreScreen<V, I>(private val name: String, private val decode: (JSONObject) -> V, private val encode: (I) -> JSONObject) {
+        private val state = MutableStateFlow<V?>(null)
+        val view: StateFlow<V?> = state.asStateFlow()
+
+        /** Set on the main thread, read on the bridge's. */
+        @Volatile
+        var isOpen = false
+            private set
+
+        fun open() {
+            isOpen = true
+            state.value = null
+            command("open$name()")
+        }
+
+        fun close() {
+            isOpen = false
+            state.value = null
+            command("close$name()")
+        }
+
+        fun send(intent: I) = command("${name.replaceFirstChar(Char::lowercase)}Intent(${quote(encode(intent).toString())})")
+
+        internal fun show(viewJson: String) {
+            if (isOpen) state.value = decode(JSONObject(viewJson))
+        }
+
+        /** The session changed: what was shown is someone else's. */
+        internal fun forget() {
+            state.value = null
+        }
     }
 
     /** window.KimyouNative, called on the WebView's own background thread. */
@@ -187,6 +237,12 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         fun showGames(viewJson: String) {
             if (gamesOpen) gamesView.value = CoreJson.gamesView(JSONObject(viewJson))
         }
+
+        @JavascriptInterface
+        fun showNewGame(viewJson: String) = newGame.show(viewJson)
+
+        @JavascriptInterface
+        fun showCreateChallenge(viewJson: String) = createChallenge.show(viewJson)
 
         @JavascriptInterface
         fun showGame(viewJson: String) {

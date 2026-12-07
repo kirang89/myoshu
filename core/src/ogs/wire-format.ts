@@ -1,9 +1,11 @@
 // OGS's message formats, and their translation to and from the app's own types. This is the only
-// file that knows how OGS encodes points ("pd"), passes (".."), handicaps and clocks; nothing
+// file that knows how OGS encodes points ("pd"), passes (".."), handicaps, clocks and challenges; nothing
 // outside src/ogs/ sees these shapes.
 import { opponentOf } from '../game/game-record.ts';
 import type { Color, GameRecord, GameResult, GameSummary, Move, Phase, Point, ScoringMethod } from '../game/game-record.ts';
 import type { GameClock, PlayerTime } from '../game/clock.ts';
+import { AUTOMATIC_HANDICAP } from '../game/challenge.ts';
+import type { CreatedChallenge, NewChallenge, OpenChallenge, TimeControl } from '../game/challenge.ts';
 
 // ─── Points ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -204,4 +206,206 @@ export function summaryFrom(game: WireActiveGame): GameSummary {
     phase: phase === 'stone removal' ? 'scoring' : phase === 'finished' ? 'finished' : 'playing',
     playerToMove: game.player_to_move ?? game.json?.clock?.current_player ?? game.json?.player_to_move ?? null,
   };
+}
+
+// ─── Challenges ──────────────────────────────────────────────────────────────────────────────────
+
+/** A time control's parameters as OGS sends and takes them. Seconds. */
+interface WireTimeParameters {
+  initial_time?: number;
+  time_increment?: number;
+  max_time?: number;
+  main_time?: number;
+  period_time?: number;
+  periods?: number;
+  per_move?: number;
+  stones_per_period?: number;
+  total_time?: number;
+  pause_on_weekends?: boolean;
+}
+
+/** One open challenge in a seekgraph/global batch: the parts this app reads. */
+export interface WireSeekChallenge {
+  challenge_id: number;
+  game_id: number;
+  user_id: number;
+  username: string;
+  /** The creator's rank. OGS sends `rank` and `pro`; goban-engine's types say `ranking` and `professional`. */
+  rank?: number;
+  ranking?: number;
+  pro?: number | boolean;
+  professional?: boolean;
+  min_rank: number;
+  max_rank: number;
+  name?: string;
+  ranked: boolean;
+  handicap: number | null;
+  komi: number | null;
+  rules: string;
+  width: number;
+  height: number;
+  challenger_color: string;
+  time_control: string;
+  /** An object; some OGS paths send it as JSON text. */
+  time_control_parameters: WireTimeParameters | string;
+  time_per_move: number;
+  rengo?: boolean;
+  invite_only?: boolean;
+}
+
+/** An entry in a seekgraph/global batch: a challenge to list, or one to take off the list. */
+export type WireSeekEntry = WireSeekChallenge | { challenge_id: number; delete: true } | { challenge_id: number; game_started: true };
+
+/** What a seek graph entry does to the list: `remove` for deleted and started challenges. */
+export function seekEntryChange(entry: WireSeekEntry): { remove: number } | { add: OpenChallenge } {
+  if ('delete' in entry || 'game_started' in entry) {
+    return { remove: entry.challenge_id };
+  }
+  return { add: challengeFrom(entry) };
+}
+
+export function challengeFrom(entry: WireSeekChallenge): OpenChallenge {
+  const color = entry.challenger_color;
+  return {
+    id: entry.challenge_id,
+    gameId: entry.game_id,
+    name: entry.name ?? '',
+    creator: { id: entry.user_id, name: entry.username },
+    creatorRank: entry.rank ?? entry.ranking ?? 0,
+    creatorPro: entry.pro === 1 || entry.pro === true || entry.professional === true,
+    minRank: entry.min_rank,
+    maxRank: entry.max_rank,
+    width: entry.width,
+    height: entry.height,
+    ranked: entry.ranked,
+    handicap: entry.handicap === null || entry.handicap < 0 ? AUTOMATIC_HANDICAP : entry.handicap,
+    komi: entry.komi,
+    rules: entry.rules,
+    creatorColor: color === 'black' || color === 'white' || color === 'random' ? color : 'automatic',
+    time: timeControlFrom(entry.time_control, entry.time_control_parameters),
+    // As OGS's own client decides it: no limit, or more than an hour a move.
+    correspondence: entry.time_per_move === 0 || entry.time_per_move > 3600,
+    teams: entry.rengo === true,
+    inviteOnly: entry.invite_only === true,
+  };
+}
+
+export function timeControlFrom(system: string, parameters: WireTimeParameters | string): TimeControl {
+  const p: WireTimeParameters = typeof parameters === 'string' ? (JSON.parse(parameters) as WireTimeParameters) : parameters;
+  switch (system) {
+    case 'fischer':
+      return { system: 'fischer', initialTime: p.initial_time ?? 0, increment: p.time_increment ?? 0, maxTime: p.max_time ?? 0 };
+    case 'byoyomi':
+      return { system: 'byo-yomi', mainTime: p.main_time ?? 0, periodTime: p.period_time ?? 0, periods: p.periods ?? 0 };
+    case 'simple':
+      return { system: 'per-move', perMove: p.per_move ?? 0 };
+    case 'canadian':
+      return { system: 'canadian', mainTime: p.main_time ?? 0, periodTime: p.period_time ?? 0, stonesPerPeriod: p.stones_per_period ?? 0 };
+    case 'absolute':
+      return { system: 'absolute', totalTime: p.total_time ?? 0 };
+    default:
+      return { system: 'none' };
+  }
+}
+
+/** A time control as OGS takes it in a new challenge. */
+interface WireNewTimeControl extends WireTimeParameters {
+  system: string;
+  /** OGS still reads the system from here too, for old reasons. */
+  time_control: string;
+  speed: 'correspondence';
+  pause_on_weekends: boolean;
+}
+
+function wireTimeControl(time: TimeControl, pauseOnWeekends: boolean): WireNewTimeControl {
+  const named = (system: string): WireNewTimeControl => ({ system, time_control: system, speed: 'correspondence', pause_on_weekends: pauseOnWeekends });
+  switch (time.system) {
+    case 'fischer':
+      return { ...named('fischer'), initial_time: time.initialTime, time_increment: time.increment, max_time: time.maxTime };
+    case 'byo-yomi':
+      return { ...named('byoyomi'), main_time: time.mainTime, period_time: time.periodTime, periods: time.periods };
+    case 'per-move':
+      return { ...named('simple'), per_move: time.perMove };
+    case 'canadian':
+      return { ...named('canadian'), main_time: time.mainTime, period_time: time.periodTime, stones_per_period: time.stonesPerPeriod };
+    case 'absolute':
+      return { ...named('absolute'), total_time: time.totalTime };
+    case 'none':
+      return named('none');
+  }
+}
+
+/** The body of POST /api/v1/challenges, as OGS's own challenge form sends it for an open challenge. */
+export interface WireNewChallenge {
+  initialized: false;
+  min_ranking: number;
+  max_ranking: number;
+  challenger_color: string;
+  invite_only: false;
+  rengo_auto_start: 0;
+  aga_ranked: false;
+  game: {
+    name: string;
+    rules: string;
+    ranked: boolean;
+    width: number;
+    height: number;
+    handicap: number;
+    komi_auto: 'automatic' | 'custom';
+    /** Only with custom komi. */
+    komi?: number;
+    disable_analysis: false;
+    initial_state: null;
+    private: false;
+    rengo: false;
+    rengo_casual_mode: true;
+    pause_on_weekends: boolean;
+    time_control: string;
+    time_control_parameters: WireNewTimeControl;
+  };
+}
+
+export function challengeBody(challenge: NewChallenge): WireNewChallenge {
+  const time = wireTimeControl(challenge.time, challenge.pauseOnWeekends);
+  const body: WireNewChallenge = {
+    initialized: false,
+    min_ranking: challenge.minRank,
+    max_ranking: challenge.maxRank,
+    challenger_color: challenge.creatorColor,
+    invite_only: false,
+    rengo_auto_start: 0,
+    aga_ranked: false,
+    game: {
+      // OGS's form names an unnamed game "Friendly Match" too.
+      name: challenge.name.trim() || 'Friendly Match',
+      rules: challenge.rules,
+      ranked: challenge.ranked,
+      width: challenge.size,
+      height: challenge.size,
+      handicap: challenge.handicap,
+      komi_auto: challenge.komi === null ? 'automatic' : 'custom',
+      disable_analysis: false,
+      initial_state: null,
+      private: false,
+      rengo: false,
+      rengo_casual_mode: true,
+      pause_on_weekends: challenge.pauseOnWeekends,
+      time_control: time.system,
+      time_control_parameters: time,
+    },
+  };
+  if (challenge.komi !== null) {
+    body.game.komi = challenge.komi;
+  }
+  return body;
+}
+
+/** What POST /api/v1/challenges answers. `game` is the game's id, or the game. */
+export interface WireCreatedChallenge {
+  challenge: number;
+  game: number | { id: number };
+}
+
+export function createdFrom(created: WireCreatedChallenge): CreatedChallenge {
+  return { challengeId: created.challenge, gameId: typeof created.game === 'number' ? created.game : created.game.id };
 }

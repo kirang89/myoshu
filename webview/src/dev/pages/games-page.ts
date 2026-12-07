@@ -1,21 +1,31 @@
 import { openGamesScreen } from '@core';
-import type { Account, GameListEntry, GamesView } from '@core';
-import { h } from '../dom.ts';
+import type { Account, GameListEntry, GamesView, WaitingChallenge } from '@core';
+import { confirmButton, h } from '../dom.ts';
 
 const TURN_TEXT = { mine: 'Your move', theirs: 'Their move', scoring: 'Scoring' } as const;
 
-/** My active games, the ones waiting on me first. */
+/** My active games, the ones waiting on me first, then my open challenges. */
 export function showGamesPage(root: HTMLElement, account: Account): () => void {
   const screen = openGamesScreen(account);
   const list = h('ul', { class: 'games' });
+  const waiting = h('ul', { class: 'games' });
+  const waitingTitle = h('h2', { class: 'muted' }, 'Waiting for an opponent');
   const message = h('p', { class: 'status' });
   const refresh = h('button', { type: 'button', onclick: () => screen.dispatch({ type: 'refresh' }) }, 'Refresh');
-  root.append(h('header', {}, h('h1', {}, 'Kimyou'), refresh, h('a', { href: '#/settings' }, 'Settings')), message, list);
+  root.append(
+    h('header', {}, h('h1', {}, 'Kimyou'), h('a', { href: '#/new' }, 'New game'), refresh, h('a', { href: '#/settings' }, 'Settings')),
+    message,
+    list,
+    waitingTitle,
+    waiting,
+  );
 
   const stop = screen.subscribe((view: GamesView) => {
     message.textContent = view.message;
     refresh.disabled = view.loading;
     list.replaceChildren(...view.games.map(gameRow));
+    waitingTitle.hidden = view.waiting.length === 0;
+    waiting.replaceChildren(...view.waiting.map(challenge => waitingRow(challenge, () => screen.dispatch({ type: 'withdraw', challengeId: challenge.challengeId }))));
   });
 
   return () => {
@@ -36,5 +46,13 @@ function gameRow(game: GameListEntry): HTMLLIElement {
       h('span', { class: 'who' }, game.opponent, h('small', {}, details)),
       h('span', { class: 'turn' }, TURN_TEXT[game.turn]),
     ),
+  );
+}
+
+function waitingRow(challenge: WaitingChallenge, withdraw: () => void): HTMLLIElement {
+  return h(
+    'li',
+    {},
+    h('span', { class: 'row' }, h('span', { class: 'who' }, challenge.title, h('small', {}, challenge.details)), confirmButton('Withdraw', challenge.withdraw, withdraw)),
   );
 }

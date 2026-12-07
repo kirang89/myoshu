@@ -1,7 +1,10 @@
 // My active games as a screen: loaded from OGS, kept current by the socket, the ones waiting on
-// me first.
+// me first; and my open challenges, waiting for an opponent.
 import type { Account } from '../account.ts';
+import type { OpenChallenge } from '../game/challenge.ts';
 import type { GameSummary, Player } from '../game/game-record.ts';
+import type { OgsConnection } from '../ogs/connection.ts';
+import { waitingChallenge } from './challenge-entries.ts';
 import type { GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
 
 export type GamesScreen = Screen<GamesView, GamesIntent>;
@@ -10,9 +13,14 @@ export function openGamesScreen(account: Account): GamesScreen {
   const listeners = new Set<(view: GamesView) => void>();
   const games = new Map<number, GameSummary>();
   let me: Player | null = null;
+  let connection: OgsConnection | null = null;
+  let challenges: ReadonlyArray<OpenChallenge> = [];
+  /** Challenges withdrawn here, hidden before OGS confirms. */
+  const withdrawn = new Set<number>();
   let loading = true;
   let problem = '';
   let stopWatching: (() => void) | null = null;
+  let stopWatchingChallenges: (() => void) | null = null;
   let closed = false;
 
   function emit(): void {
@@ -24,8 +32,13 @@ export function openGamesScreen(account: Account): GamesScreen {
 
   function viewOf(): GamesView {
     const entries = me ? listEntries([...games.values()], me) : [];
-    const message = problem || (loading ? 'Loading…' : entries.length === 0 ? 'No active games.' : '');
-    return { loading, message, games: entries };
+    const myId = me?.id;
+    const waiting = challenges
+      .filter(c => c.creator.id === myId && !withdrawn.has(c.id))
+      .toSorted((a, b) => b.id - a.id)
+      .map(waitingChallenge);
+    const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
+    return { loading, message, games: entries, waiting };
   }
 
   async function load(): Promise<void> {
@@ -33,17 +46,22 @@ export function openGamesScreen(account: Account): GamesScreen {
     problem = '';
     emit();
     try {
-      const connection = await account.connection();
-      const active = await connection.activeGames();
+      const signedIn = await account.connection();
+      connection = signedIn;
+      const active = await signedIn.activeGames();
       if (closed) {
         return;
       }
-      me = connection.me;
+      me = signedIn.me;
       games.clear();
+      stopWatchingChallenges ??= signedIn.watchOpenChallenges(list => {
+        challenges = list;
+        emit();
+      });
       for (const game of active) {
         games.set(game.id, game);
       }
-      stopWatching ??= connection.watchActiveGames(game => {
+      stopWatching ??= signedIn.watchActiveGames(game => {
         if (game.phase === 'finished') {
           games.delete(game.id);
         } else {
@@ -58,6 +76,24 @@ export function openGamesScreen(account: Account): GamesScreen {
     emit();
   }
 
+  async function withdraw(challengeId: number): Promise<void> {
+    if (!connection || withdrawn.has(challengeId)) {
+      return;
+    }
+    withdrawn.add(challengeId);
+    problem = '';
+    emit();
+    try {
+      await connection.withdrawChallenge(challengeId);
+    } catch (error) {
+      withdrawn.delete(challengeId);
+      problem = `Couldn't withdraw the challenge. ${error instanceof Error ? error.message : String(error)}`;
+      if (!closed) {
+        emit();
+      }
+    }
+  }
+
   void load();
 
   return {
@@ -69,12 +105,15 @@ export function openGamesScreen(account: Account): GamesScreen {
     dispatch(intent) {
       if (intent.type === 'refresh') {
         void load();
+      } else {
+        void withdraw(intent.challengeId);
       }
     },
     close() {
       closed = true;
       listeners.clear();
       stopWatching?.();
+      stopWatchingChallenges?.();
     },
   };
 }

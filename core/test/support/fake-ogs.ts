@@ -1,16 +1,48 @@
 // A stand-in for OGS: an account whose connection opens one game, served by a small simulation
 // that applies commands the way the server would (checking them with Goban's rules) and sends
-// back whole records. Shared by the unit tests and the property tests.
+// back whole records, plus a list of open challenges to accept, post and withdraw. Shared by the
+// unit tests and the property tests.
 import { markGroup, newGame, pass, play, resumePlay } from '@kiranpg/goban';
 import type { Game } from '@kiranpg/goban';
 import type { Account } from '../../src/account.ts';
+import { AUTOMATIC_HANDICAP } from '../../src/game/challenge.ts';
+import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
 import type { Color, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
+import { OgsRequestError } from '../../src/ogs/connection.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../../src/ogs/connection.ts';
 
 export const ME: Player = { id: 1, name: 'me' };
 export const THEM: Player = { id: 2, name: 'them' };
+/** My rank on the fake server: 5k. */
+export const MY_RANK = 25;
+
+/** An open correspondence challenge by THEM that I can accept, changed by `overrides`. */
+export function openChallenge(id: number, overrides: Partial<OpenChallenge> = {}): OpenChallenge {
+  return {
+    id,
+    gameId: 1000 + id,
+    name: 'Friendly Match',
+    creator: THEM,
+    creatorRank: 26,
+    creatorPro: false,
+    minRank: 0,
+    maxRank: 38,
+    width: 19,
+    height: 19,
+    ranked: true,
+    handicap: AUTOMATIC_HANDICAP,
+    komi: null,
+    rules: 'japanese',
+    creatorColor: 'automatic',
+    time: { system: 'fischer', initialTime: 3 * 86_400, increment: 86_400, maxTime: 7 * 86_400 },
+    correspondence: true,
+    teams: false,
+    inviteOnly: false,
+    ...overrides,
+  };
+}
 
 export function recordOf(moves: ReadonlyArray<Move>, overrides: Partial<GameRecord> = {}): GameRecord {
   const last = moves.at(-1);
@@ -49,11 +81,43 @@ export interface FakeServer {
   opponentPasses(): void;
   sendClock(clock: GameClock): void;
   sendRecord(record: GameRecord): void;
+  /** Replaces the open challenges, as the seek graph would announce. */
+  setOpenChallenges(challenges: ReadonlyArray<OpenChallenge>): void;
+  /** Challenge requests the server took: "accept 5", "withdraw 5". */
+  readonly requests: Array<string>;
+  /** Challenges posted, in order. */
+  readonly created: Array<NewChallenge>;
+  /** Refuses the next challenge request with this message, as OGS would. */
+  refuseNext(message: string): void;
 }
 
 /** A server with one game in it, where I play `myColor`. */
-export function fakeServer(start: GameRecord, options: { games?: Array<GameSummary> } = {}): FakeServer {
+export function fakeServer(start: GameRecord, options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge> } = {}): FakeServer {
   let record = start;
+  let challenges: ReadonlyArray<OpenChallenge> = options.challenges ?? [];
+  const challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
+  const requests: Array<string> = [];
+  const created: Array<NewChallenge> = [];
+  let refusal: string | null = null;
+
+  const setOpenChallenges = (next: ReadonlyArray<OpenChallenge>): void => {
+    challenges = next;
+    for (const listener of challengeListeners) {
+      listener(challenges);
+    }
+  };
+
+  /** A challenge request: refused if refuseNext asked for it, else recorded and done. */
+  const request = async (description: string, done: () => void = () => {}): Promise<void> => {
+    await Promise.resolve();
+    if (refusal !== null) {
+      const message = refusal;
+      refusal = null;
+      throw new OgsRequestError(message);
+    }
+    requests.push(description);
+    done();
+  };
   let listener: ((update: GameUpdate) => void) | null = null;
   const refused: Array<string> = [];
 
@@ -136,6 +200,7 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
 
   const connection: OgsConnection = {
     me: ME,
+    myRank: MY_RANK,
     activeGames: () => Promise.resolve(options.games ?? []),
     watchActiveGames: () => () => {},
     openGame(_gameId, onUpdate) {
@@ -144,6 +209,38 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
       queueMicrotask(() => listener?.({ kind: 'record', record }));
       return channel;
     },
+    watchOpenChallenges(listener) {
+      challengeListeners.add(listener);
+      // The server answers seek_graph/connect with every open challenge.
+      queueMicrotask(() => {
+        if (challengeListeners.has(listener)) {
+          listener(challenges);
+        }
+      });
+      return () => challengeListeners.delete(listener);
+    },
+    acceptChallenge: challengeId =>
+      request(`accept ${challengeId}`, () => setOpenChallenges(challenges.filter(c => c.id !== challengeId))),
+    async createChallenge(challenge) {
+      const id = 5000 + created.length;
+      await request(`create ${id}`, () => {
+        created.push(challenge);
+        const mine = openChallenge(id, {
+          creator: ME,
+          creatorRank: MY_RANK,
+          width: challenge.size,
+          height: challenge.size,
+          ranked: challenge.ranked,
+          minRank: challenge.minRank,
+          maxRank: challenge.maxRank,
+          time: challenge.time,
+        });
+        setOpenChallenges([...challenges, mine]);
+      });
+      return { challengeId: id, gameId: 1000 + id };
+    },
+    withdrawChallenge: challengeId =>
+      request(`withdraw ${challengeId}`, () => setOpenChallenges(challenges.filter(c => c.id !== challengeId))),
     serverNow: () => 0,
     close() {},
   };
@@ -168,6 +265,12 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
     },
     sendClock: clock => listener?.({ kind: 'clock', clock }),
     sendRecord: publish,
+    setOpenChallenges,
+    requests,
+    created,
+    refuseNext(message) {
+      refusal = message;
+    },
   };
 }
 

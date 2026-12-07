@@ -4,19 +4,23 @@
 // goban-engine is a CommonJS bundle: Node sees only its default export (Vite sees both).
 import gobanEngine from 'goban-engine';
 import type { GobanSocket as OgsSocket } from 'goban-engine';
+import type { CreatedChallenge, NewChallenge, OpenChallenge } from '../game/challenge.ts';
 import type { GameClock } from '../game/clock.ts';
 import type { GameRecord, GameSummary, Player, Point } from '../game/game-record.ts';
 import type { Platform } from '../platform.ts';
 import {
+  challengeBody,
   clockFrom,
+  createdFrom,
   encodePoint,
   encodePoints,
   PASS_MOVE,
   recordFromGameData,
+  seekEntryChange,
   summaryFrom,
   unsupportedReason,
 } from './wire-format.ts';
-import type { WireActiveGame, WireClock, WireGameData, WireMove, WirePhase } from './wire-format.ts';
+import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireMove, WirePhase, WireSeekEntry } from './wire-format.ts';
 
 const { GobanSocket } = gobanEngine;
 const SERVER = 'https://online-go.com';
@@ -30,6 +34,14 @@ export class SignInError extends Error {
     super(message);
     this.name = 'SignInError';
     this.problem = problem;
+  }
+}
+
+/** OGS turned down a request, such as accepting a challenge someone else just took. The message is OGS's, or says what failed. */
+export class OgsRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'OgsRequestError';
   }
 }
 
@@ -56,11 +68,24 @@ export interface GameChannel {
 
 export interface OgsConnection {
   readonly me: Player;
+  /** My rank, as OGS numbers ranks (see rankText). */
+  readonly myRank: number;
   /** My games that haven't finished. */
   activeGames(): Promise<Array<GameSummary>>;
   /** Changes to my games as they happen. Returns a function that stops listening. */
   watchActiveGames(listener: (game: GameSummary) => void): () => void;
   openGame(gameId: number, listener: (update: GameUpdate) => void): GameChannel;
+  /**
+   * Everyone's open challenges, mine included, as a whole list each time it changes. The listener
+   * is called with the list once OGS has sent it. Returns a function that stops listening.
+   */
+  watchOpenChallenges(listener: (challenges: ReadonlyArray<OpenChallenge>) => void): () => void;
+  /** Accepts an open challenge, which starts its game. Rejects with an OgsRequestError if OGS refuses. */
+  acceptChallenge(challengeId: number): Promise<void>;
+  /** Posts an open challenge. Rejects with an OgsRequestError if OGS refuses. */
+  createChallenge(challenge: NewChallenge): Promise<CreatedChallenge>;
+  /** Takes one of my open challenges back. */
+  withdrawChallenge(challengeId: number): Promise<void>;
   /** Now, on the server's clock, measured from the socket's pings. */
   serverNow(): number;
   close(): void;
@@ -73,33 +98,75 @@ export async function signIn(platform: Platform): Promise<OgsConnection> {
     throw new SignInError('no-token', 'Not signed in to OGS.');
   }
   const rest = restClient(token);
-  const config = await rest<{ user?: { id: number; username: string; anonymous?: boolean }; user_jwt?: string }>('ui/config');
+  const config = await rest<{ user?: { id: number; username: string; ranking?: number; anonymous?: boolean }; user_jwt?: string }>('ui/config');
   // OGS answers an unknown token as it would a guest, rather than refusing it.
   if (!config.user || config.user.anonymous || !config.user_jwt) {
     throw new SignInError('token-refused', 'OGS treated the sign-in as a guest. Sign in again.');
   }
   const me: Player = { id: config.user.id, name: config.user.username };
-  return new Connection(me, rest, openSocket(platform, config.user_jwt));
+  // OGS's own client starts an unknown rank at 18 (12k), as it does for guests.
+  return new Connection(me, config.user.ranking ?? 18, rest, openSocket(platform, config.user_jwt));
 }
 
-type RestClient = <T>(path: string) => Promise<T>;
+type RestClient = <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?: unknown }) => Promise<T>;
 
+/**
+ * Calls OGS's REST API. A read that fails is a sign-in problem (SignInError). A change OGS
+ * refuses is about the change (OgsRequestError), unless OGS refused the token itself (401):
+ * OGS answers 403 to changes it doesn't allow, such as accepting a challenge out of rank.
+ */
 function restClient(token: string): RestClient {
-  return async <T>(path: string): Promise<T> => {
+  return async <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?: unknown }): Promise<T> => {
+    const headers = new Headers({ Authorization: `Bearer ${token}`, Accept: 'application/json' });
+    const request: RequestInit = { method: change?.method ?? 'GET', headers };
+    if (change?.body !== undefined) {
+      headers.set('Content-Type', 'application/json');
+      request.body = JSON.stringify(change.body);
+    }
     let response: Response;
     try {
-      response = await fetch(`${SERVER}/api/v1/${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } });
+      response = await fetch(`${SERVER}/api/v1/${path}`, request);
     } catch {
-      throw new SignInError('server-error', "Can't reach OGS. Check the connection.");
+      throw change ? new OgsRequestError("Can't reach OGS. Check the connection.") : new SignInError('server-error', "Can't reach OGS. Check the connection.");
     }
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401 || (!change && response.status === 403)) {
       throw new SignInError('token-refused', 'OGS refused the sign-in. Sign in again.');
     }
     if (!response.ok) {
+      if (change) {
+        throw new OgsRequestError(refusalText(await response.text()) || `OGS answered ${response.status}.`);
+      }
       throw new SignInError('server-error', `OGS answered ${response.status} for ${path}.`);
     }
-    return response.json() as Promise<T>;
+    const text = await response.text();
+    return (text ? JSON.parse(text) : null) as T;
   };
+}
+
+/** What OGS said when it refused a change: its error text, or '' if the answer has none. */
+export function refusalText(body: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return '';
+  }
+  // OGS's API words refusals as {error}, {detail} or {field: [message]}.
+  const first = (value: unknown): string => {
+    if (typeof value === 'string') {
+      return value;
+    }
+    if (Array.isArray(value)) {
+      return value.map(first).find(Boolean) ?? '';
+    }
+    if (value !== null && typeof value === 'object') {
+      // oxlint-disable-next-line quality/no-unsafe-dictionary-type -- A refusal has no fixed shape; this only looks for text in it.
+      const record = value as Record<string, unknown>;
+      return first(record.error) || first(record.detail) || first(record.message) || Object.values(record).map(first).find(Boolean) || '';
+    }
+    return '';
+  };
+  return first(parsed);
 }
 
 function openSocket(platform: Platform, jwt: string): OgsSocket {
@@ -121,11 +188,17 @@ function openSocket(platform: Platform, jwt: string): OgsSocket {
 
 class Connection implements OgsConnection {
   readonly me: Player;
+  readonly myRank: number;
   private readonly rest: RestClient;
   private readonly socket: OgsSocket;
+  /** The seek graph, shared by every screen watching it; subscribed while any is. */
+  private readonly challenges = new Map<number, OpenChallenge>();
+  private readonly challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
+  private challengesLoaded = false;
 
-  constructor(me: Player, rest: RestClient, socket: OgsSocket) {
+  constructor(me: Player, myRank: number, rest: RestClient, socket: OgsSocket) {
     this.me = me;
+    this.myRank = myRank;
     this.rest = rest;
     this.socket = socket;
   }
@@ -145,6 +218,66 @@ class Connection implements OgsConnection {
 
   openGame(gameId: number, listener: (update: GameUpdate) => void): GameChannel {
     return new LiveGame(this.socket, gameId, listener);
+  }
+
+  watchOpenChallenges(listener: (challenges: ReadonlyArray<OpenChallenge>) => void): () => void {
+    this.challengeListeners.add(listener);
+    if (this.challengeListeners.size === 1) {
+      // oxlint-disable-next-line typescript/no-explicit-any -- GobanSocket types seekgraph/global with its own messages; WireSeekEntry is the subset read here.
+      this.socket.on('seekgraph/global', this.seekGraphChanged as any);
+      this.socket.on('connect', this.joinSeekGraph);
+      if (this.socket.connected) {
+        this.joinSeekGraph();
+      }
+    } else if (this.challengesLoaded) {
+      listener([...this.challenges.values()]);
+    }
+    return () => {
+      if (!this.challengeListeners.delete(listener) || this.challengeListeners.size > 0) {
+        return;
+      }
+      // oxlint-disable-next-line typescript/no-explicit-any -- As above.
+      this.socket.off('seekgraph/global', this.seekGraphChanged as any);
+      this.socket.off('connect', this.joinSeekGraph);
+      this.socket.send('seek_graph/disconnect', { channel: 'global' });
+      this.challenges.clear();
+      this.challengesLoaded = false;
+    };
+  }
+
+  // Joining makes OGS send every open challenge; it's sent again after every reconnect, so the
+  // old list goes.
+  private readonly joinSeekGraph = (): void => {
+    this.challenges.clear();
+    this.socket.send('seek_graph/connect', { channel: 'global' });
+  };
+
+  private readonly seekGraphChanged = (entries: Array<WireSeekEntry>): void => {
+    for (const entry of entries) {
+      const change = seekEntryChange(entry);
+      if ('remove' in change) {
+        this.challenges.delete(change.remove);
+      } else {
+        this.challenges.set(change.add.id, change.add);
+      }
+    }
+    this.challengesLoaded = true;
+    const list = [...this.challenges.values()];
+    for (const listener of this.challengeListeners) {
+      listener(list);
+    }
+  };
+
+  async acceptChallenge(challengeId: number): Promise<void> {
+    await this.rest(`challenges/${challengeId}/accept`, { method: 'POST', body: {} });
+  }
+
+  async createChallenge(challenge: NewChallenge): Promise<CreatedChallenge> {
+    return createdFrom(await this.rest<WireCreatedChallenge>('challenges', { method: 'POST', body: challengeBody(challenge) }));
+  }
+
+  async withdrawChallenge(challengeId: number): Promise<void> {
+    await this.rest(`challenges/${challengeId}`, { method: 'DELETE' });
   }
 
   serverNow(): number {

@@ -27,6 +27,10 @@ sealed interface Screen {
 
     data class Game(val id: Long) : Screen
 
+    data object NewGame : Screen
+
+    data object CreateChallenge : Screen
+
     data object Settings : Screen
 }
 
@@ -107,8 +111,22 @@ class AppController(private val context: Context, private val scope: CoroutineSc
         backStack += Screen.Game(gameId)
     }
 
-    fun openSettings() {
-        if (backStack.lastOrNull() != Screen.Settings) backStack += Screen.Settings
+    /** A challenge was accepted: its game takes the place of the New game screens, so back returns to the games list. */
+    fun challengeAccepted(gameId: Long) {
+        leaveNewGame()
+        openGame(gameId)
+    }
+
+    /** My challenge is posted: back to the games list, where it waits for an opponent. */
+    fun challengePosted() = leaveNewGame()
+
+    private fun leaveNewGame() {
+        backStack.removeAll { it == Screen.NewGame || it == Screen.CreateChallenge }
+    }
+
+    /** Opens a screen on top, unless it's showing already (a double tap). */
+    fun show(screen: Screen) {
+        if (backStack.lastOrNull() != screen) backStack += screen
     }
 
     fun back() {

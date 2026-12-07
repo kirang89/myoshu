@@ -11,7 +11,7 @@
 
     <!-- Games -->
     <string name="games_title">Your games</string>
-    <string name="games_empty">No active games. Start one on online-go.com and it will show up here.</string>
+    <string name="games_empty">No active games. Tap New game to find an opponent.</string>
     <string name="turn_mine">Your move</string>
     <string name="turn_theirs">Their move</string>
     <string name="turn_scoring">Scoring</string>
@@ -19,6 +19,9 @@
     <string name="game_details_no_name">%1$d×%1$d</string>
     <string name="playing_black">You play black</string>
     <string name="playing_white">You play white</string>
+    <string name="turn_waiting">Waiting for an opponent</string>
+    <string name="withdraw_challenge">Withdraw challenge</string>
+    <string name="new_game">New game</string>
     <string name="notifications_card_title">Know when it\'s your move</string>
     <string name="notifications_card_text">Kimyou checks your correspondence games every 15 minutes and lets you know when one is waiting on you.</string>
     <string name="notifications_card_allow">Turn on</string>
@@ -37,6 +40,16 @@
     <string name="move_position_spoken">Move %1$d of %2$d</string>
     <string name="to_move">to move</string>
     <string name="cancel">Cancel</string>
+
+    <!-- New game -->
+    <string name="new_game_title">New game</string>
+    <string name="open_challenges">Open challenges</string>
+    <string name="create_challenge">Create challenge</string>
+    <string name="colour_by_rank">Colour picked when the game starts</string>
+    <string name="you_play_black_stone">You would play black</string>
+    <string name="you_play_white_stone">You would play white</string>
+    <string name="more_challenge_options">More options</string>
+    <string name="close">Close</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

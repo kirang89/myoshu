@@ -8,6 +8,10 @@ export { openGamesScreen } from './screens/games-screen.ts';
 export type { GamesScreen } from './screens/games-screen.ts';
 export { openGameScreen } from './screens/game-screen.ts';
 export type { GameScreen } from './screens/game-screen.ts';
+export { openNewGameScreen } from './screens/new-game-screen.ts';
+export type { NewGameScreen } from './screens/new-game-screen.ts';
+export { openCreateChallengeScreen } from './screens/create-challenge-screen.ts';
+export type { CreateChallengeScreen, FormMemory } from './screens/create-challenge-screen.ts';
 export type * from './screens/views.ts';
 export type { Color, GameRecord, Point, Stone } from './game/game-record.ts';
 // For renderers that draw with Goban: the record as a Goban game value.

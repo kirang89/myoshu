@@ -6,6 +6,7 @@ Kimyou is an Android app for playing my games on [OGS](https://online-go.com), w
 
 - Sign in with OGS (for now from the computer, with `just login`; see [OGS sign-in](#ogs-sign-in)). Kimyou never sees the password. The session renews itself and lasts until I sign out.
 - List my active OGS games, with the ones waiting on me first. Pull down to check again.
+- Start a correspondence game: accept someone's open challenge (only ones I can accept, filtered by board size and ranked), or post my own. Mine wait on the games list until someone accepts, and can be withdrawn.
 - Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
 - Step back through a game's moves and return to the latest one.
 - Score a finished game: tap groups to mark them dead or alive, then accept the score or resume play. The count shows as I mark.
@@ -88,7 +89,7 @@ After that the phone can be unplugged; the app stays signed in. To update it, pl
 flowchart LR
     subgraph android ["Android app, Kotlin (android/app/src/main/java/kimyou/)"]
         App("<b>App</b><br/>app/")
-        Screens2("<b>Screens</b><br/>signin/, games/, game/, settings/")
+        Screens2("<b>Screens</b><br/>signin/, games/, game/, challenges/, settings/")
         Host("<b>Core host</b><br/>core/")
         Account("<b>Account</b><br/>account/")
         Turns("<b>Turn check</b><br/>turns/, ogs/")
@@ -128,8 +129,8 @@ flowchart LR
 
 The core has three parts, and each hides one thing:
 
-- **Game** (`core/src/game/`) is the domain: game records, clocks, and the rules. `rules.ts` is the only module that uses Goban's game functions, so the rest of the core doesn't depend on them.
-- **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records, and `connection.ts` keeps the socket up and sends moves.
+- **Game** (`core/src/game/`) is the domain: game records, clocks, challenges, and the rules. `rules.ts` is the only module that uses Goban's game functions, so the rest of the core doesn't depend on them.
+- **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records and its seek graph into open challenges, and `connection.ts` keeps the socket up, sends moves, and posts, accepts and withdraws challenges.
 - **Screens** (`core/src/screens/`) hold each screen's state. A renderer subscribes to a screen and gets a *view*: plain JSON that says what to show, down to which buttons to offer, what they say, and whether to ask first. It sends back *intents*, such as a tap on a point, a press of Submit, or a move to show. `views.ts` is the whole contract between the core and a renderer.
 
 The core runs in one WebView for the life of the app. `CoreHost` (`kimyou/core/`) owns it: it passes intents in and views out as JSON, and decodes the views into Kotlin types (`CoreViews.kt`). The page in the WebView draws nothing but the board; the screens around it are Compose, and every button is native. Only taps on the board go through the WebView.
@@ -138,7 +139,7 @@ The Android packages each hide one thing, and depend one way, towards `account` 
 
 - **account** is OAuth with OGS: the Auth Tab sign-in with PKCE, keeping the tokens, renewing them before they expire, and revoking them on sign-out. Everyone else asks it for a token. There is one per process, because OGS replaces the refresh token on each renewal, and the app and the background check both renew.
 - **core** is the bridge to the TypeScript core.
-- **signin**, **games**, **game** and **settings** are the screens. Each takes its state and an interface of actions, and knows nothing of the others.
+- **signin**, **games**, **game**, **challenges** (New game and Create challenge) and **settings** are the screens. Each takes its state and an interface of actions, and knows nothing of the others.
 - **turns** is the background check and its notifications; **ogs** is the two REST calls Kotlin makes.
 - **design** is the theme and shared pieces (the stone, the confirm dialog).
 - **app** ties them together: the activity, the back stack (Navigation 3), and keeping the core, the turn check and the screens in step with who is signed in.

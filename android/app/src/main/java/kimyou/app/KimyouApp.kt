@@ -8,9 +8,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import kimyou.BuildConfig
+import kimyou.challenges.CreateChallengeActions
+import kimyou.challenges.CreateChallengeScreen
+import kimyou.challenges.NewGameActions
+import kimyou.challenges.NewGameScreen
 import kimyou.core.BoardLook
 import kimyou.core.BoardStyle
+import kimyou.core.CreateChallengeIntent
 import kimyou.core.GameIntent
+import kimyou.core.NewGameIntent
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.game.GameActions
@@ -45,6 +51,8 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                     Screen.SignIn -> SignInScreen(app.signIn, onSignIn = platform::signIn)
                     Screen.Games -> Games(app, platform)
                     is Screen.Game -> Game(app, platform, screen.id)
+                    Screen.NewGame -> NewGame(app)
+                    Screen.CreateChallenge -> CreateChallenge(app)
                     Screen.Settings -> Settings(app, platform)
                 }
             }
@@ -63,7 +71,11 @@ private fun Games(app: AppController, platform: PlatformActions) {
 
             override fun openGame(gameId: Long) = app.openGame(gameId)
 
-            override fun openSettings() = app.openSettings()
+            override fun newGame() = app.show(Screen.NewGame)
+
+            override fun withdrawChallenge(challengeId: Long) = app.core.withdrawChallenge(challengeId)
+
+            override fun openSettings() = app.show(Screen.Settings)
 
             override fun signOut() = app.signOut()
 
@@ -100,6 +112,46 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
             override fun openOnOgs() = platform.openGameOnOgs(gameId)
 
             override fun back() = app.back()
+        }
+    )
+}
+
+@Composable
+private fun NewGame(app: AppController) {
+    val view by app.core.newGame.view.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        app.core.newGame.open()
+        onDispose { app.core.newGame.close() }
+    }
+    NewGameScreen(
+        view = view,
+        actions = object : NewGameActions {
+            override fun send(intent: NewGameIntent) = app.core.newGame.send(intent)
+
+            override fun gameStarted(gameId: Long) = app.challengeAccepted(gameId)
+
+            override fun createChallenge() = app.show(Screen.CreateChallenge)
+
+            override fun back() = app.back()
+        }
+    )
+}
+
+@Composable
+private fun CreateChallenge(app: AppController) {
+    val view by app.core.createChallenge.view.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        app.core.createChallenge.open()
+        onDispose { app.core.createChallenge.close() }
+    }
+    CreateChallengeScreen(
+        view = view,
+        actions = object : CreateChallengeActions {
+            override fun send(intent: CreateChallengeIntent) = app.core.createChallenge.send(intent)
+
+            override fun posted() = app.challengePosted()
+
+            override fun close() = app.back()
         }
     )
 }

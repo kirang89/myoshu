@@ -83,4 +83,86 @@ class CoreViewsTest {
         assertEquals("realistic", look.getString("style"))
         assertTrue(look.getBoolean("dark"))
     }
+
+    @Test
+    fun `reads my waiting challenges on the games view`() {
+        val view = CoreJson.gamesView(
+            JSONObject(
+                """
+                {"loading": false, "message": "", "games": [],
+                 "waiting": [{"challengeId": 5, "title": "19×19 · Ranked", "details": "3 days + 1 day · Any rank",
+                              "withdraw": {"title": "Withdraw this challenge?", "text": "It comes off OGS.", "confirmLabel": "Withdraw"}}]}
+                """
+            )
+        )
+        assertEquals(
+            WaitingChallenge(
+                5,
+                "19×19 · Ranked",
+                "3 days + 1 day · Any rank",
+                Confirmation("Withdraw this challenge?", "It comes off OGS.", "Withdraw")
+            ),
+            view.waiting.single()
+        )
+        assertJson("""{"type":"withdraw","challengeId":5}""", CoreJson.withdraw(5))
+    }
+
+    @Test
+    fun `reads the open challenges, and a game started by accepting one`() {
+        val view = CoreJson.newGameView(
+            JSONObject(
+                """
+                {"loading": false, "message": "", "accepting": null, "started": 1001,
+                 "filters": [{"id": "size-9", "label": "9×9", "on": false}],
+                 "challenges": [
+                   {"challengeId": 1, "opponent": "them", "rank": "4k", "myColor": "black", "details": "19×19 · Ranked",
+                    "confirm": {"title": "Play them?", "text": "19×19", "confirmLabel": "Play"}},
+                   {"challengeId": 2, "opponent": "other", "rank": "1d", "myColor": null, "details": "9×9",
+                    "confirm": {"title": "Play other?", "text": "9×9", "confirmLabel": "Play"}}
+                 ]}
+                """
+            )
+        )
+        assertEquals(listOf(FilterChip("size-9", "9×9", false)), view.filters)
+        assertEquals(StoneColor.BLACK, view.challenges[0].myColor)
+        assertNull(view.challenges[1].myColor)
+        assertNull(view.accepting)
+        assertEquals(1001L, view.started)
+        assertJson("""{"type":"accept","challengeId":2}""", CoreJson.intent(NewGameIntent.Accept(2)))
+    }
+
+    @Test
+    fun `reads the challenge form, leaving out kinds of field it doesn't know`() {
+        val view = CoreJson.createChallengeView(
+            JSONObject(
+                """
+                {"moreSummary": "Rules: Japanese", "postLabel": "Post challenge", "posting": false, "message": "", "posted": false,
+                 "fields": [
+                   {"kind": "choice", "id": "size", "label": "Board", "note": "", "style": "segmented", "selected": "19", "enabled": true,
+                    "options": [{"value": "9", "label": "9×9"}, {"value": "19", "label": "19×19"}]},
+                   {"kind": "switch", "id": "ranked", "label": "Ranked", "note": "Counts", "on": true},
+                   {"kind": "slider", "id": "future"}
+                 ],
+                 "more": [
+                   {"kind": "choice", "id": "komi", "label": "Komi", "note": "Automatic in ranked games", "style": "menu", "selected": "automatic", "enabled": false,
+                    "options": [{"value": "automatic", "label": "Automatic"}]},
+                   {"kind": "text", "id": "name", "label": "Name", "text": "", "placeholder": "Friendly Match"}
+                 ]}
+                """
+            )
+        )
+        assertEquals(listOf("size", "ranked"), view.fields.map { it.id })
+        val size = view.fields[0] as FormField.Choice
+        assertEquals(ChoiceStyle.SEGMENTED, size.style)
+        assertEquals("19", size.selected)
+        assertFalse((view.more[0] as FormField.Choice).enabled)
+        assertEquals("Friendly Match", (view.more[1] as FormField.Text).placeholder)
+        assertJson("""{"type":"switch","field":"ranked","on":false}""", CoreJson.intent(CreateChallengeIntent.Switch("ranked", false)))
+        assertJson("""{"type":"post"}""", CoreJson.intent(CreateChallengeIntent.Post))
+    }
+
+    /** JSON objects compare by content: org.json doesn't keep the order keys were put in. */
+    private fun assertJson(expected: String, actual: JSONObject) = assertEquals(JSONObject(expected).toMap(), actual.toMap())
+
+    private fun JSONObject.toMap(): Map<String, String> = keys().asSequence().associateWith { get(it).toString() }
 }

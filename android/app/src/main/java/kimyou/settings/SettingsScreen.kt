@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import kimyou.R
 import kimyou.core.BoardStyle
 import kimyou.design.ConfirmDialog
+import kimyou.design.ConnectedChoice
 import kimyou.design.ThemeChoice
 
 /** What the settings screen shows. */
@@ -99,7 +100,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             ) {
                 Section(R.string.settings_appearance)
                 Label(R.string.settings_theme)
-                Choice(
+                ConnectedChoice(
                     options = ThemeChoice.entries,
                     selected = state.theme,
                     label = { stringResource(it.label) },
@@ -107,7 +108,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 )
                 Spacer(Modifier.height(16.dp))
                 Label(R.string.settings_board)
-                Choice(
+                ConnectedChoice(
                     options = BoardStyle.entries,
                     selected = state.boardStyle,
                     label = { stringResource(it.label) },
@@ -194,37 +195,4 @@ private fun Section(title: Int) {
 @Composable
 private fun Label(text: Int) {
     Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-}
-
-/** One of a few options: Expressive's connected button group, which replaces segmented buttons. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun <T> Choice(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        options.forEachIndexed { index, option ->
-            val checked = option == selected
-            ToggleButton(
-                checked = checked,
-                onCheckedChange = { onSelect(option) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-                modifier = Modifier
-                    .weight(1f)
-                    .semantics { role = Role.RadioButton }
-            ) {
-                if (checked) {
-                    Icon(
-                        painterResource(R.drawable.ic_check),
-                        contentDescription = null,
-                        modifier = Modifier.size(ToggleButtonDefaults.IconSize)
-                    )
-                    Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                }
-                Text(label(option))
-            }
-        }
-    }
 }

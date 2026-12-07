@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -23,6 +25,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -38,6 +41,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,6 +60,8 @@ import kimyou.core.GameListEntry
 import kimyou.core.GamesView
 import kimyou.core.StoneColor
 import kimyou.core.Turn
+import kimyou.core.WaitingChallenge
+import kimyou.design.ConfirmDialog
 import kimyou.design.Stone
 
 /** What the games screen can ask for. */
@@ -63,6 +69,10 @@ interface GamesActions {
     fun refresh()
 
     fun openGame(gameId: Long)
+
+    fun newGame()
+
+    fun withdrawChallenge(challengeId: Long)
 
     fun openSettings()
 
@@ -74,13 +84,17 @@ interface GamesActions {
 }
 
 /**
- * My active games, in three groups: waiting on me, being scored, waiting on them. Pull down to
- * check OGS again; the overflow menu has settings and signing out.
+ * My active games, in three groups: waiting on me, being scored, waiting on them; then my open
+ * challenges, waiting for an opponent. Pull down to check OGS again; New game finds or posts a
+ * challenge; the overflow menu has settings and signing out.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val list = rememberLazyListState()
+    // The button says what it does until the list scrolls, then shrinks to its icon.
+    val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -89,6 +103,16 @@ fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesAc
                 actions = { OverflowMenu(actions) },
                 scrollBehavior = scroll
             )
+        },
+        floatingActionButton = {
+            if (view != null) {
+                ExtendedFloatingActionButton(
+                    onClick = actions::newGame,
+                    expanded = atTop,
+                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
+                    text = { Text(stringResource(R.string.new_game)) }
+                )
+            }
         }
     ) { padding ->
         val pull = rememberPullToRefreshState()
@@ -115,14 +139,15 @@ fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesAc
                         .size(64.dp)
                 )
             } else {
-                GameList(view, askForNotifications, actions)
+                GameList(view, askForNotifications, actions, list)
             }
         }
     }
 }
 
 @Composable
-private fun GameList(view: GamesView, askForNotifications: Boolean, actions: GamesActions) {
+private fun GameList(view: GamesView, askForNotifications: Boolean, actions: GamesActions, list: LazyListState) {
+    var withdrawing by remember { mutableStateOf<WaitingChallenge?>(null) }
     val groups = listOf(
         R.string.turn_mine to view.games.filter { it.turn == Turn.MINE },
         R.string.turn_scoring to view.games.filter { it.turn == Turn.SCORING },
@@ -131,16 +156,18 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
 
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
+            state = list,
             // Not stretched across a tablet: lists read best at about the width of a phone.
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            // Room at the bottom for the New game button.
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
         ) {
             if (askForNotifications) {
                 item(key = "notifications") { NotificationsPrompt(actions) }
             }
-            if (view.message.isNotEmpty() || groups.isEmpty()) {
+            if (view.message.isNotEmpty() || (groups.isEmpty() && view.waiting.isEmpty())) {
                 item(key = "message") {
                     Text(
                         view.message.ifEmpty { stringResource(R.string.games_empty) },
@@ -151,12 +178,39 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
                 }
             }
             groups.forEach { (title, games) -> group(title, games, actions) }
+            if (view.waiting.isNotEmpty()) waiting(view.waiting) { withdrawing = it }
         }
+    }
+
+    withdrawing?.let { challenge ->
+        ConfirmDialog(
+            title = challenge.withdraw.title,
+            text = challenge.withdraw.text,
+            confirmLabel = challenge.withdraw.confirmLabel,
+            destructive = true,
+            onConfirm = { actions.withdrawChallenge(challenge.challengeId) },
+            onDismiss = { withdrawing = null }
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions: GamesActions) {
+    groupTitle(title)
+    itemsIndexed(games, key = { _, game -> game.gameId }) { index, game ->
+        SegmentedListItem(
+            onClick = { actions.openGame(game.gameId) },
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
+            modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
+            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
+            supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private fun LazyListScope.groupTitle(title: Int) {
     item(key = "title-$title") {
         Text(
             stringResource(title),
@@ -167,15 +221,28 @@ private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions:
                 .semantics { heading() }
         )
     }
-    itemsIndexed(games, key = { _, game -> game.gameId }) { index, game ->
+}
+
+/** My open challenges. Tapping one does nothing; its close button withdraws it, after asking. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun LazyListScope.waiting(challenges: List<WaitingChallenge>, withdraw: (WaitingChallenge) -> Unit) {
+    groupTitle(R.string.turn_waiting)
+    itemsIndexed(challenges, key = { _, challenge -> "challenge-${challenge.challengeId}" }) { index, challenge ->
         SegmentedListItem(
-            onClick = { actions.openGame(game.gameId) },
-            shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
+            onClick = { withdraw(challenge) },
+            shapes = ListItemDefaults.segmentedShapes(index = index, count = challenges.size),
             modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
-            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
-            supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            leadingContent = {
+                Icon(painterResource(R.drawable.ic_hourglass), contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+            },
+            trailingContent = {
+                IconButton(onClick = { withdraw(challenge) }) {
+                    Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.withdraw_challenge))
+                }
+            },
+            supportingContent = { Text(challenge.details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ) {
-            Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(challenge.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

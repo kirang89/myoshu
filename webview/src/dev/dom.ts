@@ -1,4 +1,4 @@
-import type { ActionButton } from '@core';
+import type { ActionButton, Confirmation } from '@core';
 
 /** A small element builder: h('a', { href: '#/' }, 'Games'). */
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -16,22 +16,28 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
-/**
- * A button for one of a screen's actions. An action that asks first takes a second tap: the first
- * shows the confirmation's title for three seconds, and a second tap within them runs the action.
- */
+/** A button for one of a screen's actions. */
 export function actionButton(button: ActionButton, run: () => void): HTMLButtonElement {
-  const element = h('button', { type: 'button', class: button.primary ? 'primary' : '' }, button.label);
+  return confirmButton(button.label, button.confirm, run, button.primary);
+}
+
+/**
+ * A button that may ask first. Asking takes a second tap: the first shows the confirmation's
+ * title for three seconds, and a second tap within them runs the action.
+ */
+export function confirmButton(label: string, confirm: Confirmation | null, run: () => void, primary = false): HTMLButtonElement {
+  const element = h('button', { type: 'button', class: primary ? 'primary' : '' }, label);
   let armed: ReturnType<typeof setTimeout> | undefined;
   const disarm = (): void => {
     clearTimeout(armed);
     armed = undefined;
-    element.textContent = button.label;
+    element.textContent = label;
     element.classList.remove('armed');
   };
   element.addEventListener('click', () => {
-    if (button.confirm !== null && armed === undefined) {
-      element.textContent = `${button.confirm.title} Tap again.`;
+    if (confirm !== null && armed === undefined) {
+      element.textContent = `${confirm.title} Tap again.`;
+      element.title = confirm.text;
       element.classList.add('armed');
       armed = setTimeout(disarm, 3000);
       return;

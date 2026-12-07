@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import type { GameSummary } from '../src/game/game-record.ts';
 import { listEntries, openGamesScreen } from '../src/screens/games-screen.ts';
 import type { GamesView } from '../src/screens/views.ts';
-import { fakeServer, ME, recordOf, settle, THEM } from './support/fake-ogs.ts';
+import { fakeServer, ME, openChallenge, recordOf, settle, THEM } from './support/fake-ogs.ts';
 
 function summary(id: number, overrides: Partial<GameSummary> = {}): GameSummary {
   return { id, name: '', size: 19, players: { black: ME, white: THEM }, phase: 'playing', playerToMove: THEM.id, ...overrides };
@@ -37,6 +37,48 @@ test('the screen loads the games and says when there are none', async () => {
     view = v;
   });
   await settle();
-  assert.deepEqual(view, { loading: false, message: 'No active games.', games: [] });
+  assert.deepEqual(view, { loading: false, message: 'No active games.', games: [], waiting: [] });
+  screen.close();
+});
+
+test('my open challenges wait in their own group, and withdrawing one takes it off OGS', async () => {
+  const server = fakeServer(recordOf([]), {
+    challenges: [openChallenge(1, { creator: ME, minRank: -1000, maxRank: 1000 }), openChallenge(2), openChallenge(3, { creator: ME, ranked: false })],
+  });
+  const screen = openGamesScreen(server.account);
+  let view: GamesView | null = null;
+  screen.subscribe(v => {
+    view = v;
+  });
+  await settle();
+  const current = (): GamesView => view ?? assert.fail('no view yet');
+  const waiting = (): GamesView['waiting'] => current().waiting;
+  assert.deepEqual(
+    waiting().map(w => [w.challengeId, w.title, w.details]),
+    [
+      [3, '19×19 · Unranked', '3 days + 1 day · Any rank'],
+      [1, '19×19 · Ranked', '3 days + 1 day · Any rank'],
+    ],
+  );
+  assert.equal(current().message, '', 'a waiting challenge is something to show');
+
+  screen.dispatch({ type: 'withdraw', challengeId: 3 });
+  assert.deepEqual(
+    waiting().map(w => w.challengeId),
+    [1],
+    'gone at once',
+  );
+  await settle();
+  assert.deepEqual(server.requests, ['withdraw 3']);
+
+  server.refuseNext('Not found.');
+  screen.dispatch({ type: 'withdraw', challengeId: 1 });
+  await settle();
+  assert.deepEqual(
+    waiting().map(w => w.challengeId),
+    [1],
+    'back when OGS refuses',
+  );
+  assert.equal(current().message, "Couldn't withdraw the challenge. Not found.");
   screen.close();
 });
