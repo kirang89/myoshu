@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,6 +82,8 @@ fun CreateChallengeScreen(view: CreateChallengeView?, actions: CreateChallengeAc
         if (posted) actions.posted()
     }
     Scaffold(
+        // Above the keyboard while typing the name, Post included.
+        modifier = Modifier.imePadding(),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.create_challenge)) },
@@ -291,7 +294,7 @@ private fun Chips(field: FormField.Choice, actions: CreateChallengeActions) {
 private fun Menu(field: FormField.Choice, actions: CreateChallengeActions) {
     var open by remember { mutableStateOf(false) }
     val value = field.options.firstOrNull { it.value == field.selected }?.label.orEmpty()
-    Box {
+    Box(Modifier.fillMaxWidth()) {
         Row(
             Modifier
                 .fillMaxWidth()
@@ -309,20 +312,23 @@ private fun Menu(field: FormField.Choice, actions: CreateChallengeActions) {
                 Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 360.dp)) {
-            field.options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(option.label) },
-                    onClick = {
-                        open = false
-                        actions.send(CreateChallengeIntent.Choose(field.id, option.value))
-                    },
-                    trailingIcon = if (option.value == field.selected) {
-                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
-                    } else {
-                        null
-                    }
-                )
+        // The menu opens under the value it changes, at the right, not at the row's start.
+        Box(Modifier.align(Alignment.BottomEnd)) {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 360.dp)) {
+                field.options.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.label) },
+                        onClick = {
+                            open = false
+                            actions.send(CreateChallengeIntent.Choose(field.id, option.value))
+                        },
+                        trailingIcon = if (option.value == field.selected) {
+                            { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                        } else {
+                            null
+                        }
+                    )
+                }
             }
         }
     }

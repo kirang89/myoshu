@@ -1,15 +1,19 @@
 package kimyou.challenges
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -26,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +76,9 @@ interface NewGameActions {
 @Composable
 fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
     var confirming by remember { mutableStateOf<OpenChallengeEntry?>(null) }
+    val list = rememberLazyListState()
+    // As on the games list: the button says what it does until the list scrolls, then shrinks to its icon.
+    val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     val started = view?.started
     LaunchedEffect(started) {
         if (started != null) actions.gameStarted(started)
@@ -90,6 +98,7 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = actions::createChallenge,
+                expanded = atTop,
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 text = { Text(stringResource(R.string.create_challenge)) }
             )
@@ -108,7 +117,7 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
                         .size(64.dp)
                 )
             } else {
-                ChallengeList(view, actions) { confirming = it }
+                ChallengeList(view, actions, list) { confirming = it }
             }
         }
     }
@@ -127,8 +136,9 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChallengeList(view: NewGameView, actions: NewGameActions, confirm: (OpenChallengeEntry) -> Unit) {
+private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: LazyListState, confirm: (OpenChallengeEntry) -> Unit) {
     LazyColumn(
+        state = list,
         modifier = Modifier
             .widthIn(max = 640.dp)
             .fillMaxSize(),
@@ -136,7 +146,13 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, confirm: (
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
     ) {
         item(key = "filters") {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+            // One row that scrolls sideways, so ticking a chip (which widens it) never moves the others to another line.
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .horizontalScroll(rememberScrollState())
+                    .padding(top = 4.dp)
+            ) {
                 view.filters.forEach { filter ->
                     FilterChip(
                         selected = filter.on,

@@ -28,12 +28,15 @@
 
         <!-- singleTask, so a notification or the sign-in redirect brings back the one instance (to
              onNewIntent) instead of stacking another. The app handles rotation, resizing and
-             light/dark changes itself (Compose redraws), so the WebView isn't rebuilt. -->
+             light/dark changes itself (Compose redraws), so the WebView isn't rebuilt. The keyboard
+             resizes rather than pans the window, so screens keep their top bar and pad themselves
+             (imePadding) for it. -->
         <activity
             android:name=".app.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
