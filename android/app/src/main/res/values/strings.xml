@@ -11,7 +11,7 @@
 
     <!-- Games -->
     <string name="games_title">Your games</string>
-    <string name="games_empty">No active games. Tap New game to find an opponent.</string>
+    <string name="games_empty">No active games.</string>
     <string name="turn_mine">Your move</string>
     <string name="turn_theirs">Their move</string>
     <string name="turn_scoring">Scoring</string>
@@ -43,7 +43,6 @@
 
     <!-- New game -->
     <string name="new_game_title">New game</string>
-    <string name="open_challenges">Open challenges</string>
     <string name="create_challenge">Create challenge</string>
     <string name="colour_by_rank">Colour picked when the game starts</string>
     <string name="you_play_black_stone">You would play black</string>

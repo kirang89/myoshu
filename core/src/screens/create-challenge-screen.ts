@@ -270,7 +270,7 @@ function mainFields(form: FormState): Array<FormField> {
       form.color,
       { note: form.color === 'automatic' ? 'OGS picks colours by rank' : '' },
     ),
-    { kind: 'switch', id: 'ranked', label: 'Ranked', note: 'Counts towards your OGS rank', on: form.ranked },
+    { kind: 'switch', id: 'ranked', label: 'Ranked', note: '', on: form.ranked },
     choice(
       'opponents',
       'Opponents',
@@ -282,7 +282,6 @@ function mainFields(form: FormState): Array<FormField> {
         { value: 'within-9', label: 'Within 9 ranks' },
       ],
       form.opponents,
-      { note: 'Who can accept' },
     ),
   );
   return fields;
@@ -351,7 +350,7 @@ function moreFields(form: FormState): Array<FormField> {
       form.komi === null ? 'automatic' : String(form.komi),
       { note: komiNote, enabled: komiNote === '' },
     ),
-    { kind: 'switch', id: 'pause-on-weekends', label: 'Pause on weekends', note: "Clocks don't run on Saturday and Sunday", on: form.pauseOnWeekends },
+    { kind: 'switch', id: 'pause-on-weekends', label: 'Pause on weekends', note: '', on: form.pauseOnWeekends },
     { kind: 'text', id: 'name', label: 'Name', text: form.name, placeholder: DEFAULT_NAME },
   ];
 }

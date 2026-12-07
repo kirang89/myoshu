@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -142,8 +141,9 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
         modifier = Modifier
             .widthIn(max = 640.dp)
             .fillMaxSize(),
-        // Room at the bottom for the Create challenge button.
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
+        // Room at the bottom for the Create challenge button. The side margin is each item's, so
+        // the filter row can scroll to the screen's edges.
+        contentPadding = PaddingValues(bottom = 96.dp)
     ) {
         item(key = "filters") {
             // One row that scrolls sideways, so ticking a chip (which widens it) never moves the others to another line.
@@ -151,7 +151,7 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
-                    .padding(top = 4.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp)
             ) {
                 view.filters.forEach { filter ->
                     FilterChip(
@@ -179,19 +179,7 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
                     view.message,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp, horizontal = 4.dp)
-                )
-            }
-        }
-        if (view.challenges.isNotEmpty()) {
-            item(key = "title") {
-                Text(
-                    stringResource(R.string.open_challenges),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
-                        .semantics { heading() }
+                    modifier = Modifier.padding(vertical = 24.dp, horizontal = 20.dp)
                 )
             }
         }
@@ -216,7 +204,7 @@ private fun ChallengeRow(challenge: OpenChallengeEntry, index: Int, count: Int, 
     SegmentedListItem(
         onClick = onClick,
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
         leadingContent = {
             // The stone is the colour I'd play; screen readers hear it said.
             Box(Modifier.semantics { contentDescription = colour }) {

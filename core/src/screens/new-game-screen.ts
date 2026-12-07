@@ -38,7 +38,7 @@ export function openNewGameScreen(account: Account): NewGameScreen {
       .toSorted((a, b) => b.id - a.id);
     const empty =
       eligible.length === 0
-        ? 'No open correspondence challenges right now. Create one and it will wait here for an opponent.'
+        ? 'No open correspondence challenges right now.'
         : 'No open challenges match these filters.';
     return {
       loading,
@@ -53,7 +53,7 @@ export function openNewGameScreen(account: Account): NewGameScreen {
   function filterChips(): Array<FilterChip> {
     return [
       ...PLAYABLE_SIZES.map(size => ({ id: sizeFilter(size), label: `${size}×${size}`, on: filters.get(sizeFilter(size)) === true })),
-      { id: RANKED_ONLY, label: 'Ranked only', on: filters.get(RANKED_ONLY) === true },
+      { id: RANKED_ONLY, label: 'Ranked', on: filters.get(RANKED_ONLY) === true },
     ];
   }
 
