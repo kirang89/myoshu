@@ -56,6 +56,7 @@ just install    # install it on the connected phone or emulator, and open it
 just login      # sign the installed debug app in to OGS, through this computer's browser
 just avd        # create an emulator, then `just emulator` to start it
 just logs       # the app's logs, including the WebView's console
+just device     # drive the debug app from the terminal: read the screen, tap, open a game, set the look
 ```
 
 In a debug build, `chrome://inspect` on the desktop can debug the WebView.

@@ -50,15 +50,27 @@ Property-test failures print the seed and path that reproduce them.
 
 ## Device testing
 
-- adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.kimyou/kimyou.app.MainActivity`; the emulator is `emulator-5554` (1080×2400). With a phone connected too, adb and Gradle need `ANDROID_SERIAL=<serial>`.
+Drive the debug app with `just device <command>` (`tools/device.sh`; `just device` lists them) instead of raw adb:
+
+```sh
+just device relaunch              # restart the app, wait for the games list
+just device open-game 2           # open the 2nd game, wait for its board
+just device texts                 # what's on screen, as text with tap centres: read this before any screenshot
+just device tap-text Cancel       # or tap-desc "Previous move" for icon buttons
+just device wait-for "Move 76/77" # poll instead of sleeping
+just device look dark realistic   # set theme and/or board without going through Settings
+just device shot /tmp/x.png 1080x760+0+1300   # screenshot, cropped (WxH+X+Y) to the part that matters
+just device eval 'document.documentElement.style.colorScheme'   # JS in the board's WebView
+```
+
+- adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.kimyou/kimyou.app.MainActivity`; the emulator is `emulator-5554` (1080×2400; `just emulator` starts it). With a phone connected too, adb, Gradle and `just device` need `ANDROID_SERIAL=<serial>`.
 - The signed-in account plays real games: never press Submit, Pass or Resign. Tapping a point and then Cancel is safe.
-- If testing changes the theme or board style, put it back afterwards (the user uses Dark and Realistic).
-- Read the screen as text (a uiautomator dump) first; take a screenshot only to judge how something looks, and crop it to the part that matters with `sips` (python3 here has no PIL).
-- The board's page can be inspected over adb: forward `localabstract:webview_devtools_remote_<pid>` and use the DevTools protocol (`Runtime.evaluate`).
+- If testing changes the look, put it back afterwards: `just device look dark realistic` (what the user uses).
+- Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` uses `sips`).
 
 ## Conventions
 
-- Run `just format-kotlin` before `just lint`, and `just check` before committing. The pre-commit hook runs `just lint` again and prints its output: commit with `git commit -q` and ignore it.
+- Run `just format-kotlin` before `just lint`, and `just check-quiet` (`just check`, printing only the counts or the failures) before committing. The pre-commit hook runs `just lint` again and prints its output: commit with `git commit -q` and ignore it.
 - `webview/src/native/host.ts` (`FRAME`, `GEOMETRY`) copies board measurements from Goban 0.1.1's renderers to crop Goban's margin. Re-check them after upgrading Goban rather than searching Goban's source again.
 - Screen text: don't add status messages for what the layout already shows (whose turn, which buttons apply). The board should lead.
 
