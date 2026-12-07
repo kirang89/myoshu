@@ -52,6 +52,19 @@ props runs="200":
 # Everything before a pull request: types, lint, unit tests, property tests, Android Lint.
 check: typecheck lint test props lint-android
 
+# just check with only the summary: test counts on success, the failures otherwise (full log kept).
+check-quiet:
+    #!/usr/bin/env bash
+    log="$(mktemp -t kimyou-check)"
+    if just check >"$log" 2>&1; then
+        grep -E '^ℹ (pass|fail) ' "$log" | paste -sd' ' -
+        echo "check passed (log: $log)"
+    else
+        grep -E '✖|not ok|[Ee]rror|FAILED|^e: |^w: ' "$log" | head -40
+        echo "check failed (log: $log)"
+        exit 1
+    fi
+
 # Turn on the pre-commit hook, which runs just lint (npm install does this too).
 hooks:
     git config core.hooksPath .githooks
