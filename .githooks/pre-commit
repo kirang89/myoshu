@@ -1,7 +1,7 @@
 #!/bin/sh
 # Lint the TypeScript (oxlint) and the Kotlin (ktlint, detekt) before each commit: about two and
 # a half seconds in all. This lints the working tree, so unstaged changes are checked too. Android
-# Lint is slower and runs on demand: just lint-android.
+# Lint is slower and runs on demand: just lint-android. Lint's output shows only when it fails.
 set -eu
 
 cd "$(git rev-parse --show-toplevel)"
@@ -16,4 +16,10 @@ command -v just >/dev/null 2>&1 || missing just "brew install just"
 command -v ktlint >/dev/null 2>&1 || missing ktlint "brew install ktlint"
 command -v detekt >/dev/null 2>&1 || missing detekt "brew install detekt"
 
-exec just lint
+log="$(mktemp -t kimyou-pre-commit)"
+trap 'rm -f "$log"' EXIT
+if ! just lint >"$log" 2>&1; then
+    cat "$log" >&2
+    echo "pre-commit: lint failed; fix it (just format-kotlin fixes what ktlint can) and commit again." >&2
+    exit 1
+fi
