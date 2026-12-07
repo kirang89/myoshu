@@ -68,9 +68,15 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 - If testing changes the look, put it back afterwards: `just device look dark realistic` (what the user uses).
 - Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` uses `sips`).
 
+## Shell
+
+- `ls` is aliased to `eza --icons=always` and prints nothing here: use `/bin/ls`.
+- The shell is zsh: quote globs in arguments (`grep -r --include='*.ts'`), or an unmatched glob aborts the command.
+- Run slow commands in the background rather than waiting on them: `just login` (waits for the browser sign-in), a first or clean Gradle build, and `just emulator` (then `just device wait-for "Your games"` once the app is installed).
+
 ## Conventions
 
-- Run `just format-kotlin` before `just lint`, and `just check-quiet` (`just check`, printing only the counts or the failures) before committing. The pre-commit hook runs `just lint` again and prints its output: commit with `git commit -q` and ignore it.
+- Run `just format-kotlin` before `just lint`, and `just check-quiet` (`just check`, printing only the counts or the failures) before committing. The pre-commit hook runs `just lint` again and prints only failures.
 - `webview/src/native/host.ts` (`FRAME`, `GEOMETRY`) copies board measurements from Goban 0.1.1's renderers to crop Goban's margin. Re-check them after upgrading Goban rather than searching Goban's source again.
 - Screen text: don't add status messages for what the layout already shows (whose turn, which buttons apply). The board should lead.
 
