@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -43,14 +45,21 @@ interface PlatformActions {
     fun openGameOnOgs(gameId: Long)
 }
 
-/** The screens, on Navigation 3: its back stack is the controller's, and it animates predictive back. */
+/**
+ * The screens, on Navigation 3: its back stack is the controller's. Transitions.kt says how screens
+ * change; predictive back follows the back gesture with the same transition as back.
+ */
 @Composable
 fun KimyouApp(app: AppController, platform: PlatformActions) {
+    val slide = with(LocalDensity.current) { SLIDE.roundToPx() }
     NavDisplay(
         backStack = app.backStack,
         onBack = app::back,
+        transitionSpec = { forward(slide) },
+        popTransitionSpec = { backward(slide) },
+        predictivePopTransitionSpec = { backward(slide) },
         entryProvider = { screen ->
-            NavEntry(screen) {
+            NavEntry(screen, metadata = if (screen == Screen.SignIn) mapOf(TOP_LEVEL to true) else emptyMap()) {
                 when (screen) {
                     Screen.SignIn -> SignInScreen(app.signIn, onSignIn = platform::signIn)
                     Screen.Games -> Games(app, platform)
@@ -64,6 +73,9 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
         }
     )
 }
+
+/** How far screens slide as they change: a hint of direction, not the width of the screen. */
+private val SLIDE = 30.dp
 
 @Composable
 private fun Games(app: AppController, platform: PlatformActions) {
