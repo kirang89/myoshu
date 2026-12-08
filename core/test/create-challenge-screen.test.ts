@@ -44,7 +44,6 @@ test("the form starts from OGS's defaults: 19×19, ranked, 3 days + 1 day", asyn
   assert.equal(choiceField(view(), 'size').selected, '19');
   assert.equal(choiceField(view(), 'time').selected, 'three-plus-one');
   assert.equal(choiceField(view(), 'opponents').selected, 'within-9');
-  assert.equal(view().moreSummary, 'Rules: Japanese · Handicap: automatic · Komi: automatic · Pauses on weekends · Name: Friendly Match');
 
   screen.dispatch({ type: 'post' });
   assert.equal(view().posting, true);
@@ -158,7 +157,8 @@ test('the next form starts from the values last posted', async () => {
   const second = open(first.memory);
   assert.equal(choiceField(second.view(), 'size').selected, '9');
   assert.equal(choiceField(second.view(), 'time').selected, 'day-per-move');
-  assert.equal(second.view().moreSummary.endsWith('Name: Quick one'), true);
+  const name = second.view().more.find(f => f.id === 'name');
+  assert.equal(name?.kind === 'text' ? name.text : undefined, 'Quick one');
   second.screen.close();
 });
 

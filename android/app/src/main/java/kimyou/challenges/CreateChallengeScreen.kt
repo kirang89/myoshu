@@ -159,19 +159,10 @@ private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
                     .rotate(chevron)
             )
         }
-        // The summary folds away as the fields unfold, and back.
+        // The fields unfold below, and fold away again.
         Unfold(showMore) { open ->
             Column {
-                if (open) {
-                    view.more.forEach { Field(it, actions) }
-                } else {
-                    Text(
-                        view.moreSummary,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 4.dp, end = 4.dp)
-                    )
-                }
+                if (open) view.more.forEach { Field(it, actions) }
             }
         }
         Spacer(Modifier.height(24.dp))

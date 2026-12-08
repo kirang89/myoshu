@@ -96,7 +96,6 @@ export function openCreateChallengeScreen(account: Account, memory: FormMemory):
     return {
       fields: mainFields(form),
       more: moreFields(form),
-      moreSummary: moreSummary(form),
       postLabel: 'Post challenge',
       posting,
       message,
@@ -357,16 +356,6 @@ function moreFields(form: FormState): Array<FormField> {
 
 function handicapText(handicap: number): string {
   return handicap === AUTOMATIC_HANDICAP ? 'Automatic' : handicap === 0 ? 'None' : String(handicap);
-}
-
-function moreSummary(form: FormState): string {
-  return [
-    `Rules: ${RULES_NAMES[form.rules]}`,
-    `Handicap: ${handicapText(form.handicap).toLowerCase()}`,
-    `Komi: ${form.komi === null ? 'automatic' : form.komi}`,
-    ...(form.pauseOnWeekends ? ['Pauses on weekends'] : []),
-    `Name: ${form.name.trim() || DEFAULT_NAME}`,
-  ].join(' · ');
 }
 
 /** What the form posts. */

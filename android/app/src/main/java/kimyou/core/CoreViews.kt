@@ -172,7 +172,6 @@ sealed interface NewGameIntent {
 data class CreateChallengeView(
     val fields: List<FormField>,
     val more: List<FormField>,
-    val moreSummary: String,
     val postLabel: String,
     val posting: Boolean,
     val message: String,
@@ -270,7 +269,6 @@ internal object CoreJson {
     fun createChallengeView(json: JSONObject) = CreateChallengeView(
         fields = json.optJSONArray("fields").objects().mapNotNull(::formField),
         more = json.optJSONArray("more").objects().mapNotNull(::formField),
-        moreSummary = json.optString("moreSummary"),
         postLabel = json.optString("postLabel"),
         posting = json.optBoolean("posting"),
         message = json.optString("message"),

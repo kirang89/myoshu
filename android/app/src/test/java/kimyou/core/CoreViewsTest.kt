@@ -136,7 +136,7 @@ class CoreViewsTest {
         val view = CoreJson.createChallengeView(
             JSONObject(
                 """
-                {"moreSummary": "Rules: Japanese", "postLabel": "Post challenge", "posting": false, "message": "", "posted": false,
+                {"postLabel": "Post challenge", "posting": false, "message": "", "posted": false,
                  "fields": [
                    {"kind": "choice", "id": "size", "label": "Board", "note": "", "style": "segmented", "selected": "19", "enabled": true,
                     "options": [{"value": "9", "label": "9×9"}, {"value": "19", "label": "19×19"}]},

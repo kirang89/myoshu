@@ -13,12 +13,11 @@ export function showCreateChallengePage(root: HTMLElement, account: Account): ()
   const form = h('section', { class: 'panel' });
   const more = h('details', {}, h('summary', {}, 'More options'));
   const moreFields = h('section', { class: 'panel' });
-  const summary = h('p', { class: 'muted' });
   const message = h('p', { class: 'status' });
   const post = h('button', { type: 'button', class: 'primary' }, 'Post challenge');
   post.addEventListener('click', () => screen.dispatch({ type: 'post' }));
   more.append(moreFields);
-  root.append(h('header', {}, h('a', { href: '#/new' }, '‹ New game'), h('h1', {}, 'Create challenge')), form, more, summary, message, post);
+  root.append(h('header', {}, h('a', { href: '#/new' }, '‹ New game'), h('h1', {}, 'Create challenge')), form, more, message, post);
 
   const stop = screen.subscribe((view: CreateChallengeView) => {
     if (view.posted) {
@@ -34,7 +33,6 @@ export function showCreateChallengePage(root: HTMLElement, account: Account): ()
         moreFields.querySelector(`[data-field="${field.id}"]`)?.replaceWith(control(field, screen));
       }
     }
-    summary.textContent = view.moreSummary;
     message.textContent = view.message;
     post.textContent = view.posting ? 'Posting…' : view.postLabel;
     post.disabled = view.posting;

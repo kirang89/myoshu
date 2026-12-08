@@ -221,8 +221,6 @@ export interface CreateChallengeView {
   readonly fields: ReadonlyArray<FormField>;
   /** The fields under "More options", in order. */
   readonly more: ReadonlyArray<FormField>;
-  /** The values under "More options" in a line, for when they're folded away. */
-  readonly moreSummary: string;
   readonly postLabel: string;
   /** True while OGS answers the post. */
   readonly posting: boolean;
