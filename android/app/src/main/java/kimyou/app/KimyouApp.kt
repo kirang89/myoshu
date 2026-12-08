@@ -85,6 +85,7 @@ private fun Games(app: AppController, platform: PlatformActions) {
     GamesScreen(
         view = view,
         account = reported ?: app.lastAccount,
+        version = BuildConfig.VERSION_NAME,
         askForNotifications = app.askForNotifications,
         actions = object : GamesActions {
             override fun refresh() = app.core.refreshGames()

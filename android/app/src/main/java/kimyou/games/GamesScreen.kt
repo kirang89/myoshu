@@ -1,8 +1,11 @@
 package kimyou.games
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -21,8 +25,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -32,8 +36,10 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,6 +69,7 @@ import kimyou.core.GamesView
 import kimyou.core.StoneColor
 import kimyou.core.Turn
 import kimyou.core.WaitingChallenge
+import kimyou.design.AboutDialog
 import kimyou.design.Avatar
 import kimyou.design.ConfirmDialog
 import kimyou.design.Skeleton
@@ -101,7 +108,7 @@ interface GamesActions {
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Boolean, actions: GamesActions) {
+fun GamesScreen(view: GamesView?, account: AccountLine?, version: String, askForNotifications: Boolean, actions: GamesActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = rememberLazyListState()
     // The button says what it does until the list scrolls, then shrinks to its icon.
@@ -111,7 +118,7 @@ fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Bo
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.games_title)) },
-                actions = { AccountMenu(account, actions) },
+                actions = { AccountMenu(account, version, actions) },
                 scrollBehavior = scroll
             )
         },
@@ -313,36 +320,62 @@ private fun NotificationsPrompt(actions: GamesActions) {
 }
 
 @Composable
-private fun AccountMenu(account: AccountLine?, actions: GamesActions) {
+private fun AccountMenu(account: AccountLine?, version: String, actions: GamesActions) {
     var open by remember { mutableStateOf(false) }
+    var showingAbout by remember { mutableStateOf(false) }
     var confirmingSignOut by remember { mutableStateOf(false) }
     Box {
         val label = stringResource(R.string.account_menu)
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = label }) {
             Avatar(account?.name, account?.avatar)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) }, onClick = {
-                open = false
-                actions.openSettings()
-            })
-            DropdownMenuItem(text = { Text(stringResource(R.string.sign_out)) }, onClick = {
-                open = false
-                confirmingSignOut = true
-            })
+        // Material's vertical menu: the app's own pages in one group, and signing out, which ends
+        // the session, apart in another.
+        val groups = listOf(
+            listOf(
+                MenuEntry(R.drawable.ic_settings, R.string.settings_title) { actions.openSettings() },
+                MenuEntry(R.drawable.ic_info, R.string.about) { showingAbout = true }
+            ),
+            listOf(MenuEntry(R.drawable.ic_logout, R.string.sign_out) { confirmingSignOut = true })
+        )
+        DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
+            groups.forEachIndexed { group, entries ->
+                if (group > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                Surface(
+                    shape = MenuDefaults.groupShape(group, groups.size).shape,
+                    color = MenuDefaults.groupStandardContainerColor,
+                    tonalElevation = MenuDefaults.TonalElevation,
+                    shadowElevation = MenuDefaults.ShadowElevation
+                ) {
+                    Column(Modifier.width(IntrinsicSize.Max)) {
+                        entries.forEachIndexed { index, entry ->
+                            DropdownMenuItem(
+                                onClick = {
+                                    open = false
+                                    entry.onClick()
+                                },
+                                text = { Text(stringResource(entry.label)) },
+                                shape = MenuDefaults.itemShape(index, entries.size).shape,
+                                leadingIcon = { Icon(painterResource(entry.icon), contentDescription = null) }
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
+    if (showingAbout) AboutDialog(version, onDismiss = { showingAbout = false })
     if (confirmingSignOut) {
         ConfirmDialog(
             title = stringResource(R.string.sign_out_title),
             text = stringResource(R.string.sign_out_text),
             confirmLabel = stringResource(R.string.sign_out),
             destructive = false,
-            onConfirm = {
-                confirmingSignOut = false
-                actions.signOut()
-            },
+            onConfirm = actions::signOut,
             onDismiss = { confirmingSignOut = false }
         )
     }
 }
+
+/** One item in the account menu. */
+private class MenuEntry(@param:DrawableRes val icon: Int, @param:StringRes val label: Int, val onClick: () -> Unit)
