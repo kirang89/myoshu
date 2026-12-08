@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -153,7 +154,9 @@ private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
             Icon(
                 painterResource(R.drawable.ic_expand_more),
                 contentDescription = null,
-                modifier = Modifier.rotate(chevron)
+                modifier = Modifier
+                    .toEdge()
+                    .rotate(chevron)
             )
         }
         // The summary folds away as the fields unfold, and back.
@@ -325,7 +328,12 @@ private fun Menu(field: FormField.Choice, actions: CreateChallengeActions) {
                 color = if (field.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
             )
             if (field.enabled) {
-                Icon(painterResource(R.drawable.ic_expand_more), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(
+                    painterResource(R.drawable.ic_expand_more),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.toEdge()
+                )
             }
         }
         // The menu opens under the value it changes, at the right, not at the row's start.
@@ -368,3 +376,14 @@ private fun TextEntry(field: FormField.Text, actions: CreateChallengeActions) {
             .padding(vertical = 8.dp)
     )
 }
+
+/**
+ * The chevron is drawn 6 dp inside its 24 dp box on each side. Taking that much less room at the
+ * end lets its tip meet the row's edge, in line with the switches and plain values on other rows.
+ */
+private fun Modifier.toEdge(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width - CHEVRON_INSET.roundToPx(), placeable.height) { placeable.place(0, 0) }
+}
+
+private val CHEVRON_INSET = 6.dp
