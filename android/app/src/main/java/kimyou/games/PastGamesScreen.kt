@@ -2,6 +2,7 @@ package kimyou.games
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,6 +44,11 @@ import androidx.compose.ui.unit.dp
 import kimyou.R
 import kimyou.core.PastGamesIntent
 import kimyou.core.PastGamesView
+import kimyou.design.Skeleton
+import kimyou.design.SkeletonChips
+import kimyou.design.SkeletonFade
+import kimyou.design.SkeletonRow
+import kimyou.design.SkeletonTitle
 
 /** What the Past games screen can ask for. */
 interface PastGamesActions {
@@ -94,14 +100,26 @@ fun PastGamesScreen(view: PastGamesView?, actions: PastGamesActions) {
                 )
             }
         ) {
-            if (view == null || (view.loading && view.months.isEmpty())) {
-                LoadingIndicator(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp)
-                )
-            } else {
-                PastGamesList(view, actions, list)
+            SkeletonFade(
+                loading = view == null || (view.loading && view.months.isEmpty()),
+                modifier = Modifier.fillMaxSize(),
+                skeleton = { PastGamesSkeleton() }
+            ) {
+                if (view != null) PastGamesList(view, actions, list)
+            }
+        }
+    }
+}
+
+/** The list's shape while it first loads: the filter chips, then a couple of months of games. */
+@Composable
+private fun PastGamesSkeleton() {
+    Skeleton(stringResource(R.string.loading), Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+        Column {
+            SkeletonChips(listOf(56.dp, 64.dp, 64.dp), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+            listOf(4, 3).forEach { count ->
+                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp, start = 20.dp))
+                repeat(count) { SkeletonRow(it, count, Modifier.padding(horizontal = 16.dp), trailing = true) }
             }
         }
     }

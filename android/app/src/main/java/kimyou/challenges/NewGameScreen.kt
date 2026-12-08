@@ -3,6 +3,7 @@ package kimyou.challenges
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +54,10 @@ import kimyou.core.OpenChallengeEntry
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.EitherStone
+import kimyou.design.Skeleton
+import kimyou.design.SkeletonChips
+import kimyou.design.SkeletonFade
+import kimyou.design.SkeletonRow
 import kimyou.design.Stone
 
 /** What the New game screen can ask for. */
@@ -103,21 +108,14 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
             )
         }
     ) { padding ->
-        Box(
-            Modifier
+        SkeletonFade(
+            loading = view == null || view.loading,
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentAlignment = Alignment.TopCenter
+            skeleton = { ChallengesSkeleton() }
         ) {
-            if (view == null || view.loading) {
-                LoadingIndicator(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp)
-                )
-            } else {
-                ChallengeList(view, actions, list) { confirming = it }
-            }
+            if (view != null) ChallengeList(view, actions, list) { confirming = it }
         }
     }
 
@@ -132,6 +130,19 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
         )
     }
 }
+
+/** The list's shape while it loads: the filter chips, then a screenful of challenges. */
+@Composable
+private fun ChallengesSkeleton() {
+    Skeleton(stringResource(R.string.loading), Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+        Column {
+            SkeletonChips(listOf(64.dp, 80.dp, 80.dp, 80.dp), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
+            repeat(SKELETON_ROWS) { SkeletonRow(it, SKELETON_ROWS, Modifier.padding(horizontal = 16.dp)) }
+        }
+    }
+}
+
+private const val SKELETON_ROWS = 8
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

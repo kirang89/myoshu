@@ -30,6 +30,8 @@
     <!-- Game -->
     <string name="game_title">Game with %1$s</string>
     <string name="game_title_loading">Game %1$d</string>
+    <!-- What screen readers say for a list's skeleton while it loads. -->
+    <string name="loading">Loading…</string>
     <string name="game_board_label">Go board</string>
     <string name="open_on_ogs">Open on OGS</string>
     <string name="first_move">First move</string>

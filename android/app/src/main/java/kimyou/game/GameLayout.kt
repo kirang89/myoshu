@@ -44,6 +44,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kimyou.design.Sweep
+import kimyou.design.skeletonShade
 
 /**
  * Where everything on the game screen goes: the board edge to edge with a player above and below
@@ -106,7 +108,7 @@ internal fun GameLayout(
  */
 @Composable
 internal fun GameSkeleton(boardAspect: Float, description: String, modifier: Modifier) {
-    val shade = MaterialTheme.colorScheme.surfaceContainerHigh
+    val shade = skeletonShade
     Sweep(
         modifier.semantics {
             contentDescription = description
@@ -155,43 +157,3 @@ private fun PlayerSkeleton(shade: Color) {
 private fun Bar(shade: Color, width: Dp, shape: Shape = MaterialTheme.shapes.small) {
     Box(Modifier.size(width, 16.dp).background(shade, shape))
 }
-
-/** Draws [content], then a soft diagonal highlight that moves across it, only where it has drawn. */
-@Composable
-private fun Sweep(modifier: Modifier, content: @Composable () -> Unit) {
-    val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = HIGHLIGHT_ALPHA)
-    val progress by rememberInfiniteTransition(label = "skeleton").animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(SWEEP_MS, delayMillis = PAUSE_MS, easing = LinearEasing)),
-        label = "sweep"
-    )
-    Box(
-        modifier
-            // Offscreen, so the highlight can be drawn onto the shapes alone (SrcAtop).
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                // Points along the diagonal by x + y: the band's middle moves from before the top
-                // left corner to past the bottom right one.
-                val diagonal = size.width + size.height
-                val band = diagonal * BAND
-                val middle = -band + progress * (diagonal + 2 * band)
-                val brush = Brush.linearGradient(
-                    listOf(Color.Transparent, highlight, Color.Transparent),
-                    start = Offset((middle - band) / 2, (middle - band) / 2),
-                    end = Offset((middle + band) / 2, (middle + band) / 2)
-                )
-                drawRect(brush, blendMode = BlendMode.SrcAtop)
-            }
-    ) {
-        content()
-    }
-}
-
-private const val HIGHLIGHT_ALPHA = 0.06f
-
-/** The highlight's width, as a share of the diagonal. */
-private const val BAND = 0.2f
-private const val SWEEP_MS = 1400
-private const val PAUSE_MS = 400

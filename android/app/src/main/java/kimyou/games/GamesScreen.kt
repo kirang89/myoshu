@@ -62,6 +62,10 @@ import kimyou.core.StoneColor
 import kimyou.core.Turn
 import kimyou.core.WaitingChallenge
 import kimyou.design.ConfirmDialog
+import kimyou.design.Skeleton
+import kimyou.design.SkeletonFade
+import kimyou.design.SkeletonRow
+import kimyou.design.SkeletonTitle
 import kimyou.design.Stone
 
 /** What the games screen can ask for. */
@@ -135,14 +139,25 @@ fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesAc
                 )
             }
         ) {
-            if (view == null || (view.loading && view.games.isEmpty())) {
-                LoadingIndicator(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(64.dp)
-                )
-            } else {
-                GameList(view, askForNotifications, actions, list)
+            SkeletonFade(
+                loading = view == null || (view.loading && view.games.isEmpty()),
+                modifier = Modifier.fillMaxSize(),
+                skeleton = { GamesSkeleton() }
+            ) {
+                if (view != null) GameList(view, askForNotifications, actions, list)
+            }
+        }
+    }
+}
+
+/** The list's shape while it first loads: a group of games waiting on me, then the finished ones. */
+@Composable
+private fun GamesSkeleton() {
+    Skeleton(stringResource(R.string.loading), Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            listOf(2, 3).forEach { count ->
+                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp))
+                repeat(count) { SkeletonRow(it, count) }
             }
         }
     }

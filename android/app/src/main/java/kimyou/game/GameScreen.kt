@@ -82,6 +82,8 @@ import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
+import kimyou.design.REVEAL_MS
+import kimyou.design.SKELETON_SHARE
 import kimyou.design.Stone
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -278,12 +280,6 @@ private fun stillLoading(message: String): Boolean = message.isEmpty() || messag
 
 /** The game's opacity while it waits behind the skeleton: too faint to see, but drawn. */
 private const val WAITING_ALPHA = 0.01f
-
-/** How far into the game's fade in the skeleton has gone. */
-private const val SKELETON_SHARE = 0.5f
-
-/** How long the game takes to fade in over its skeleton. */
-private const val REVEAL_MS = 400
 
 /** How long the game waits for its board before showing without it. */
 private const val BOARD_WAIT_MS = 2000L
