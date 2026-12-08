@@ -203,7 +203,7 @@ private fun Section(title: Int) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(top = 28.dp, bottom = 12.dp, start = 4.dp)
+            .padding(top = 24.dp, bottom = 12.dp, start = 4.dp)
             .semantics { heading() }
     )
 }

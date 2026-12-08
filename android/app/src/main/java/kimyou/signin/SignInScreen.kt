@@ -59,7 +59,7 @@ fun SignInScreen(state: SignInState, onSignIn: () -> Unit) {
             Column(
                 Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                    .padding(start = 28.dp, end = 28.dp, bottom = 28.dp)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
                     .widthIn(max = 480.dp)
             ) {
                 Text(
