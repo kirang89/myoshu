@@ -225,7 +225,7 @@ private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions:
             onClick = { actions.openGame(game.gameId) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
             modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap),
-            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
+            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp, grain = game.gameId) },
             supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ) {
             Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)

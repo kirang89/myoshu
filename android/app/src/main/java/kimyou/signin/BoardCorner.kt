@@ -204,7 +204,7 @@ private fun DrawScope.drawBoard(corner: Offset, playing: Float) {
     val stoneRadius = STONE_RADIUS.toPx()
     STONES.forEachIndexed { index, stone ->
         val down = settled(index, playing)
-        if (down > 0f) drawPlaced(stone.black, point(stone.column, stone.row), stoneRadius, down)
+        if (down > 0f) drawPlaced(stone.black, point(stone.column, stone.row), stoneRadius, down, index.toLong())
     }
     val lastMove = STONES.last()
     drawCircle(
@@ -216,7 +216,7 @@ private fun DrawScope.drawBoard(corner: Offset, playing: Float) {
 }
 
 /** A stone [down] of the way onto the board: fading in and shrinking onto its shadow. */
-private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, down: Float) {
+private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, down: Float, grain: Long) {
     val lift = 1f - down
     // The shadow starts further off and softer, as from a stone held above the board.
     drawCircle(
@@ -226,14 +226,14 @@ private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, down
     )
     val scaled = radius * (1f + LIFT * lift)
     if (down >= 1f) {
-        drawStone(black, at, scaled)
+        drawStone(black, at, scaled, grain)
         return
     }
     drawIntoCanvas { canvas ->
         val bounds = Rect(at, scaled + 1f)
         val native = canvas.nativeCanvas
         native.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, (down * OPAQUE).toInt())
-        drawStone(black, at, scaled)
+        drawStone(black, at, scaled, grain)
         native.restore()
     }
 }

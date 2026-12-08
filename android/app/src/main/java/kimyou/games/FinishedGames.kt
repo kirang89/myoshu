@@ -40,7 +40,7 @@ internal fun LazyListScope.finishedGames(games: List<FinishedGameEntry>, onOpen:
             onClick = { onOpen(game.gameId) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
             modifier = Modifier.itemMotion(this).then(modifier).padding(bottom = ListItemDefaults.SegmentedGap),
-            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
+            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp, grain = game.gameId) },
             trailingContent = { ResultText(game) },
             supportingContent = { Text(game.details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ) {

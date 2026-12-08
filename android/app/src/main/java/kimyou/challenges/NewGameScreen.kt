@@ -235,7 +235,7 @@ private fun ChallengeRow(
             Box(Modifier.semantics { contentDescription = colour }) {
                 when (challenge.myColor) {
                     null -> EitherStone(size = 28.dp)
-                    else -> Stone(black = challenge.myColor == StoneColor.BLACK, size = 28.dp)
+                    else -> Stone(black = challenge.myColor == StoneColor.BLACK, size = 28.dp, grain = challenge.challengeId)
                 }
             }
         },
