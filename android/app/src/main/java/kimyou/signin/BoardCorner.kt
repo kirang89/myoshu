@@ -4,10 +4,14 @@ import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
 import android.provider.Settings
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -36,6 +40,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import kimyou.design.drawStone
 import kotlinx.coroutines.withTimeoutOrNull
@@ -50,7 +55,9 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 @Composable
 internal fun BoardCorner(modifier: Modifier = Modifier) {
-    val playing = rememberPlaying()
+    val view = LocalView.current
+    // A light tick as each stone lands, as the system's touch feedback setting allows.
+    val playing = rememberPlaying { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
     Canvas(modifier) {
         val corner = Offset(size.width - CORNER_INSET.toPx(), size.height - CORNER_INSET.toPx())
         rotate(TILT_DEGREES, pivot = corner) { drawBoard(corner, playing.value) }
@@ -58,18 +65,26 @@ internal fun BoardCorner(modifier: Modifier = Modifier) {
 }
 
 /**
- * Milliseconds into playing the stones out, up to [PLAYING_MS]. Only once: not again when the
- * screen is rotated, and not at all when the system's animations are off.
+ * Milliseconds into playing the stones out, up to [PLAYING_MS], calling [onLanded] as each stone
+ * lands. Only once: not again when the screen is rotated, and not at all when the system's
+ * animations are off.
  */
 @Composable
-private fun rememberPlaying(): Animatable<Float, AnimationVector1D> {
+private fun rememberPlaying(onLanded: () -> Unit): Animatable<Float, AnimationVector1D> {
     val context = LocalContext.current
     var played by rememberSaveable { mutableStateOf(false) }
     val clock = remember { Animatable(if (played || animationsOff(context)) PLAYING_MS.toFloat() else 0f) }
     LaunchedEffect(Unit) {
         if (clock.value < PLAYING_MS) {
             awaitSteadyFrames()
-            clock.animateTo(PLAYING_MS.toFloat(), tween(PLAYING_MS - clock.value.toInt(), easing = LinearEasing))
+            var landed = 0
+            clock.animateTo(PLAYING_MS.toFloat(), tween(PLAYING_MS - clock.value.toInt(), easing = LinearEasing)) {
+                val now = ((value - LANDS_AT_MS) / STONE_GAP_MS).toInt() + 1
+                if (now > landed && landed < STONES.size) {
+                    landed = now.coerceAtMost(STONES.size)
+                    onLanded()
+                }
+            }
         }
         played = true
     }
@@ -97,9 +112,32 @@ private suspend fun awaitSteadyFrames() {
 private fun animationsOff(context: Context): Boolean =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
 
-/** How far [index]'s stone has settled at [playing] ms, from 0 (not yet down) to 1. */
-private fun settled(index: Int, playing: Float): Float =
-    LinearOutSlowInEasing.transform(((playing - index * STONE_GAP_MS) / SETTLE_MS).coerceIn(0f, 1f))
+/** Milliseconds since [index]'s stone started down, at [playing] ms; negative if it hasn't. */
+private fun sinceStart(index: Int, playing: Float): Float = playing - index * STONE_GAP_MS
+
+/** How visible a stone is, [since] ms after it started down: it fades in quickly as it drops. */
+private fun shown(since: Float): Float = LinearOutSlowInEasing.transform((since / APPEAR_MS).coerceIn(0f, 1f))
+
+/**
+ * How high a stone is above the board, [since] ms after it started down: from 1 (held up) to 0 (on
+ * the board), on a spring with a little give, so it presses just past flat and settles back, as a
+ * stone set down firmly seems to.
+ */
+private fun height(since: Float): Float = if (since <= 0f) 1f else LANDING.getValueFromNanos((since * NANOS_PER_MS).toLong())
+
+/** The fall: stiff, so it's quick, and damped well short of a bounce. */
+private val LANDING = TargetBasedAnimation(
+    spring(dampingRatio = 0.55f, stiffness = 700f),
+    Float.VectorConverter,
+    initialValue = 1f,
+    targetValue = 0f
+)
+private val SETTLE_MS = (LANDING.durationNanos / NANOS_PER_MS).toInt()
+
+/** When a stone first reaches the board, in ms after it started down: when the tick is felt. */
+private val LANDS_AT_MS = (0..SETTLE_MS).first { height(it.toFloat()) <= 0f }
+private const val NANOS_PER_MS = 1_000_000L
+private const val APPEAR_MS = 120f
 
 private const val STEADY_WAIT_MS = 3_000L
 
@@ -107,10 +145,9 @@ private const val STEADY_WAIT_MS = 3_000L
 private const val STEADY_FRAMES = 15
 private const val STEADY_FRAME_NANOS = 34_000_000L
 private const val STONE_GAP_MS = 90
-private const val SETTLE_MS = 360
 
 /** A stone starts this much larger, as if just above the board, and shrinks onto it. */
-private const val LIFT = 0.12f
+private const val LIFT = 0.14f
 private const val OPAQUE = 255
 
 private const val LINES = 19
@@ -203,36 +240,37 @@ private fun DrawScope.drawBoard(corner: Offset, playing: Float) {
 
     val stoneRadius = STONE_RADIUS.toPx()
     STONES.forEachIndexed { index, stone ->
-        val down = settled(index, playing)
-        if (down > 0f) drawPlaced(stone.black, point(stone.column, stone.row), stoneRadius, down, index.toLong())
+        val since = sinceStart(index, playing)
+        if (since > 0f) drawPlaced(stone.black, point(stone.column, stone.row), stoneRadius, since, index.toLong())
     }
     val lastMove = STONES.last()
     drawCircle(
-        LAST_MOVE.copy(alpha = LAST_MOVE.alpha * settled(STONES.lastIndex, playing)),
+        LAST_MOVE.copy(alpha = LAST_MOVE.alpha * shown(sinceStart(STONES.lastIndex, playing) - LANDS_AT_MS)),
         stoneRadius * LAST_MOVE_RING,
         point(lastMove.column, lastMove.row),
         style = Stroke(2.dp.toPx())
     )
 }
 
-/** A stone [down] of the way onto the board: fading in and shrinking onto its shadow. */
-private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, down: Float, grain: Long) {
-    val lift = 1f - down
-    // The shadow starts further off and softer, as from a stone held above the board.
+/** A stone [since] ms after it started down: fading in, and shrinking onto its shadow as it lands. */
+private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, since: Float, grain: Long) {
+    val height = height(since)
+    val shown = shown(since)
+    // The shadow starts further off, as from a stone held above the board, and closes in as it lands.
     drawCircle(
-        STONE_SHADOW.copy(alpha = STONE_SHADOW.alpha * down),
+        STONE_SHADOW.copy(alpha = STONE_SHADOW.alpha * shown),
         radius,
-        at + Offset(0f, (2.dp + 6.dp * lift).toPx())
+        at + Offset(0f, (2.dp + 6.dp * height.coerceAtLeast(0f)).toPx())
     )
-    val scaled = radius * (1f + LIFT * lift)
-    if (down >= 1f) {
+    val scaled = radius * (1f + LIFT * height)
+    if (shown >= 1f) {
         drawStone(black, at, scaled, grain)
         return
     }
     drawIntoCanvas { canvas ->
         val bounds = Rect(at, scaled + 1f)
         val native = canvas.nativeCanvas
-        native.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, (down * OPAQUE).toInt())
+        native.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, (shown * OPAQUE).toInt())
         drawStone(black, at, scaled, grain)
         native.restore()
     }
