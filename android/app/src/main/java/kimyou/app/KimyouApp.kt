@@ -201,9 +201,8 @@ private fun Settings(app: AppController, platform: PlatformActions) {
     val theme by app.settings.theme.collectAsStateWithLifecycle()
     val palette by app.settings.palette.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
-    val user by app.account.user.collectAsStateWithLifecycle()
     SettingsScreen(
-        state = SettingsState(theme, palette, style, user?.name, BuildConfig.VERSION_NAME),
+        state = SettingsState(theme, palette, style, BuildConfig.VERSION_NAME),
         actions = object : SettingsActions {
             override fun setTheme(choice: ThemeChoice) = app.settings.setTheme(choice)
 
@@ -212,8 +211,6 @@ private fun Settings(app: AppController, platform: PlatformActions) {
             override fun setBoardStyle(style: BoardStyle) = app.settings.setBoardStyle(style)
 
             override fun openNotificationSettings() = platform.openNotificationSettings()
-
-            override fun signOut() = app.signOut()
 
             override fun back() = app.back()
         }

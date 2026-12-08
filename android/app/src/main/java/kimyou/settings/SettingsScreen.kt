@@ -54,13 +54,7 @@ import kimyou.design.Unfold
 import kimyou.design.isDark
 
 /** What the settings screen shows. */
-data class SettingsState(
-    val theme: ThemeChoice,
-    val palette: Palette,
-    val boardStyle: BoardStyle,
-    val userName: String?,
-    val version: String
-)
+data class SettingsState(val theme: ThemeChoice, val palette: Palette, val boardStyle: BoardStyle, val version: String)
 
 /** What the settings screen can ask for. */
 interface SettingsActions {
@@ -72,8 +66,6 @@ interface SettingsActions {
 
     fun openNotificationSettings()
 
-    fun signOut()
-
     fun back()
 }
 
@@ -81,8 +73,6 @@ interface SettingsActions {
 @Composable
 fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var confirmingSignOut by remember { mutableStateOf(false) }
-
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -147,18 +137,6 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) }
                 ) { Text(stringResource(R.string.settings_notifications)) }
 
-                if (state.userName != null) {
-                    Section(R.string.settings_account)
-                    Text(
-                        stringResource(R.string.signed_in_as, state.userName),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedButton(onClick = { confirmingSignOut = true }, shapes = ButtonDefaults.shapes()) {
-                        Text(stringResource(R.string.sign_out))
-                    }
-                }
-
                 Section(R.string.settings_about)
                 Text(
                     stringResource(R.string.version, state.version),
@@ -168,17 +146,6 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 )
             }
         }
-    }
-
-    if (confirmingSignOut) {
-        ConfirmDialog(
-            title = stringResource(R.string.sign_out_title),
-            text = stringResource(R.string.sign_out_text),
-            confirmLabel = stringResource(R.string.sign_out),
-            destructive = false,
-            onConfirm = actions::signOut,
-            onDismiss = { confirmingSignOut = false }
-        )
     }
 }
 

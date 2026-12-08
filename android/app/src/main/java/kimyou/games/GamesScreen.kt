@@ -315,6 +315,7 @@ private fun NotificationsPrompt(actions: GamesActions) {
 @Composable
 private fun AccountMenu(account: AccountLine?, actions: GamesActions) {
     var open by remember { mutableStateOf(false) }
+    var confirmingSignOut by remember { mutableStateOf(false) }
     Box {
         val label = stringResource(R.string.account_menu)
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = label }) {
@@ -327,8 +328,21 @@ private fun AccountMenu(account: AccountLine?, actions: GamesActions) {
             })
             DropdownMenuItem(text = { Text(stringResource(R.string.sign_out)) }, onClick = {
                 open = false
-                actions.signOut()
+                confirmingSignOut = true
             })
         }
+    }
+    if (confirmingSignOut) {
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_title),
+            text = stringResource(R.string.sign_out_text),
+            confirmLabel = stringResource(R.string.sign_out),
+            destructive = false,
+            onConfirm = {
+                confirmingSignOut = false
+                actions.signOut()
+            },
+            onDismiss = { confirmingSignOut = false }
+        )
     }
 }
