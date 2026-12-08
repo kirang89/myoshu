@@ -55,7 +55,6 @@ internal fun PalettePicker(selected: Palette, dark: Boolean, onSelect: (Palette)
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 4.dp)
     ) {
         Palette.entries.forEach { palette ->
             Swatch(palette, dark, palette == selected) { onSelect(palette) }

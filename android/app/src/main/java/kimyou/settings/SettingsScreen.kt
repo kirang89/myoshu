@@ -134,7 +134,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                             stringResource(R.string.board_realistic_note),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+                            modifier = Modifier.padding(top = 8.dp)
                         )
                     }
                 }
@@ -151,8 +151,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     Section(R.string.settings_account)
                     Text(
                         stringResource(R.string.signed_in_as, state.userName),
-                        style = MaterialTheme.typography.bodyLarge,
-                        modifier = Modifier.padding(start = 4.dp)
+                        style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(12.dp))
                     OutlinedButton(onClick = { confirmingSignOut = true }, shapes = ButtonDefaults.shapes()) {
@@ -165,7 +164,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     stringResource(R.string.version, state.version),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 24.dp)
+                    modifier = Modifier.padding(bottom = 24.dp)
                 )
             }
         }
@@ -203,12 +202,12 @@ private fun Section(title: Int) {
         style = MaterialTheme.typography.titleSmall,
         color = MaterialTheme.colorScheme.primary,
         modifier = Modifier
-            .padding(top = 24.dp, bottom = 12.dp, start = 4.dp)
+            .padding(top = 24.dp, bottom = 12.dp)
             .semantics { heading() }
     )
 }
 
 @Composable
 private fun Label(text: Int) {
-    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+    Text(stringResource(text), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(bottom = 8.dp))
 }

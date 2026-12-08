@@ -157,7 +157,7 @@ private fun GamesSkeleton() {
     Skeleton(stringResource(R.string.loading), Modifier.widthIn(max = 640.dp).fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp)) {
             listOf(2, 3).forEach { count ->
-                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp, start = 4.dp))
+                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp))
                 repeat(count) { SkeletonRow(it, count) }
             }
         }
@@ -240,7 +240,7 @@ private fun LazyListScope.groupTitle(title: Int) {
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.itemMotion(this)
-                .padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
+                .padding(top = 20.dp, bottom = 8.dp)
                 .semantics { heading() }
         )
     }

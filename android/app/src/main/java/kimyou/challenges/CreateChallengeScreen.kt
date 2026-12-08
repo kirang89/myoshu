@@ -143,7 +143,7 @@ private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
                 .fillMaxWidth()
                 .clickable(role = Role.Button, onClickLabel = stringResource(R.string.more_challenge_options)) { showMore = !showMore }
                 .semantics { stateDescription = if (showMore) "Expanded" else "Collapsed" }
-                .padding(horizontal = 4.dp, vertical = 16.dp),
+                .padding(vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -231,7 +231,7 @@ private fun Field(field: FormField, actions: CreateChallengeActions) {
         is FormField.Switch -> Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 10.dp),
+                .padding(vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LabelAndNote(field.label, field.note, Modifier.weight(1f))
@@ -250,7 +250,7 @@ private fun Labelled(label: String, note: String, control: @Composable () -> Uni
             label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
         )
         control()
         if (note.isNotEmpty()) {
@@ -258,7 +258,7 @@ private fun Labelled(label: String, note: String, control: @Composable () -> Uni
                 note,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+                modifier = Modifier.padding(top = 6.dp)
             )
         }
     }
@@ -309,7 +309,7 @@ private fun Menu(field: FormField.Choice, actions: CreateChallengeActions) {
             Modifier
                 .fillMaxWidth()
                 .clickable(enabled = field.enabled, role = Role.DropdownList) { open = true }
-                .padding(horizontal = 4.dp, vertical = 12.dp),
+                .padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             LabelAndNote(field.label, field.note, Modifier.weight(1f))

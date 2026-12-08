@@ -86,9 +86,7 @@ internal fun LazyListScope.finishedTitle(onSeeAll: () -> Unit) {
                 stringResource(R.string.finished_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .semantics { heading() }
+                modifier = Modifier.semantics { heading() }
             )
             TextButton(onClick = onSeeAll) { Text(stringResource(R.string.see_all)) }
         }

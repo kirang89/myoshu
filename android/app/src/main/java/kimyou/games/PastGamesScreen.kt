@@ -119,7 +119,7 @@ private fun PastGamesSkeleton() {
         Column {
             SkeletonChips(listOf(56.dp, 64.dp, 64.dp), Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp))
             listOf(4, 3).forEach { count ->
-                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp, start = 20.dp))
+                SkeletonTitle(Modifier.padding(top = 20.dp, bottom = 8.dp, start = 16.dp))
                 repeat(count) { SkeletonRow(it, count, Modifier.padding(horizontal = 16.dp), trailing = true) }
             }
         }
@@ -194,7 +194,7 @@ private fun PastGamesList(view: PastGamesView, actions: PastGamesActions, list: 
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.itemMotion(this)
-                        .padding(top = 20.dp, bottom = 8.dp, start = 20.dp)
+                        .padding(top = 20.dp, bottom = 8.dp, start = 16.dp)
                         .semantics { heading() }
                 )
             }
