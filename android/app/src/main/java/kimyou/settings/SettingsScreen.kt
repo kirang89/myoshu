@@ -50,6 +50,7 @@ import kimyou.design.ConfirmDialog
 import kimyou.design.ConnectedChoice
 import kimyou.design.Palette
 import kimyou.design.ThemeChoice
+import kimyou.design.Unfold
 import kimyou.design.isDark
 
 /** What the settings screen shows. */
@@ -127,13 +128,15 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     label = { stringResource(it.label) },
                     onSelect = actions::setBoardStyle
                 )
-                if (state.boardStyle == BoardStyle.REALISTIC) {
-                    Text(
-                        stringResource(R.string.board_realistic_note),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 8.dp, start = 4.dp)
-                    )
+                Unfold(state.boardStyle == BoardStyle.REALISTIC) { realistic ->
+                    if (realistic) {
+                        Text(
+                            stringResource(R.string.board_realistic_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp)
+                        )
+                    }
                 }
 
                 Section(R.string.settings_notifications)

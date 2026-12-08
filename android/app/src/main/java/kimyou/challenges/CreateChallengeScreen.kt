@@ -1,5 +1,8 @@
 package kimyou.challenges
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +62,8 @@ import kimyou.core.CreateChallengeIntent
 import kimyou.core.CreateChallengeView
 import kimyou.core.FormField
 import kimyou.design.ConnectedChoice
+import kimyou.design.UNFOLD_MS
+import kimyou.design.Unfold
 
 /** What the Create challenge screen can ask for. */
 interface CreateChallengeActions {
@@ -118,6 +123,12 @@ fun CreateChallengeScreen(view: CreateChallengeView?, actions: CreateChallengeAc
 @Composable
 private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
     var showMore by rememberSaveable { mutableStateOf(false) }
+    // The chevron turns as the fields below unfold, over the same time.
+    val chevron by animateFloatAsState(
+        if (showMore) 180f else 0f,
+        tween(UNFOLD_MS, easing = FastOutSlowInEasing),
+        label = "chevron"
+    )
     Column(
         Modifier
             .widthIn(max = 640.dp)
@@ -142,18 +153,23 @@ private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
             Icon(
                 painterResource(R.drawable.ic_expand_more),
                 contentDescription = null,
-                modifier = Modifier.rotate(if (showMore) 180f else 0f)
+                modifier = Modifier.rotate(chevron)
             )
         }
-        if (showMore) {
-            view.more.forEach { Field(it, actions) }
-        } else {
-            Text(
-                view.moreSummary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp)
-            )
+        // The summary folds away as the fields unfold, and back.
+        Unfold(showMore) { open ->
+            Column {
+                if (open) {
+                    view.more.forEach { Field(it, actions) }
+                } else {
+                    Text(
+                        view.moreSummary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 4.dp, end = 4.dp)
+                    )
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
     }

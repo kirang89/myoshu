@@ -82,9 +82,12 @@ import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
+import kimyou.design.FADE_IN_MS
+import kimyou.design.FADE_OUT_MS
 import kimyou.design.REVEAL_MS
 import kimyou.design.SKELETON_SHARE
 import kimyou.design.Stone
+import kimyou.design.Unfold
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -206,32 +209,6 @@ private fun Game(view: GameView, board: View, boardAspect: Float, press: (Action
         Unfold(view.actions.filter { it.action !in MENU_ACTIONS }) { ActionButtons(it, press) }
     }
 }
-
-/**
- * Content under the board that comes and goes (the result, the message, Submit and Cancel): it
- * unfolds downwards and folds back up rather than popping in, after Material 3's enter and exit
- * pattern, which expands components along one axis. The fades are short, and the old content is
- * gone before the new fades in. The same [value] again (the view comes every second while a clock
- * runs) changes nothing.
- */
-@Composable
-private fun <T> Unfold(value: T, content: @Composable (T) -> Unit) {
-    AnimatedContent(
-        value,
-        Modifier.fillMaxWidth(),
-        transitionSpec = {
-            fadeIn(tween(FADE_IN_MS, delayMillis = FADE_OUT_MS))
-                .togetherWith(fadeOut(tween(FADE_OUT_MS)))
-                .using(SizeTransform(clip = true) { _, _ -> tween(UNFOLD_MS, easing = FastOutSlowInEasing) })
-        },
-        contentAlignment = Alignment.TopCenter,
-        label = "unfold"
-    ) { content(it) }
-}
-
-private const val UNFOLD_MS = 250
-private const val FADE_OUT_MS = 90
-private const val FADE_IN_MS = 160
 
 @Composable
 private fun title(gameId: Long, view: GameView?): String {

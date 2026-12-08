@@ -1,6 +1,13 @@
 package kimyou.design
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
@@ -8,9 +15,24 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /** Light, dark, or whichever the system uses. */
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
@@ -31,16 +53,150 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
  */
 @Composable
 fun KimyouTheme(choice: ThemeChoice, palette: Palette, content: @Composable () -> Unit) {
-    val look = palette.look(choice.isDark())
-    CompositionLocalProvider(LocalWin provides look.win) {
-        MaterialExpressiveTheme(
-            colorScheme = look.scheme,
-            motionScheme = MotionScheme.expressive(),
-            typography = AlloTypography,
-            content = content
-        )
+    ModeFade(choice.isDark(), background = { palette.look(it).scheme.background }) { dark ->
+        val look = palette.look(dark)
+        // A palette change keeps light or dark, so its colours ease over. Across light and dark
+        // they change at once, out of sight (ModeFade).
+        val drawn = remember { DrawnMode(dark) }
+        val instantly = drawn.dark != dark
+        SideEffect { drawn.dark = dark }
+        CompositionLocalProvider(LocalWin provides look.win.faded(instantly)) {
+            MaterialExpressiveTheme(
+                colorScheme = fading(look.scheme, instantly),
+                motionScheme = MotionScheme.expressive(),
+                typography = AlloTypography,
+                content = content
+            )
+        }
     }
 }
+
+/**
+ * Light and dark swap in a fade-through, Material's pattern for unrelated content: the old screen
+ * fades out, then the new one fades in. Easing each colour across instead would take text and
+ * background through the same grey at once, and the text would vanish halfway; so would a cross
+ * fade. Restyling the whole app takes a while, so it happens unseen: a still of the old screen
+ * covers it, then fades out to the background, and the app fades in in [content]'s new mode.
+ */
+@Composable
+private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Composable (dark: Boolean) -> Unit) {
+    var shownDark by remember { mutableStateOf(dark) }
+    val screen = rememberGraphicsLayer()
+    var still by remember { mutableStateOf<ImageBitmap?>(null) }
+    val stillAlpha = remember { Animatable(0f) }
+    val appAlpha = remember { Animatable(1f) }
+    LaunchedEffect(dark) {
+        if (dark == shownDark) return@LaunchedEffect
+        try {
+            still = screen.toImageBitmap()
+            stillAlpha.snapTo(1f)
+            appAlpha.snapTo(0f)
+            shownDark = dark
+            // Frames for the app to restyle and draw, unseen under the still.
+            repeat(RESTYLE_FRAMES) { withFrameNanos { } }
+            stillAlpha.animateTo(0f, tween(FADE_OUT_MS))
+            appAlpha.animateTo(1f, tween(THEME_FADE_MS - FADE_OUT_MS))
+        } finally {
+            // Also when the mode flips again partway: never left hidden or covered.
+            still = null
+            withContext(NonCancellable) {
+                stillAlpha.snapTo(0f)
+                appAlpha.snapTo(1f)
+            }
+        }
+    }
+    val backdrop by animateColorAsState(background(shownDark), tween(THEME_FADE_MS), label = "backdrop")
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(backdrop)
+            .drawWithContent {
+                drawContent()
+                still?.let { drawImage(it, alpha = stillAlpha.value) }
+            }
+    ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = appAlpha.value }
+                // Kept as a layer so there's a still of the last frame to take when the mode changes.
+                .drawWithContent {
+                    screen.record { this@drawWithContent.drawContent() }
+                    drawLayer(screen)
+                }
+        ) {
+            content(shownDark)
+        }
+    }
+}
+
+private const val RESTYLE_FRAMES = 2
+
+/**
+ * [target], with each colour easing over from the last scheme when it changes: picking another
+ * palette, or light or dark, recolours the whole app at once in a short fade rather than a cut.
+ */
+@Composable
+private fun fading(target: ColorScheme, instantly: Boolean): ColorScheme = target.copy(
+    primary = target.primary.faded(instantly),
+    onPrimary = target.onPrimary.faded(instantly),
+    primaryContainer = target.primaryContainer.faded(instantly),
+    onPrimaryContainer = target.onPrimaryContainer.faded(instantly),
+    inversePrimary = target.inversePrimary.faded(instantly),
+    secondary = target.secondary.faded(instantly),
+    onSecondary = target.onSecondary.faded(instantly),
+    secondaryContainer = target.secondaryContainer.faded(instantly),
+    onSecondaryContainer = target.onSecondaryContainer.faded(instantly),
+    tertiary = target.tertiary.faded(instantly),
+    onTertiary = target.onTertiary.faded(instantly),
+    tertiaryContainer = target.tertiaryContainer.faded(instantly),
+    onTertiaryContainer = target.onTertiaryContainer.faded(instantly),
+    background = target.background.faded(instantly),
+    onBackground = target.onBackground.faded(instantly),
+    surface = target.surface.faded(instantly),
+    onSurface = target.onSurface.faded(instantly),
+    surfaceVariant = target.surfaceVariant.faded(instantly),
+    onSurfaceVariant = target.onSurfaceVariant.faded(instantly),
+    surfaceTint = target.surfaceTint.faded(instantly),
+    inverseSurface = target.inverseSurface.faded(instantly),
+    inverseOnSurface = target.inverseOnSurface.faded(instantly),
+    error = target.error.faded(instantly),
+    onError = target.onError.faded(instantly),
+    errorContainer = target.errorContainer.faded(instantly),
+    onErrorContainer = target.onErrorContainer.faded(instantly),
+    outline = target.outline.faded(instantly),
+    outlineVariant = target.outlineVariant.faded(instantly),
+    scrim = target.scrim.faded(instantly),
+    surfaceBright = target.surfaceBright.faded(instantly),
+    surfaceDim = target.surfaceDim.faded(instantly),
+    surfaceContainer = target.surfaceContainer.faded(instantly),
+    surfaceContainerHigh = target.surfaceContainerHigh.faded(instantly),
+    surfaceContainerHighest = target.surfaceContainerHighest.faded(instantly),
+    surfaceContainerLow = target.surfaceContainerLow.faded(instantly),
+    surfaceContainerLowest = target.surfaceContainerLowest.faded(instantly),
+    primaryFixed = target.primaryFixed.faded(instantly),
+    primaryFixedDim = target.primaryFixedDim.faded(instantly),
+    onPrimaryFixed = target.onPrimaryFixed.faded(instantly),
+    onPrimaryFixedVariant = target.onPrimaryFixedVariant.faded(instantly),
+    secondaryFixed = target.secondaryFixed.faded(instantly),
+    secondaryFixedDim = target.secondaryFixedDim.faded(instantly),
+    onSecondaryFixed = target.onSecondaryFixed.faded(instantly),
+    onSecondaryFixedVariant = target.onSecondaryFixedVariant.faded(instantly),
+    tertiaryFixed = target.tertiaryFixed.faded(instantly),
+    tertiaryFixedDim = target.tertiaryFixedDim.faded(instantly),
+    onTertiaryFixed = target.onTertiaryFixed.faded(instantly),
+    onTertiaryFixedVariant = target.onTertiaryFixedVariant.faded(instantly)
+)
+
+/** This colour, easing to each new value over [THEME_FADE_MS], or not. Each call site keeps its own. */
+@Composable
+private fun Color.faded(instantly: Boolean): Color =
+    animateColorAsState(this, if (instantly) snap() else tween(THEME_FADE_MS), label = "theme").value
+
+/** Light or dark as last drawn. Not state: only read in the composition that changes it. */
+private class DrawnMode(var dark: Boolean)
+
+private const val THEME_FADE_MS = 300
 
 internal val WarmLight: ColorScheme = lightColorScheme(
     primary = Color(0xFF8B4A1C),

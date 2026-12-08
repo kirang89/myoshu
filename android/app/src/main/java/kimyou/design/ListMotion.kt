@@ -27,6 +27,4 @@ fun Modifier.itemMotion(scope: LazyItemScope): Modifier = with(scope) {
     )
 }
 
-private const val FADE_OUT_MS = 90
-private const val FADE_IN_MS = 160
 private const val FADE_IN_DELAY_MS = 160

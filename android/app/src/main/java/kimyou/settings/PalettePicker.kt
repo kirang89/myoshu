@@ -1,5 +1,10 @@
 package kimyou.settings
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -21,17 +26,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kimyou.R
+import kimyou.design.FADE_IN_MS
+import kimyou.design.FADE_OUT_MS
 import kimyou.design.Palette
+import kimyou.design.UNFOLD_MS
 import kimyou.design.look
 
 /**
@@ -61,6 +71,18 @@ private val SWATCH_SHAPE = RoundedCornerShape(16.dp)
 private fun Swatch(palette: Palette, dark: Boolean, selected: Boolean, onClick: () -> Unit) {
     val scheme = palette.look(dark).scheme
     val (name, mode) = palette.names(dark)
+    // The ring thickens and takes the accent colour as a swatch is chosen, and the last one's eases back.
+    val check by animateFloatAsState(
+        if (selected) 1f else 0f,
+        tween(if (selected) FADE_IN_MS else FADE_OUT_MS),
+        label = "check"
+    )
+    val ring by animateDpAsState(if (selected) 3.dp else 1.dp, tween(UNFOLD_MS, easing = FastOutSlowInEasing), label = "ring")
+    val ringColour by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        tween(UNFOLD_MS, easing = FastOutSlowInEasing),
+        label = "ring colour"
+    )
     Column(
         Modifier
             .width(SWATCH_WIDTH)
@@ -72,11 +94,7 @@ private fun Swatch(palette: Palette, dark: Boolean, selected: Boolean, onClick: 
                 .size(SWATCH_WIDTH, SWATCH_HEIGHT)
                 .clip(SWATCH_SHAPE)
                 .background(scheme.surface)
-                .border(
-                    width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    shape = SWATCH_SHAPE
-                )
+                .border(width = ring, color = ringColour, shape = SWATCH_SHAPE)
                 .padding(12.dp)
         ) {
             // A button in the primary colour, and dots for the other accents.
@@ -88,16 +106,16 @@ private fun Swatch(palette: Palette, dark: Boolean, selected: Boolean, onClick: 
             Row(Modifier.align(Alignment.BottomStart), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(scheme.secondary, scheme.tertiary, scheme.error).forEach { Dot(it) }
             }
-            if (selected) {
-                Icon(
-                    painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = scheme.onSurface,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .size(18.dp)
-                )
-            }
+            // The check fades in and out with the ring; it has no label to read, so it can stay.
+            Icon(
+                painterResource(R.drawable.ic_check),
+                contentDescription = null,
+                tint = scheme.onSurface,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .size(18.dp)
+                    .graphicsLayer { alpha = check }
+            )
         }
         Spacer(Modifier.height(8.dp))
         Text(name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
