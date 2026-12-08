@@ -15,6 +15,8 @@ export interface BoardLook {
 }
 
 export interface GobanBoard {
+  /** Settles once the first position is on screen, so the board can be revealed then. */
+  readonly drawn: Promise<void>;
   show(view: GameView): void;
   restyle(look: BoardLook): void;
   destroy(): void;
@@ -28,6 +30,10 @@ export function gobanBoard(container: HTMLElement, look: BoardLook, label: strin
   let wanted = look;
   // What the board shows, to skip redrawing when only the clocks changed.
   let shown: { record: GameView['record']; preview: Point | null } | null = null;
+  let markDrawn: (() => void) | undefined;
+  const drawn = new Promise<void>(resolve => {
+    markDrawn = resolve;
+  });
 
   function draw(): void {
     const view = latest;
@@ -68,9 +74,12 @@ export function gobanBoard(container: HTMLElement, look: BoardLook, label: strin
     });
     board = created;
     draw();
+    // Goban paints on the next animation frame; the one after that is on screen.
+    requestAnimationFrame(() => requestAnimationFrame(() => markDrawn?.()));
   }
 
   return {
+    drawn,
     show(view) {
       latest = view;
       if (board) {

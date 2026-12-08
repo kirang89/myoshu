@@ -12,8 +12,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.auth.AuthTabIntent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -58,7 +62,11 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             KimyouTheme(theme, palette) {
-                KimyouApp(app, platform)
+                // The theme's own background behind every screen. The window's is the system's light
+                // or dark, which shows through screen transitions when the app's theme differs.
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    KimyouApp(app, platform)
+                }
             }
         }
         handle(intent)

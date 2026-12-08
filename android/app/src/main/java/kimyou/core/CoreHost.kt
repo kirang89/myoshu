@@ -51,6 +51,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     private val gamesView = MutableStateFlow<GamesView?>(null)
     private val gameView = MutableStateFlow<GameView?>(null)
     private val aspect = MutableStateFlow(1f)
+    private val drawnBoard = MutableStateFlow<Long?>(null)
 
     // Main thread only.
     private var ready = false
@@ -81,6 +82,9 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     /** The board's shape, width over height, as the page draws it (it differs by style and size). */
     val boardAspect: StateFlow<Float> = aspect.asStateFlow()
 
+    /** The game whose board is on screen in [board], once Goban has drawn it; null before then. */
+    val boardDrawn: StateFlow<Long?> = drawnBoard.asStateFlow()
+
     fun openGames() {
         gamesOpen = true
         command("openGames()")
@@ -99,12 +103,14 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     fun openGame(gameId: Long, look: BoardLook) {
         gameOpen = gameId to look
         gameView.value = null
+        drawnBoard.value = null
         command("openGame($gameId, ${quote(CoreJson.look(look).toString())})")
     }
 
     fun closeGame() {
         gameOpen = null
         gameView.value = null
+        drawnBoard.value = null
         command("closeGame()")
     }
 
@@ -234,6 +240,11 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         @JavascriptInterface
         fun boardAspect(ratio: Double) {
             if (ratio > 0) aspect.value = ratio.toFloat()
+        }
+
+        @JavascriptInterface
+        fun boardDrawn(gameId: Long) {
+            main.post { if (gameOpen?.first == gameId) drawnBoard.value = gameId }
         }
 
         @JavascriptInterface

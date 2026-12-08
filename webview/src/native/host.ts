@@ -50,6 +50,8 @@ export interface NativeBridge {
   ready(): void;
   /** The board's shape, width over height, so the WebView can fit it with no margin. */
   boardAspect(ratio: number): void;
+  /** The open game's board is on screen. */
+  boardDrawn(gameId: number): void;
   showGames(viewJson: string): void;
   showGame(viewJson: string): void;
   showNewGame(viewJson: string): void;
@@ -233,6 +235,13 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
         bridge.showGame(JSON.stringify(forNative(view)));
       });
       game = { screen, board, stop };
+      // The native screen waits for this to fade the game in, board and all, rather than showing
+      // the rest first and the board popping in after.
+      void board.drawn.then(() => {
+        if (game?.board === board) {
+          bridge.boardDrawn(gameId);
+        }
+      });
     },
     closeGame,
     gameIntent(intentJson) {

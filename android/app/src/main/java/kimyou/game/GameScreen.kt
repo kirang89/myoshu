@@ -3,6 +3,7 @@ package kimyou.game
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +41,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -71,6 +76,7 @@ import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.Stone
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** What the game screen can ask for. */
 interface GameActions {
@@ -88,17 +94,39 @@ interface GameActions {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, actions: GameActions) {
+fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, boardDrawn: Boolean, actions: GameActions) {
     var confirming by remember { mutableStateOf<ActionButton?>(null) }
     val press = { button: ActionButton ->
         if (button.confirm != null) confirming = button else actions.send(GameIntent.Press(button.action))
     }
     val menuActions = view?.actions?.filter { it.action in MENU_ACTIONS }.orEmpty()
 
+    // The game appears in one fade, board and all, once Goban has drawn the board: not the players
+    // and buttons first and the board after. Until then the loading indicator stays.
+    val loaded = view?.takeIf { it.loaded }
+    val reveal by revealOnceDrawn(loaded != null, boardDrawn)
+    // Once loaded, the core's message is the game's; the indicator keeps "Loading the game…" while
+    // the game fades in over it.
+    val loadingMessage = remember { mutableStateOf("") }
+    SideEffect { if (loaded == null) loadingMessage.value = view?.message.orEmpty() }
+    // The title comes with the game; while it loads, the indicator says what's happening.
+    val titleAlpha = when {
+        loaded != null -> reveal
+        stillLoading(view?.message.orEmpty()) -> 0f
+        else -> 1f
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title(gameId, view), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {
+                    Text(
+                        title(gameId, view),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.graphicsLayer { alpha = titleAlpha }
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = actions::back) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
@@ -117,49 +145,20 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, a
             )
         }
     ) { padding ->
-        if (view == null || !view.loaded) {
-            Loading(
-                view?.message.orEmpty(),
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            )
-            return@Scaffold
-        }
-        BoxWithConstraints(
+        Box(
             Modifier
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Wide and short (a phone on its side, a tablet, a foldable open): board beside the rest.
-            val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
-            if (twoPanes) {
-                Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    Board(board, Modifier.fillMaxHeight().aspectRatio(boardAspect, matchHeightConstraintsFirst = true))
-                    Column(
-                        Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Controls(view, press, actions)
-                    }
-                }
-            } else {
-                Column(
+            // Composed while still hidden: the board only draws once it's laid out.
+            if (loaded != null) Game(loaded, board, boardAspect, press, actions, Modifier.fillMaxSize().graphicsLayer { alpha = reveal })
+            if (reveal < 1f) {
+                Loading(
+                    if (loaded != null) loadingMessage.value else view?.message.orEmpty(),
                     Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Not stretched across a tablet in portrait: the board stays a comfortable size.
-                    Column(Modifier.widthIn(max = 640.dp)) {
-                        val inset = Modifier.padding(horizontal = 16.dp)
-                        Box(inset) { PlayerRow(view, top = true) }
-                        // Edge to edge on a phone, unlike the rest: the board is what the screen is
-                        // for, and on 19x19 every point is a tap target.
-                        Board(board, Modifier.fillMaxWidth().aspectRatio(boardAspect))
-                        Column(inset) { Controls(view, press, actions, withPlayers = true) }
-                    }
-                }
+                        .graphicsLayer { alpha = 1f - reveal }
+                )
             }
         }
     }
@@ -174,6 +173,43 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, a
             onConfirm = { actions.send(GameIntent.Press(button.action)) },
             onDismiss = { confirming = null }
         )
+    }
+}
+
+/** The loaded game: the board, with the players, navigation and buttons below it or beside it. */
+@Composable
+private fun Game(view: GameView, board: View, boardAspect: Float, press: (ActionButton) -> Unit, actions: GameActions, modifier: Modifier) {
+    BoxWithConstraints(modifier) {
+        // Wide and short (a phone on its side, a tablet, a foldable open): board beside the rest.
+        val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
+        if (twoPanes) {
+            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Board(board, Modifier.fillMaxHeight().aspectRatio(boardAspect, matchHeightConstraintsFirst = true))
+                Column(
+                    Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Controls(view, press, actions)
+                }
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                // Not stretched across a tablet in portrait: the board stays a comfortable size.
+                Column(Modifier.widthIn(max = 640.dp)) {
+                    val inset = Modifier.padding(horizontal = 16.dp)
+                    Box(inset) { PlayerRow(view, top = true) }
+                    // Edge to edge on a phone, unlike the rest: the board is what the screen is
+                    // for, and on 19x19 every point is a tap target.
+                    Board(board, Modifier.fillMaxWidth().aspectRatio(boardAspect))
+                    Column(inset) { Controls(view, press, actions, withPlayers = true) }
+                }
+            }
+        }
     }
 }
 
@@ -196,6 +232,33 @@ private fun opponentLine(view: GameView): PlayerLine = view.player(
     }
 )
 
+/**
+ * How far the loaded game has faded in: from 0 until the board is drawn, to 1. If the board never
+ * says it's drawn, the game shows anyway rather than staying behind the loading indicator.
+ */
+@Composable
+private fun revealOnceDrawn(loaded: Boolean, boardDrawn: Boolean): State<Float> {
+    var waitedForBoard by remember { mutableStateOf(false) }
+    LaunchedEffect(loaded) {
+        waitedForBoard = false
+        if (loaded) {
+            delay(BOARD_WAIT_MS)
+            waitedForBoard = true
+        }
+    }
+    return animateFloatAsState(
+        if (loaded && (boardDrawn || waitedForBoard)) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
+        label = "reveal"
+    )
+}
+
+/** The core says "Loading the game…" while it works, and why when it can't show the game. */
+private fun stillLoading(message: String): Boolean = message.isEmpty() || message.endsWith("…")
+
+/** How long the game waits for its board before showing without it. */
+private const val BOARD_WAIT_MS = 2000L
+
 /** Before the game arrives: the loading indicator in the middle of the screen, or what went wrong. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -205,7 +268,7 @@ private fun Loading(message: String, modifier: Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        if (message.isEmpty() || message.endsWith("…")) LoadingIndicator(Modifier.size(64.dp))
+        if (stillLoading(message)) LoadingIndicator(Modifier.size(64.dp))
         if (message.isNotEmpty()) {
             Spacer(Modifier.size(16.dp))
             Text(

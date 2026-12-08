@@ -98,6 +98,7 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
     val view by app.core.game.collectAsStateWithLifecycle()
     val board by app.core.board.collectAsStateWithLifecycle()
     val boardAspect by app.core.boardAspect.collectAsStateWithLifecycle()
+    val boardDrawn by app.core.boardDrawn.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     val theme by app.settings.theme.collectAsStateWithLifecycle()
     val look = BoardLook(style, dark = theme.isDark())
@@ -113,6 +114,7 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
         view = view?.takeIf { it.gameId == gameId },
         board = board,
         boardAspect = boardAspect,
+        boardDrawn = boardDrawn == gameId,
         actions = object : GameActions {
             override fun send(intent: GameIntent) = app.core.send(intent)
 
