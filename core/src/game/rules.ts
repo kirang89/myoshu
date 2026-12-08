@@ -16,6 +16,8 @@ export interface Position {
   /** While scoring and after: the empty points each side surrounds, and the stones marked dead. */
   readonly territory: Readonly<Record<Color, ReadonlyArray<Point>>>;
   readonly deadStones: ReadonlyArray<Point>;
+  /** Stones each side has captured. */
+  readonly captures: Readonly<Record<Color, number>>;
 }
 
 export type Legality = { readonly legal: true } | { readonly legal: false; readonly reason: string };
@@ -157,6 +159,7 @@ function describe(record: GameRecord, game: Game): Position {
       white: (game.score?.territory.white ?? []).map(p => ({ x: p.x, y: p.y })),
     },
     deadStones: groups.filter(group => group.status === 'dead').flatMap(group => group.stones.map(p => ({ x: p.x, y: p.y }))),
+    captures: { black: game.prisoners.black, white: game.prisoners.white },
   };
 }
 

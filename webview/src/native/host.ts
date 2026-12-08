@@ -3,7 +3,7 @@
 // intents and commands come back through window.kimyou. The page itself draws only the board.
 //
 // Kotlin's side of this is android/app/src/main/java/kimyou/core/CoreHost.kt; the two change together.
-import { createAccount, openCreateChallengeScreen, openGameScreen, openGamesScreen, openNewGameScreen } from '@core';
+import { createAccount, openCreateChallengeScreen, openGameScreen, openGamesScreen, openNewGameScreen, openPastGamesScreen } from '@core';
 import type {
   CreateChallengeIntent,
   CreateChallengeScreen,
@@ -15,6 +15,8 @@ import type {
   GamesScreen,
   NewGameIntent,
   NewGameScreen,
+  PastGamesIntent,
+  PastGamesScreen,
   Platform,
   Screen,
 } from '@core';
@@ -52,6 +54,7 @@ export interface NativeBridge {
   showGame(viewJson: string): void;
   showNewGame(viewJson: string): void;
   showCreateChallenge(viewJson: string): void;
+  showPastGames(viewJson: string): void;
 }
 
 /** What Kotlin can ask of the page. Arguments that aren't numbers arrive as JSON text. */
@@ -68,6 +71,9 @@ export interface HostCommands {
   openCreateChallenge(): void;
   closeCreateChallenge(): void;
   createChallengeIntent(intentJson: string): void;
+  openPastGames(): void;
+  closePastGames(): void;
+  pastGamesIntent(intentJson: string): void;
   restyle(lookJson: string): void;
   /** The token changed (signed in or out): the next connection uses the new one. */
   reconnect(): void;
@@ -164,6 +170,7 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
   let game: { screen: GameScreen; board: GobanBoard; stop: () => void } | null = null;
   let newGame: Running<NewGameScreen> | null = null;
   let createChallenge: Running<CreateChallengeScreen> | null = null;
+  let pastGames: Running<PastGamesScreen> | null = null;
   let framed = { style: 'classic' as BoardLook['style'], size: 19 };
 
   function frame(style: BoardLook['style'], size: number): void {
@@ -195,6 +202,11 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
   function closeCreateChallenge(): void {
     createChallenge?.stop();
     createChallenge = null;
+  }
+
+  function closePastGames(): void {
+    pastGames?.stop();
+    pastGames = null;
   }
 
   window.kimyou = {
@@ -242,6 +254,14 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     createChallengeIntent(intentJson) {
       createChallenge?.screen.dispatch(JSON.parse(intentJson) as CreateChallengeIntent);
     },
+    openPastGames() {
+      closePastGames();
+      pastGames = run(openPastGamesScreen(account), json => bridge.showPastGames(json));
+    },
+    closePastGames,
+    pastGamesIntent(intentJson) {
+      pastGames?.screen.dispatch(JSON.parse(intentJson) as PastGamesIntent);
+    },
     restyle(lookJson) {
       // Asking for 'transparent' again makes Goban read the page's colours again.
       const look = boardLook(lookJson);
@@ -253,6 +273,7 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
       closeGame();
       closeNewGame();
       closeCreateChallenge();
+      closePastGames();
       account.reconnect();
     },
   };
@@ -272,6 +293,7 @@ function forNative(view: GameView): Omit<GameView, 'record' | 'board'> & { loade
     navigation: view.navigation,
     message: view.message,
     actions: view.actions,
+    result: view.result,
     loaded: view.board !== null,
   };
 }

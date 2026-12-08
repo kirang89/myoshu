@@ -25,6 +25,23 @@ export interface GamesView {
   readonly games: ReadonlyArray<GameListEntry>;
   /** My open challenges, waiting for someone to accept them; newest first. */
   readonly waiting: ReadonlyArray<WaitingChallenge>;
+  /** My most recently finished games, newest first: a few, with the rest on the Past games screen. */
+  readonly finished: ReadonlyArray<FinishedGameEntry>;
+}
+
+/** Whether I won a finished game: 'none' when it counts for no one, or I didn't play in it. */
+export type Outcome = 'won' | 'lost' | 'none';
+
+/** One of my finished games, in a list. */
+export interface FinishedGameEntry {
+  readonly gameId: number;
+  readonly opponent: string;
+  readonly myColor: Color;
+  /** "19×19 · 3 Dec" */
+  readonly details: string;
+  /** "Won by 6.5", "Lost by resignation" */
+  readonly result: string;
+  readonly outcome: Outcome;
 }
 
 /** One of my open challenges. */
@@ -49,6 +66,34 @@ export interface GameListEntry {
 
 export type GamesIntent = { readonly type: 'refresh' } | { readonly type: 'withdraw'; readonly challengeId: number };
 
+// ─── Past games ──────────────────────────────────────────────────────────────────────────────────
+
+/** Every finished game of mine, newest first, loaded a page at a time. */
+export interface PastGamesView {
+  /** Loading the first page. */
+  readonly loading: boolean;
+  /** An error, or what to say when the list is empty. */
+  readonly message: string;
+  /** All, Won, Lost: exactly one is on. */
+  readonly filters: ReadonlyArray<FilterChip>;
+  /** The games shown, grouped by the month they ended in. */
+  readonly months: ReadonlyArray<PastGamesMonth>;
+  /** Older games are still to load: ask for them with 'load-more' when the list's end comes into view. */
+  readonly more: boolean;
+  readonly loadingMore: boolean;
+}
+
+export interface PastGamesMonth {
+  /** "December", or "December 2025" in another year. */
+  readonly title: string;
+  readonly games: ReadonlyArray<FinishedGameEntry>;
+}
+
+export type PastGamesIntent =
+  | { readonly type: 'filter'; readonly filter: string }
+  | { readonly type: 'load-more' }
+  | { readonly type: 'refresh' };
+
 // ─── One game ────────────────────────────────────────────────────────────────────────────────────
 
 export interface GameView {
@@ -68,12 +113,24 @@ export interface GameView {
   readonly message: string;
   /** The buttons to show, in order. */
   readonly actions: ReadonlyArray<ActionButton>;
+  /** Once the game is over: how it ended, for a banner under the navigation. */
+  readonly result: GameResultLine | null;
+}
+
+export interface GameResultLine {
+  /** "Won by resignation", or "Black won by 6.5" when watching. */
+  readonly text: string;
+  readonly outcome: Outcome;
+  /** "3 Dec" */
+  readonly date: string;
 }
 
 /** Stepping through the game: the board shows the position after `shown` of `latest` moves. */
 export interface MoveNavigation {
   readonly shown: number;
   readonly latest: number;
+  /** Offer a slider as well as the buttons: in a finished game, where looking back is the point. */
+  readonly slider: boolean;
 }
 
 export interface PlayerLine {
@@ -81,6 +138,10 @@ export interface PlayerLine {
   /** Clock text, or '' when no clock applies. */
   readonly clock: string;
   readonly toMove: boolean;
+  /** Once the game is over: stones this player has captured by the shown move, as "3 captured"; else ''. */
+  readonly captures: string;
+  /** Once the game is over: this player won. */
+  readonly winner: boolean;
 }
 
 /** The position to draw: the stones, plus the stone being previewed before it is submitted. */

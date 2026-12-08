@@ -10,6 +10,8 @@ export { openGameScreen } from './screens/game-screen.ts';
 export type { GameScreen } from './screens/game-screen.ts';
 export { openNewGameScreen } from './screens/new-game-screen.ts';
 export type { NewGameScreen } from './screens/new-game-screen.ts';
+export { openPastGamesScreen } from './screens/past-games-screen.ts';
+export type { PastGamesScreen } from './screens/past-games-screen.ts';
 export { openCreateChallengeScreen } from './screens/create-challenge-screen.ts';
 export type { CreateChallengeScreen, FormMemory } from './screens/create-challenge-screen.ts';
 export type * from './screens/views.ts';

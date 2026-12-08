@@ -1,20 +1,30 @@
 // My active games as a screen: loaded from OGS, kept current by the socket, the ones waiting on
-// me first; and my open challenges, waiting for an opponent.
+// me first; my open challenges, waiting for an opponent; and my last few finished games.
 import type { Account } from '../account.ts';
 import type { OpenChallenge } from '../game/challenge.ts';
 import type { GameSummary, Player } from '../game/game-record.ts';
 import type { OgsConnection } from '../ogs/connection.ts';
 import { waitingChallenge } from './challenge-entries.ts';
-import type { GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
+import { finishedEntry } from './results.ts';
+import type { FinishedGameEntry, GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
 
 export type GamesScreen = Screen<GamesView, GamesIntent>;
 
-export function openGamesScreen(account: Account): GamesScreen {
+/** How many finished games the list shows; Past games has the rest. */
+export const RECENT_FINISHED = 3;
+
+export interface GamesScreenOptions {
+  /** Now, in ms, for dates. Defaults to the device's clock. */
+  readonly now?: () => number;
+}
+
+export function openGamesScreen(account: Account, options: GamesScreenOptions = {}): GamesScreen {
   const listeners = new Set<(view: GamesView) => void>();
   const games = new Map<number, GameSummary>();
   let me: Player | null = null;
   let connection: OgsConnection | null = null;
   let challenges: ReadonlyArray<OpenChallenge> = [];
+  let finished: ReadonlyArray<FinishedGameEntry> = [];
   /** Challenges withdrawn here, hidden before OGS confirms. */
   const withdrawn = new Set<number>();
   let loading = true;
@@ -38,7 +48,7 @@ export function openGamesScreen(account: Account): GamesScreen {
       .toSorted((a, b) => b.id - a.id)
       .map(waitingChallenge);
     const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
-    return { loading, message, games: entries, waiting };
+    return { loading, message, games: entries, waiting, finished };
   }
 
   async function load(): Promise<void> {
@@ -48,11 +58,12 @@ export function openGamesScreen(account: Account): GamesScreen {
     try {
       const signedIn = await account.connection();
       connection = signedIn;
-      const active = await signedIn.activeGames();
+      const [active, recent] = await Promise.all([signedIn.activeGames(), recentFinished(signedIn)]);
       if (closed) {
         return;
       }
       me = signedIn.me;
+      finished = recent;
       games.clear();
       stopWatchingChallenges ??= signedIn.watchOpenChallenges(list => {
         challenges = list;
@@ -64,6 +75,7 @@ export function openGamesScreen(account: Account): GamesScreen {
       stopWatching ??= signedIn.watchActiveGames(game => {
         if (game.phase === 'finished') {
           games.delete(game.id);
+          void refreshFinished();
         } else {
           games.set(game.id, game);
         }
@@ -74,6 +86,27 @@ export function openGamesScreen(account: Account): GamesScreen {
     }
     loading = false;
     emit();
+  }
+
+  async function recentFinished(signedIn: OgsConnection): Promise<ReadonlyArray<FinishedGameEntry>> {
+    const page = await signedIn.finishedGames(1, RECENT_FINISHED);
+    const now = options.now?.() ?? Date.now();
+    return page.games.flatMap(game => finishedEntry(game, signedIn.me, now) ?? []);
+  }
+
+  /** A game just ended: it joins the finished games. A failure leaves them as they were. */
+  async function refreshFinished(): Promise<void> {
+    if (!connection) {
+      return;
+    }
+    try {
+      finished = await recentFinished(connection);
+    } catch {
+      return;
+    }
+    if (!closed) {
+      emit();
+    }
   }
 
   async function withdraw(challengeId: number): Promise<void> {

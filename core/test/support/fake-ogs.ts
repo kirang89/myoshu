@@ -9,7 +9,7 @@ import { AUTOMATIC_HANDICAP } from '../../src/game/challenge.ts';
 import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
-import type { Color, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
+import type { Color, FinishedGame, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
 import { OgsRequestError } from '../../src/ogs/connection.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../../src/ogs/connection.ts';
 
@@ -40,6 +40,19 @@ export function openChallenge(id: number, overrides: Partial<OpenChallenge> = {}
     correspondence: true,
     teams: false,
     inviteOnly: false,
+    ...overrides,
+  };
+}
+
+/** A finished game of mine against THEM, ended `daysAgo` days before `now`, changed by `overrides`. */
+export function finishedGame(id: number, now: number, daysAgo: number, overrides: Partial<FinishedGame> = {}): FinishedGame {
+  return {
+    id,
+    width: 19,
+    height: 19,
+    players: { black: ME, white: THEM },
+    result: { winner: 'black', reason: 'Resignation', ended: now - daysAgo * 86_400_000 },
+    annulled: false,
     ...overrides,
   };
 }
@@ -92,7 +105,10 @@ export interface FakeServer {
 }
 
 /** A server with one game in it, where I play `myColor`. */
-export function fakeServer(start: GameRecord, options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge> } = {}): FakeServer {
+export function fakeServer(
+  start: GameRecord,
+  options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge>; finished?: ReadonlyArray<FinishedGame> } = {},
+): FakeServer {
   let record = start;
   let challenges: ReadonlyArray<OpenChallenge> = options.challenges ?? [];
   const challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
@@ -152,7 +168,7 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
         refused.push('resigned outside play');
         return;
       }
-      publish({ ...record, phase: 'finished', result: { winner: opponentOf(myColor), reason: 'Resignation' } });
+      publish({ ...record, phase: 'finished', result: { winner: opponentOf(myColor), reason: 'Resignation', ended: null } });
     },
     markStones(points, dead) {
       if (record.phase !== 'scoring') {
@@ -184,7 +200,7 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
         refused.push('accepted outside scoring');
         return;
       }
-      publish({ ...record, phase: 'finished', result: { winner: 'white', reason: '0.5 points' } });
+      publish({ ...record, phase: 'finished', result: { winner: 'white', reason: '0.5 points', ended: null } });
     },
     resumePlay() {
       if (record.phase !== 'scoring') {
@@ -202,6 +218,12 @@ export function fakeServer(start: GameRecord, options: { games?: Array<GameSumma
     me: ME,
     myRank: MY_RANK,
     activeGames: () => Promise.resolve(options.games ?? []),
+    async finishedGames(page, pageSize) {
+      await Promise.resolve();
+      const all = options.finished ?? [];
+      const from = (page - 1) * pageSize;
+      return { games: all.slice(from, from + pageSize), more: from + pageSize < all.length };
+    },
     watchActiveGames: () => () => {},
     openGame(_gameId, onUpdate) {
       listener = onUpdate;

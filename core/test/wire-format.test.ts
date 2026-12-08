@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clockFrom, decodePoints, encodePoints, recordFromGameData, scoringFor, summaryFrom } from '../src/ogs/wire-format.ts';
+import { clockFrom, decodePoints, encodePoints, finishedFrom, finishedPageFrom, recordFromGameData, scoringFor, summaryFrom } from '../src/ogs/wire-format.ts';
 import type { WireGameData } from '../src/ogs/wire-format.ts';
 
 function gameData(overrides: Partial<WireGameData>): WireGameData {
@@ -60,8 +60,8 @@ test('with free handicap placement Black places the stones, skipping old placeme
 });
 
 test('a finished game says who won and how', () => {
-  const record = recordFromGameData(gameData({ phase: 'finished', winner: 20, outcome: 'Resignation' }));
-  assert.deepEqual(record.result, { winner: 'white', reason: 'Resignation' });
+  const record = recordFromGameData(gameData({ phase: 'finished', winner: 20, outcome: 'Resignation', end_time: 1_796_732_412 }));
+  assert.deepEqual(record.result, { winner: 'white', reason: 'Resignation', ended: 1_796_732_412_000 });
 });
 
 test('clocks: byo-yomi, a paused clock, and simple time from the expiration', () => {
@@ -85,4 +85,31 @@ test('a game summary finds whose move it is in either shape OGS sends', () => {
   const players = { black: { id: 1, username: 'a' }, white: { id: 2, username: 'b' } };
   assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, player_to_move: 2 }).playerToMove, 2);
   assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, json: { clock: { current_player: 1 } } }).playerToMove, 1);
+});
+
+test("a finished game from the players' game list: who lost decides the winner, and an annulled game has none", () => {
+  const game = {
+    id: 7,
+    width: 13,
+    height: 13,
+    players: { black: { id: 10, username: 'b' }, white: { id: 20, username: 'w' } },
+    outcome: '1.5 points',
+    black_lost: false,
+    white_lost: true,
+    annulled: false,
+    ended: '2026-12-08T12:20:12.986Z',
+  };
+  assert.deepEqual(finishedFrom(game), {
+    id: 7,
+    width: 13,
+    height: 13,
+    players: { black: { id: 10, name: 'b' }, white: { id: 20, name: 'w' } },
+    result: { winner: 'black', reason: '1.5 points', ended: Date.UTC(2026, 11, 8, 12, 20, 12, 986) },
+    annulled: false,
+  });
+  assert.equal(finishedFrom({ ...game, annulled: true }).result.winner, null);
+  assert.equal(finishedFrom({ ...game, black_lost: true }).result.winner, null, 'both lost: a cancelled game');
+  assert.equal(finishedFrom({ ...game, ended: null }).result.ended, null);
+  assert.equal(finishedPageFrom({ results: [game], next: 'https://online-go.com/api/v1/players/1/games/?page=2' }).more, true);
+  assert.equal(finishedPageFrom({ results: [], next: null }).more, false);
 });

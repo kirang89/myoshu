@@ -17,12 +17,15 @@ import kimyou.core.BoardStyle
 import kimyou.core.CreateChallengeIntent
 import kimyou.core.GameIntent
 import kimyou.core.NewGameIntent
+import kimyou.core.PastGamesIntent
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.game.GameActions
 import kimyou.game.GameScreen
 import kimyou.games.GamesActions
 import kimyou.games.GamesScreen
+import kimyou.games.PastGamesActions
+import kimyou.games.PastGamesScreen
 import kimyou.settings.SettingsActions
 import kimyou.settings.SettingsScreen
 import kimyou.settings.SettingsState
@@ -53,6 +56,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                     is Screen.Game -> Game(app, platform, screen.id)
                     Screen.NewGame -> NewGame(app)
                     Screen.CreateChallenge -> CreateChallenge(app)
+                    Screen.PastGames -> PastGames(app)
                     Screen.Settings -> Settings(app, platform)
                 }
             }
@@ -72,6 +76,8 @@ private fun Games(app: AppController, platform: PlatformActions) {
             override fun openGame(gameId: Long) = app.openGame(gameId)
 
             override fun newGame() = app.show(Screen.NewGame)
+
+            override fun pastGames() = app.show(Screen.PastGames)
 
             override fun withdrawChallenge(challengeId: Long) = app.core.withdrawChallenge(challengeId)
 
@@ -131,6 +137,25 @@ private fun NewGame(app: AppController) {
             override fun gameStarted(gameId: Long) = app.challengeAccepted(gameId)
 
             override fun createChallenge() = app.show(Screen.CreateChallenge)
+
+            override fun back() = app.back()
+        }
+    )
+}
+
+@Composable
+private fun PastGames(app: AppController) {
+    val view by app.core.pastGames.view.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        app.core.pastGames.open()
+        onDispose { app.core.pastGames.close() }
+    }
+    PastGamesScreen(
+        view = view,
+        actions = object : PastGamesActions {
+            override fun send(intent: PastGamesIntent) = app.core.pastGames.send(intent)
+
+            override fun openGame(gameId: Long) = app.openGame(gameId)
 
             override fun back() = app.back()
         }

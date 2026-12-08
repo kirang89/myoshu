@@ -10,13 +10,62 @@ import org.json.JSONObject
 
 enum class StoneColor { BLACK, WHITE }
 
-/** My games, the ones waiting on me first, and my open challenges. */
+/** My games, the ones waiting on me first, my open challenges, and my last few finished games. */
 data class GamesView(
     val loading: Boolean,
     val message: String,
     val games: List<GameListEntry>,
-    val waiting: List<WaitingChallenge> = emptyList()
+    val waiting: List<WaitingChallenge> = emptyList(),
+    val finished: List<FinishedGameEntry> = emptyList()
 )
+
+/** Whether I won a finished game; NONE when it counts for no one, or I only watched. */
+enum class Outcome {
+    WON,
+    LOST,
+    NONE;
+
+    internal companion object {
+        fun of(wire: String): Outcome = when (wire) {
+            "won" -> WON
+            "lost" -> LOST
+            else -> NONE
+        }
+    }
+}
+
+/** One of my finished games, in a list. */
+data class FinishedGameEntry(
+    val gameId: Long,
+    val opponent: String,
+    val myColor: StoneColor,
+    /** "19×19 · 3 Dec" */
+    val details: String,
+    /** "Won by 6.5" */
+    val result: String,
+    val outcome: Outcome
+)
+
+/** Every finished game of mine, newest first, grouped by month: the Past games screen. */
+data class PastGamesView(
+    val loading: Boolean,
+    val message: String,
+    val filters: List<FilterChip>,
+    val months: List<PastGamesMonth>,
+    /** Older games are still to load: send [PastGamesIntent.LoadMore] when the end of the list shows. */
+    val more: Boolean,
+    val loadingMore: Boolean
+)
+
+data class PastGamesMonth(val title: String, val games: List<FinishedGameEntry>)
+
+sealed interface PastGamesIntent {
+    data class Filter(val filter: String) : PastGamesIntent
+
+    data object LoadMore : PastGamesIntent
+
+    data object Refresh : PastGamesIntent
+}
 
 /** One of my open challenges, waiting for an opponent. */
 data class WaitingChallenge(val challengeId: Long, val title: String, val details: String, val withdraw: Confirmation)
@@ -36,15 +85,28 @@ data class GameView(
     val loaded: Boolean,
     val navigation: MoveNavigation?,
     val message: String,
-    val actions: List<ActionButton>
+    val actions: List<ActionButton>,
+    /** Once the game is over: how it ended. */
+    val result: GameResultLine? = null
 ) {
     fun player(color: StoneColor): PlayerLine = if (color == StoneColor.BLACK) black else white
 }
 
-data class PlayerLine(val name: String, val clock: String, val toMove: Boolean)
+/** How a game ended: "Won by resignation", on "3 Dec". */
+data class GameResultLine(val text: String, val outcome: Outcome, val date: String)
 
-/** The board shows the position after [shown] of [latest] moves. */
-data class MoveNavigation(val shown: Int, val latest: Int) {
+data class PlayerLine(
+    val name: String,
+    val clock: String,
+    val toMove: Boolean,
+    /** Once the game is over: "3 captured" by the shown move, or "". */
+    val captures: String = "",
+    /** Once the game is over: this player won. */
+    val winner: Boolean = false
+)
+
+/** The board shows the position after [shown] of [latest] moves; [slider] offers a slider too. */
+data class MoveNavigation(val shown: Int, val latest: Int, val slider: Boolean = false) {
     val canGoBack: Boolean get() = shown > 0
     val canGoForward: Boolean get() = shown < latest
 }
@@ -176,7 +238,8 @@ internal object CoreJson {
                 it.optString("details"),
                 confirmation(it.optJSONObject("withdraw"))
             )
-        }
+        },
+        finished = json.optJSONArray("finished").objects().mapNotNull(::finishedGameEntry)
     )
 
     fun withdraw(challengeId: Long): JSONObject = JSONObject().put("type", "withdraw").put("challengeId", challengeId)
@@ -260,9 +323,14 @@ internal object CoreJson {
             white = playerLine(players?.optJSONObject("white")),
             myColor = color(json.optString("myColor")),
             loaded = json.optBoolean("loaded"),
-            navigation = json.optJSONObject("navigation")?.let { MoveNavigation(it.optInt("shown"), it.optInt("latest")) },
+            navigation = json.optJSONObject("navigation")?.let {
+                MoveNavigation(it.optInt("shown"), it.optInt("latest"), it.optBoolean("slider"))
+            },
             message = json.optString("message"),
-            actions = json.optJSONArray("actions").objects().mapNotNull(::actionButton)
+            actions = json.optJSONArray("actions").objects().mapNotNull(::actionButton),
+            result = json.optJSONObject("result")?.let {
+                GameResultLine(it.optString("text"), Outcome.of(it.optString("outcome")), it.optString("date"))
+            }
         )
     }
 
@@ -290,7 +358,9 @@ internal object CoreJson {
     private fun playerLine(json: JSONObject?) = PlayerLine(
         name = json?.optString("name").orEmpty(),
         clock = json?.optString("clock").orEmpty(),
-        toMove = json?.optBoolean("toMove") ?: false
+        toMove = json?.optBoolean("toMove") ?: false,
+        captures = json?.optString("captures").orEmpty(),
+        winner = json?.optBoolean("winner") ?: false
     )
 
     /** Null for an action this app doesn't know, so a newer core can't break an older app. */
@@ -306,12 +376,44 @@ internal object CoreJson {
             destructive = json.optBoolean("destructive")
         )
     }
+}
 
-    private fun color(value: String): StoneColor? = when (value) {
-        "black" -> StoneColor.BLACK
-        "white" -> StoneColor.WHITE
-        else -> null
+private fun color(value: String): StoneColor? = when (value) {
+    "black" -> StoneColor.BLACK
+    "white" -> StoneColor.WHITE
+    else -> null
+}
+
+private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)
+
+/** The Past games screen's view and intents. */
+internal object PastGamesJson {
+    fun pastGamesView(json: JSONObject) = PastGamesView(
+        loading = json.optBoolean("loading"),
+        message = json.optString("message"),
+        filters = json.optJSONArray("filters").objects().map { FilterChip(it.optString("id"), it.optString("label"), it.optBoolean("on")) },
+        months = json.optJSONArray("months").objects().map { month ->
+            PastGamesMonth(month.optString("title"), month.optJSONArray("games").objects().mapNotNull(::finishedGameEntry))
+        },
+        more = json.optBoolean("more"),
+        loadingMore = json.optBoolean("loadingMore")
+    )
+
+    fun intent(intent: PastGamesIntent): JSONObject = when (intent) {
+        is PastGamesIntent.Filter -> JSONObject().put("type", "filter").put("filter", intent.filter)
+        PastGamesIntent.LoadMore -> JSONObject().put("type", "load-more")
+        PastGamesIntent.Refresh -> JSONObject().put("type", "refresh")
     }
+}
 
-    private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)
+private fun finishedGameEntry(json: JSONObject): FinishedGameEntry? {
+    val myColor = color(json.optString("myColor")) ?: return null
+    return FinishedGameEntry(
+        gameId = json.optLong("gameId"),
+        opponent = json.optString("opponent"),
+        myColor = myColor,
+        details = json.optString("details"),
+        result = json.optString("result"),
+        outcome = Outcome.of(json.optString("outcome"))
+    )
 }

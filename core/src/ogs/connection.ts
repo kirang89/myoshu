@@ -6,7 +6,7 @@ import gobanEngine from 'goban-engine';
 import type { GobanSocket as OgsSocket } from 'goban-engine';
 import type { CreatedChallenge, NewChallenge, OpenChallenge } from '../game/challenge.ts';
 import type { GameClock } from '../game/clock.ts';
-import type { GameRecord, GameSummary, Player, Point } from '../game/game-record.ts';
+import type { FinishedGamesPage, GameRecord, GameSummary, Player, Point } from '../game/game-record.ts';
 import type { Platform } from '../platform.ts';
 import {
   challengeBody,
@@ -14,13 +14,14 @@ import {
   createdFrom,
   encodePoint,
   encodePoints,
+  finishedPageFrom,
   PASS_MOVE,
   recordFromGameData,
   seekEntryChange,
   summaryFrom,
   unsupportedReason,
 } from './wire-format.ts';
-import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireMove, WirePhase, WireSeekEntry } from './wire-format.ts';
+import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WireSeekEntry } from './wire-format.ts';
 
 const { GobanSocket } = gobanEngine;
 const SERVER = 'https://online-go.com';
@@ -72,6 +73,8 @@ export interface OgsConnection {
   readonly myRank: number;
   /** My games that haven't finished. */
   activeGames(): Promise<Array<GameSummary>>;
+  /** My finished games, newest first, a page at a time; pages count from 1. */
+  finishedGames(page: number, pageSize: number): Promise<FinishedGamesPage>;
   /** Changes to my games as they happen. Returns a function that stops listening. */
   watchActiveGames(listener: (game: GameSummary) => void): () => void;
   openGame(gameId: number, listener: (update: GameUpdate) => void): GameChannel;
@@ -206,6 +209,11 @@ class Connection implements OgsConnection {
   async activeGames(): Promise<Array<GameSummary>> {
     const overview = await this.rest<{ active_games?: Array<WireActiveGame> }>('ui/overview');
     return (overview.active_games ?? []).map(summaryFrom);
+  }
+
+  async finishedGames(page: number, pageSize: number): Promise<FinishedGamesPage> {
+    const query = `ended__isnull=false&ordering=-ended&page_size=${pageSize}&page=${page}`;
+    return finishedPageFrom(await this.rest<WireGamesPage>(`players/${this.me.id}/games/?${query}`));
   }
 
   watchActiveGames(listener: (game: GameSummary) => void): () => void {

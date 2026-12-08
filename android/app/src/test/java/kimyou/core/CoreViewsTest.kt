@@ -165,4 +165,49 @@ class CoreViewsTest {
     private fun assertJson(expected: String, actual: JSONObject) = assertEquals(JSONObject(expected).toMap(), actual.toMap())
 
     private fun JSONObject.toMap(): Map<String, String> = keys().asSequence().associateWith { get(it).toString() }
+
+    @Test
+    fun `reads a finished game for review`() {
+        val view = CoreJson.gameView(
+            JSONObject(
+                """
+                {"gameId": 9, "myColor": "white", "loaded": true, "message": "", "actions": [],
+                 "players": {"black": {"name": "them", "clock": "", "toMove": false, "captures": "", "winner": false},
+                             "white": {"name": "me", "clock": "", "toMove": false, "captures": "3 captured", "winner": true}},
+                 "navigation": {"shown": 40, "latest": 40, "slider": true},
+                 "result": {"text": "Won by 6.5", "outcome": "won", "date": "3 Dec"}}
+                """
+            )
+        )
+        assertEquals(PlayerLine("me", "", false, "3 captured", true), view.player(StoneColor.WHITE))
+        assertEquals(MoveNavigation(40, 40, slider = true), view.navigation)
+        assertEquals(GameResultLine("Won by 6.5", Outcome.WON, "3 Dec"), view.result)
+    }
+
+    @Test
+    fun `a game in play has no result`() {
+        assertNull(CoreJson.gameView(JSONObject("""{"gameId": 1, "result": null}""")).result)
+    }
+
+    @Test
+    fun `reads finished games, on the list and on Past games`() {
+        val entry = """{"gameId": 5, "opponent": "them", "myColor": "black", "details": "19×19 · 3 Dec",
+            "result": "Lost by resignation", "outcome": "lost"}"""
+        val games = CoreJson.gamesView(JSONObject("""{"loading": false, "message": "", "games": [], "finished": [$entry]}"""))
+        val expected = FinishedGameEntry(5, "them", StoneColor.BLACK, "19×19 · 3 Dec", "Lost by resignation", Outcome.LOST)
+        assertEquals(listOf(expected), games.finished)
+
+        val past = PastGamesJson.pastGamesView(
+            JSONObject(
+                """
+                {"loading": false, "message": "", "more": true, "loadingMore": false,
+                 "filters": [{"id": "all", "label": "All", "on": true}],
+                 "months": [{"title": "December", "games": [$entry]}]}
+                """
+            )
+        )
+        assertEquals(listOf(PastGamesMonth("December", listOf(expected))), past.months)
+        assertTrue(past.more)
+        assertEquals("""{"type":"load-more"}""", PastGamesJson.intent(PastGamesIntent.LoadMore).toString())
+    }
 }

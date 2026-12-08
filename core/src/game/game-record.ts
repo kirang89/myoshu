@@ -46,6 +46,8 @@ export interface GameResult {
   readonly winner: Color | null;
   /** As OGS words it: 'Resignation', 'Timeout', '3.5 points'… */
   readonly reason: string;
+  /** When the game ended, in ms since the epoch; null if the server didn't say. */
+  readonly ended: number | null;
 }
 
 /** Everything known about a game, at one moment. Records are never changed; a new event makes a new record. */
@@ -77,6 +79,23 @@ export interface GameSummary {
   readonly phase: Phase;
   /** The id of the player to move; null if the server didn't say. */
   readonly playerToMove: number | null;
+}
+
+/** One of my finished games, as OGS lists them: who played, how it ended and when. */
+export interface FinishedGame {
+  readonly id: number;
+  readonly width: number;
+  readonly height: number;
+  readonly players: Readonly<Record<Color, Player>>;
+  /** The winner is null for an annulled game, which counts for no one. */
+  readonly result: GameResult;
+  readonly annulled: boolean;
+}
+
+/** A page of finished games, newest first, and whether older ones follow. */
+export interface FinishedGamesPage {
+  readonly games: ReadonlyArray<FinishedGame>;
+  readonly more: boolean;
 }
 
 export function colorOfPlayer(record: GameRecord, playerId: number): Color | null {

@@ -2,7 +2,7 @@
 // file that knows how OGS encodes points ("pd"), passes (".."), handicaps, clocks and challenges; nothing
 // outside src/ogs/ sees these shapes.
 import { opponentOf } from '../game/game-record.ts';
-import type { Color, GameRecord, GameResult, GameSummary, Move, Phase, Point, ScoringMethod } from '../game/game-record.ts';
+import type { Color, FinishedGame, FinishedGamesPage, GameRecord, GameResult, GameSummary, Move, Phase, Point, ScoringMethod } from '../game/game-record.ts';
 import type { GameClock, PlayerTime } from '../game/clock.ts';
 import { AUTOMATIC_HANDICAP } from '../game/challenge.ts';
 import type { CreatedChallenge, NewChallenge, OpenChallenge, TimeControl } from '../game/challenge.ts';
@@ -60,6 +60,8 @@ export interface WireGameData {
   removed?: string;
   winner?: number | string;
   outcome?: string;
+  /** Seconds since the epoch, once the game has ended. */
+  end_time?: number;
 }
 
 /** Why a game can't be shown, or null if it can. */
@@ -112,7 +114,7 @@ export function recordFromGameData(data: WireGameData): GameRecord {
     phase: phaseFrom(data.phase),
     deadStones: decodePoints(data.removed ?? ''),
     nextColor: color,
-    result: data.phase === 'finished' ? resultFrom(data, data.winner, data.outcome) : null,
+    result: data.phase === 'finished' ? resultFrom(data, data.winner, data.outcome, data.end_time ? data.end_time * 1000 : null) : null,
   };
 }
 
@@ -125,10 +127,15 @@ export function phaseFrom(phase: WirePhase): Phase {
   return phase === 'play' ? 'playing' : phase === 'stone removal' ? 'scoring' : 'finished';
 }
 
-export function resultFrom(data: Pick<WireGameData, 'black_player_id' | 'white_player_id'>, winner: number | string | undefined, outcome: string | undefined): GameResult {
+export function resultFrom(
+  data: Pick<WireGameData, 'black_player_id' | 'white_player_id'>,
+  winner: number | string | undefined,
+  outcome: string | undefined,
+  ended: number | null = null,
+): GameResult {
   const winnerColor: Color | null =
     winner === 'black' || winner === data.black_player_id ? 'black' : winner === 'white' || winner === data.white_player_id ? 'white' : null;
-  return { winner: winnerColor, reason: outcome ?? '' };
+  return { winner: winnerColor, reason: outcome ?? '', ended };
 }
 
 // ─── Clocks ──────────────────────────────────────────────────────────────────────────────────────
@@ -206,6 +213,49 @@ export function summaryFrom(game: WireActiveGame): GameSummary {
     phase: phase === 'stone removal' ? 'scoring' : phase === 'finished' ? 'finished' : 'playing',
     playerToMove: game.player_to_move ?? game.json?.clock?.current_player ?? game.json?.player_to_move ?? null,
   };
+}
+
+/** One game in /api/v1/players/:id/games, the parts read here. */
+export interface WireFinishedGame {
+  id: number;
+  width: number;
+  height: number;
+  players: { black: { id: number; username: string }; white: { id: number; username: string } };
+  outcome?: string;
+  black_lost?: boolean;
+  white_lost?: boolean;
+  annulled?: boolean;
+  /** ISO 8601. */
+  ended?: string | null;
+}
+
+/** A page of /api/v1/players/:id/games: `next` is the next page's URL, or null on the last. */
+export interface WireGamesPage {
+  results?: Array<WireFinishedGame>;
+  next?: string | null;
+}
+
+export function finishedFrom(game: WireFinishedGame): FinishedGame {
+  const annulled = game.annulled === true;
+  // Both lost or neither: no winner (OGS marks a cancelled game that way).
+  const winner: Color | null =
+    annulled || game.black_lost === game.white_lost ? null : game.black_lost === true ? 'white' : 'black';
+  const ended = game.ended ? Date.parse(game.ended) : Number.NaN;
+  return {
+    id: game.id,
+    width: game.width,
+    height: game.height,
+    players: {
+      black: { id: game.players.black.id, name: game.players.black.username },
+      white: { id: game.players.white.id, name: game.players.white.username },
+    },
+    result: { winner, reason: game.outcome ?? '', ended: Number.isNaN(ended) ? null : ended },
+    annulled,
+  };
+}
+
+export function finishedPageFrom(page: WireGamesPage): FinishedGamesPage {
+  return { games: (page.results ?? []).map(finishedFrom), more: Boolean(page.next) };
 }
 
 // ─── Challenges ──────────────────────────────────────────────────────────────────────────────────

@@ -9,7 +9,8 @@ import { colorOfPlayer, moveNumber, recordUpTo, samePoint } from '../game/game-r
 import type { Color, GameRecord, Player, Point } from '../game/game-record.ts';
 import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../game/rules.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
-import type { ActionButton, BoardView, GameIntent, GameView, PlayerLine, Screen } from './views.ts';
+import { dateText, isCancelled, resultLine } from './results.ts';
+import type { ActionButton, BoardView, GameIntent, GameResultLine, GameView, PlayerLine, Screen } from './views.ts';
 
 export type GameScreen = Screen<GameView, GameIntent>;
 
@@ -119,7 +120,9 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     if (intent.type === 'show-move') {
       showMove(record, intent.move);
     } else if (intent.type === 'tap') {
-      if (isShowingEarlierMove()) {
+      if (record.phase === 'finished') {
+        // A finished game is for looking back through; the board takes no moves.
+      } else if (isShowingEarlierMove()) {
         notice = 'This is an earlier move. Go to the latest move to play.';
       } else {
         tap(record, channel, mine, intent.point);
@@ -186,24 +189,31 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
 
   function viewOf(): GameView {
     const mine = myColor();
+    const board = boardOf();
+    const finished = record?.phase === 'finished';
     return {
       gameId,
-      players: { black: playerLine('black'), white: playerLine('white') },
+      players: { black: playerLine('black', board), white: playerLine('white', board) },
       myColor: mine,
-      board: boardOf(),
+      board,
       record: record ? shownRecord(record) : null,
-      navigation: record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record) } : null,
-      message: notice || defaultMessage(mine),
+      navigation: record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record), slider: finished } : null,
+      message: notice || defaultMessage(),
       actions: actionsFor(mine),
+      result: resultOf(mine),
     };
   }
 
-  function playerLine(color: Color): PlayerLine {
+  function playerLine(color: Color, board: BoardView | null): PlayerLine {
     const playing = record?.phase === 'playing';
+    const finished = record?.phase === 'finished';
+    const captured = finished && board ? board.captures[color] : 0;
     return {
       name: record?.players[color].name ?? '',
       clock: playing && clock ? clockText(clock, color, now()) : '',
       toMove: playing && record?.nextColor === color,
+      captures: captured > 0 ? `${captured} captured` : '',
+      winner: finished && record?.result?.winner === color && !isCancelled(record.result),
     };
   }
 
@@ -214,9 +224,20 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     return { ...positionOf(shownRecord(record), preview), preview: preview ? { ...preview, color: record.nextColor } : null };
   }
 
+  /** How the game ended, from my side; null until it has. */
+  function resultOf(mine: Color | null): GameResultLine | null {
+    const result = record?.phase === 'finished' ? record.result : null;
+    if (!result) {
+      return null;
+    }
+    const { text, outcome } = resultLine(result, mine);
+    // A game that ended while open has no end time from the server: it ended now.
+    return { text, outcome, date: dateText(result.ended ?? now(), now()) };
+  }
+
   // Only what nothing else on screen says. Whose move it is shows in the player lines (toMove),
-  // and which move is shown in the navigation, so play has nothing to add.
-  function defaultMessage(mine: Color | null): string {
+  // which move is shown in the navigation, and the result in its banner.
+  function defaultMessage(): string {
     if (!record || shownMove !== null) {
       return '';
     }
@@ -226,7 +247,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       case 'scoring':
         return `${countText(record)}Tap groups to mark them dead or alive, then accept the score.`;
       case 'finished':
-        return resultText(record, mine);
+        return '';
     }
   }
 
@@ -296,14 +317,4 @@ function problemWith(record: GameRecord): string {
 function countText(record: GameRecord): string {
   const score = scoreOf(record);
   return score ? `Black ${score.black} · White ${score.white}. ` : '';
-}
-
-function resultText(record: GameRecord, mine: Color | null): string {
-  const winner = record.result?.winner;
-  if (!winner) {
-    return 'Game over.';
-  }
-  const reason = record.result?.reason ? ` by ${record.result.reason}` : '';
-  const outcome = mine ? (winner === mine ? ' You won.' : ' You lost.') : '';
-  return `${winner === 'black' ? 'Black' : 'White'} won${reason}.${outcome}`;
 }

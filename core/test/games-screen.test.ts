@@ -37,7 +37,7 @@ test('the screen loads the games and says when there are none', async () => {
     view = v;
   });
   await settle();
-  assert.deepEqual(view, { loading: false, message: 'No active games.', games: [], waiting: [] });
+  assert.deepEqual(view, { loading: false, message: 'No active games.', games: [], waiting: [], finished: [] });
   screen.close();
 });
 

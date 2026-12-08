@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { openGameScreen } from '../src/screens/game-screen.ts';
+import { dateText } from '../src/screens/results.ts';
 import type { GameView } from '../src/screens/views.ts';
 import { fakeServer, recordOf, settle, THEM } from './support/fake-ogs.ts';
 
@@ -71,11 +72,41 @@ test('while scoring, a tap marks the whole group dead, and a second tap brings i
   screen.close();
 });
 
-test('resigning finishes the game and says who won', async () => {
+test('resigning finishes the game, and the result says who won', async () => {
   const { screen, view } = await openGame();
+  assert.equal(view().result, null);
   screen.dispatch({ type: 'resign' });
-  assert.equal(view().message, 'White won by Resignation. You lost.');
+  assert.deepEqual(view().result, { text: 'Lost by resignation', outcome: 'lost', date: dateText(0, 0) }, 'it ended now');
+  assert.equal(view().message, '', 'the result says it');
   assert.deepEqual(view().actions, []);
+  screen.close();
+});
+
+test('a finished game is for review: a slider, captures and the winner at each move, and taps do nothing', async () => {
+  // Black captures White's corner stone with its third move.
+  const moves = [
+    { color: 'black', point: { x: 1, y: 0 } },
+    { color: 'white', point: { x: 0, y: 0 } },
+    { color: 'black', point: { x: 0, y: 1 } },
+  ] as const;
+  const ended = Date.UTC(2026, 11, 3, 12);
+  const { server, screen, view } = await openGame(
+    recordOf([...moves], { phase: 'finished', result: { winner: 'black', reason: 'Resignation', ended } }),
+  );
+  assert.deepEqual(view().result, { text: 'Won by resignation', outcome: 'won', date: dateText(ended, 0) });
+  assert.deepEqual(view().navigation, { shown: 3, latest: 3, slider: true });
+  assert.deepEqual(view().players.black, { name: 'me', clock: '', toMove: false, captures: '1 captured', winner: true });
+  assert.deepEqual(view().players.white, { name: 'them', clock: '', toMove: false, captures: '', winner: false });
+  assert.deepEqual(view().actions, []);
+
+  screen.dispatch({ type: 'show-move', move: 2 });
+  assert.equal(view().players.black.captures, '', 'not captured yet at move 2');
+  assert.equal(view().result?.text, 'Won by resignation', 'the result stays while looking back');
+
+  screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
+  assert.equal(view().message, '');
+  assert.equal(view().board?.preview, null);
+  assert.equal(server.record().moves.length, 3);
   screen.close();
 });
 
@@ -103,10 +134,10 @@ test('stepping back shows an earlier position, refuses taps there, and the lates
     { color: 'white', point: { x: 6, y: 6 } },
   ] as const;
   const { server, screen, view } = await openGame(recordOf([...moves]));
-  assert.deepEqual(view().navigation, { shown: 2, latest: 2 });
+  assert.deepEqual(view().navigation, { shown: 2, latest: 2, slider: false });
 
   screen.dispatch({ type: 'show-move', move: 1 });
-  assert.deepEqual(view().navigation, { shown: 1, latest: 2 });
+  assert.deepEqual(view().navigation, { shown: 1, latest: 2, slider: false });
   assert.equal(view().board?.stones.length, 1);
   assert.equal(view().message, '', 'the navigation shows which move this is');
 
@@ -117,7 +148,7 @@ test('stepping back shows an earlier position, refuses taps there, and the lates
   // The opponent's next move doesn't pull the board forward while looking back.
   server.opponentMoves({ x: 0, y: 0 });
   screen.dispatch({ type: 'show-move', move: 99 });
-  assert.deepEqual(view().navigation, { shown: 2, latest: 2 });
+  assert.deepEqual(view().navigation, { shown: 2, latest: 2, slider: false });
   assert.equal(view().record, server.record());
   screen.close();
 });
@@ -138,4 +169,13 @@ test('Pass and Resign say what they will do before they do it', async () => {
   assert.equal(pass?.confirm?.confirmLabel, 'Pass');
   assert.equal(resign?.destructive, true);
   assert.equal(resign?.confirm?.confirmLabel, 'Resign');
+});
+
+test('a cancelled game names no winner, though OGS does', async () => {
+  const { screen, view } = await openGame(
+    recordOf([{ color: 'black', point: { x: 2, y: 2 } }], { phase: 'finished', result: { winner: 'black', reason: 'Cancellation', ended: 0 } }),
+  );
+  assert.deepEqual(view().result, { text: 'Cancelled', outcome: 'none', date: dateText(0, 0) });
+  assert.equal(view().players.black.winner, false);
+  screen.close();
 });

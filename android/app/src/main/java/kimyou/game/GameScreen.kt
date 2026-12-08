@@ -35,6 +35,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -62,12 +63,14 @@ import kimyou.R
 import kimyou.core.ActionButton
 import kimyou.core.GameAction
 import kimyou.core.GameIntent
+import kimyou.core.GameResultLine
 import kimyou.core.GameView
 import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.Stone
+import kotlin.math.roundToInt
 
 /** What the game screen can ask for. */
 interface GameActions {
@@ -101,7 +104,16 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, a
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                     }
                 },
-                actions = { OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs) }
+                actions = {
+                    if (view?.result != null) {
+                        // A finished game has nothing else for the menu, so its one item is a button.
+                        IconButton(onClick = actions::openOnOgs) {
+                            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(R.string.open_on_ogs))
+                        }
+                    } else {
+                        OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
+                    }
+                }
             )
         }
     ) { padding ->
@@ -216,6 +228,7 @@ private fun ColumnScope.Controls(view: GameView, press: (ActionButton) -> Unit, 
         PlayerRow(view, top = false)
     }
     view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
+    view.result?.let { Result(it) }
     Message(view.message)
     ActionButtons(view.actions.filter { it.action !in MENU_ACTIONS }, press)
     Spacer(Modifier.size(16.dp))
@@ -248,9 +261,10 @@ private fun PlayerRow(view: GameView, top: Boolean) {
         bottomColor(view)
     }
     val line = view.player(color)
-    // A light wash, not a solid fill: it marks the turn without drawing the eye from the board.
+    // A light wash, not a solid fill: it marks the turn (or, once the game is over, the winner)
+    // without drawing the eye from the board.
     val background by animateColorAsState(
-        if (line.toMove) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = TO_MOVE_ALPHA) else Color.Transparent,
+        if (line.toMove || line.winner) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = TO_MOVE_ALPHA) else Color.Transparent,
         label = "to move"
     )
     val toMove = stringResource(R.string.to_move)
@@ -277,6 +291,9 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
             }
+            if (line.captures.isNotEmpty()) {
+                Text(line.captures, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (line.clock.isNotEmpty()) {
                 Text(line.clock, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
             }
@@ -286,10 +303,26 @@ private fun PlayerRow(view: GameView, top: Boolean) {
 
 /**
  * First, previous, where we are, next, latest, under the board. A plain row, not a toolbar
- * container: nothing scrolls behind it, and the screen already has enough filled shapes.
+ * container: nothing scrolls behind it, and the screen already has enough filled shapes. In a
+ * finished game a slider above it jumps through the game.
  */
 @Composable
 private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
+    if (navigation.slider && navigation.latest > 0) {
+        val label = stringResource(R.string.move_slider)
+        Slider(
+            value = navigation.shown.toFloat(),
+            onValueChange = { value ->
+                val move = value.roundToInt()
+                if (move != navigation.shown) onShow(move)
+            },
+            valueRange = 0f..navigation.latest.toFloat(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .semantics { contentDescription = label }
+        )
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -321,6 +354,25 @@ private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
 private fun NavigationButton(icon: Int, label: Int, enabled: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick, enabled = enabled) {
         Icon(painterResource(icon), contentDescription = stringResource(label))
+    }
+}
+
+/** How the game ended, from my side, and when: "Won by resignation", "3 Dec". */
+@Composable
+private fun Result(result: GameResultLine) {
+    Surface(
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(result.text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+            Text(result.date, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

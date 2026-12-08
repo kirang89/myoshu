@@ -78,4 +78,8 @@
     <string name="channel_your_move_description">When it is your turn in an OGS game</string>
     <string name="notification_your_move">Your move</string>
     <string name="notification_against">Against %1$s</string>
+    <string name="finished_title">Finished</string>
+    <string name="see_all">See all</string>
+    <string name="past_games_title">Past games</string>
+    <string name="move_slider">Move</string>
 </resources>

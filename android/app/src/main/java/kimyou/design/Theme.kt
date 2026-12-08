@@ -8,6 +8,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 /** Light, dark, or whichever the system uses. */
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
@@ -113,3 +114,17 @@ private val WarmDark: ColorScheme = darkColorScheme(
     surfaceContainerHigh = Color(0xFF312822),
     surfaceContainerHighest = Color(0xFF3D332C)
 )
+
+private val WinLight = Color(0xFF2E6B30)
+private val WinDark = Color(0xFF8FD694)
+
+/** The theme's surface is dark: for the few colours Material's scheme has no role for. */
+private val ColorScheme.isDark: Boolean get() = surface.luminance() < HALF
+
+private const val HALF = 0.5f
+
+/** Text for a game I won: green, at 4.5:1 or more on the surfaces. */
+val ColorScheme.win: Color get() = if (isDark) WinDark else WinLight
+
+/** Text for a game I lost: the scheme's error red. */
+val ColorScheme.loss: Color get() = error

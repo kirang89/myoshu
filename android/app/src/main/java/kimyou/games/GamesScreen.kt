@@ -72,6 +72,8 @@ interface GamesActions {
 
     fun newGame()
 
+    fun pastGames()
+
     fun withdrawChallenge(challengeId: Long)
 
     fun openSettings()
@@ -85,8 +87,9 @@ interface GamesActions {
 
 /**
  * My active games, in three groups: waiting on me, being scored, waiting on them; then my open
- * challenges, waiting for an opponent. Pull down to check OGS again; New game finds or posts a
- * challenge; the overflow menu has settings and signing out.
+ * challenges, waiting for an opponent; then my last few finished games, with See all for the rest.
+ * Pull down to check OGS again; New game finds or posts a challenge; the overflow menu has
+ * settings and signing out.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -179,6 +182,10 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
             }
             groups.forEach { (title, games) -> group(title, games, actions) }
             if (view.waiting.isNotEmpty()) waiting(view.waiting) { withdrawing = it }
+            if (view.finished.isNotEmpty()) {
+                finishedTitle(onSeeAll = actions::pastGames)
+                finishedGames(view.finished, onOpen = actions::openGame)
+            }
         }
     }
 

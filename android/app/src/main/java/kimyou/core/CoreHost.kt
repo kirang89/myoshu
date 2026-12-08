@@ -70,7 +70,10 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     val createChallenge =
         CoreScreen("CreateChallenge", CoreJson::createChallengeView) { intent: CreateChallengeIntent -> CoreJson.intent(intent) }
 
-    private val screens = listOf(newGame, createChallenge)
+    /** Every finished game of mine. */
+    val pastGames = CoreScreen("PastGames", PastGamesJson::pastGamesView) { intent: PastGamesIntent -> PastGamesJson.intent(intent) }
+
+    private val screens = listOf(newGame, createChallenge, pastGames)
 
     /** The view that draws the board. A new one replaces it if the old one's renderer dies. */
     val board: StateFlow<View> = webView.asStateFlow()
@@ -243,6 +246,9 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
         @JavascriptInterface
         fun showCreateChallenge(viewJson: String) = createChallenge.show(viewJson)
+
+        @JavascriptInterface
+        fun showPastGames(viewJson: String) = pastGames.show(viewJson)
 
         @JavascriptInterface
         fun showGame(viewJson: String) {
