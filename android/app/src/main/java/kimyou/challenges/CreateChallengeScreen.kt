@@ -1,8 +1,6 @@
 package kimyou.challenges
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,7 +61,6 @@ import kimyou.core.CreateChallengeIntent
 import kimyou.core.CreateChallengeView
 import kimyou.core.FormField
 import kimyou.design.ConnectedChoice
-import kimyou.design.UNFOLD_MS
 import kimyou.design.Unfold
 
 /** What the Create challenge screen can ask for. */
@@ -124,10 +121,10 @@ fun CreateChallengeScreen(view: CreateChallengeView?, actions: CreateChallengeAc
 @Composable
 private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
     var showMore by rememberSaveable { mutableStateOf(false) }
-    // The chevron turns as the fields below unfold, over the same time.
+    // The chevron turns as the fields below unfold, on the same spring.
     val chevron by animateFloatAsState(
         if (showMore) 180f else 0f,
-        tween(UNFOLD_MS, easing = FastOutSlowInEasing),
+        MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "chevron"
     )
     Column(

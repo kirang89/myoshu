@@ -1,10 +1,8 @@
 package kimyou.settings
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -38,10 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kimyou.R
-import kimyou.design.FADE_IN_MS
-import kimyou.design.FADE_OUT_MS
 import kimyou.design.Palette
-import kimyou.design.UNFOLD_MS
 import kimyou.design.look
 
 /**
@@ -73,13 +68,13 @@ private fun Swatch(palette: Palette, dark: Boolean, selected: Boolean, onClick: 
     // The ring thickens and takes the accent colour as a swatch is chosen, and the last one's eases back.
     val check by animateFloatAsState(
         if (selected) 1f else 0f,
-        tween(if (selected) FADE_IN_MS else FADE_OUT_MS),
+        MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "check"
     )
-    val ring by animateDpAsState(if (selected) 3.dp else 1.dp, tween(UNFOLD_MS, easing = FastOutSlowInEasing), label = "ring")
+    val ring by animateDpAsState(if (selected) 3.dp else 1.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "ring")
     val ringColour by animateColorAsState(
         if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        tween(UNFOLD_MS, easing = FastOutSlowInEasing),
+        MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "ring colour"
     )
     Column(

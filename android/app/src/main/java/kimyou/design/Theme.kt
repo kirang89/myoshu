@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -63,7 +62,7 @@ fun KimyouTheme(choice: ThemeChoice, palette: Palette, content: @Composable () -
         CompositionLocalProvider(LocalWin provides look.win.faded(instantly)) {
             MaterialExpressiveTheme(
                 colorScheme = fading(look.scheme, instantly),
-                motionScheme = MotionScheme.expressive(),
+                motionScheme = KimyouMotion,
                 typography = AlloTypography,
                 content = content
             )
@@ -105,7 +104,7 @@ private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Co
             }
         }
     }
-    val backdrop by animateColorAsState(background(shownDark), tween(THEME_FADE_MS), label = "backdrop")
+    val backdrop by animateColorAsState(background(shownDark), KimyouMotion.slowEffectsSpec(), label = "backdrop")
     Box(
         Modifier
             .fillMaxSize()
@@ -188,10 +187,10 @@ private fun fading(target: ColorScheme, instantly: Boolean): ColorScheme = targe
     onTertiaryFixedVariant = target.onTertiaryFixedVariant.faded(instantly)
 )
 
-/** This colour, easing to each new value over [THEME_FADE_MS], or not. Each call site keeps its own. */
+/** This colour, easing to each new value on the slow effects spring, or not. Each call site keeps its own. */
 @Composable
 private fun Color.faded(instantly: Boolean): Color =
-    animateColorAsState(this, if (instantly) snap() else tween(THEME_FADE_MS), label = "theme").value
+    animateColorAsState(this, if (instantly) snap() else KimyouMotion.slowEffectsSpec(), label = "theme").value
 
 /** Light or dark as last drawn. Not state: only read in the composition that changes it. */
 private class DrawnMode(var dark: Boolean)
