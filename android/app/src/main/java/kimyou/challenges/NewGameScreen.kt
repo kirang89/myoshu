@@ -59,6 +59,7 @@ import kimyou.design.SkeletonChips
 import kimyou.design.SkeletonFade
 import kimyou.design.SkeletonRow
 import kimyou.design.Stone
+import kimyou.design.itemMotion
 
 /** What the New game screen can ask for. */
 interface NewGameActions {
@@ -160,7 +161,7 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
             // One row that scrolls sideways, so ticking a chip (which widens it) never moves the others to another line.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
+                modifier = Modifier.itemMotion(this)
                     .horizontalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp)
             ) {
@@ -190,12 +191,18 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
                     view.message,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp, horizontal = 20.dp)
+                    modifier = Modifier.itemMotion(this).padding(vertical = 24.dp, horizontal = 20.dp)
                 )
             }
         }
         itemsIndexed(view.challenges, key = { _, challenge -> challenge.challengeId }) { index, challenge ->
-            ChallengeRow(challenge, index, view.challenges.size, accepting = view.accepting == challenge.challengeId) {
+            ChallengeRow(
+                challenge,
+                index,
+                view.challenges.size,
+                accepting = view.accepting == challenge.challengeId,
+                Modifier.itemMotion(this)
+            ) {
                 if (view.accepting == null) confirm(challenge)
             }
         }
@@ -204,7 +211,14 @@ private fun ChallengeList(view: NewGameView, actions: NewGameActions, list: Lazy
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ChallengeRow(challenge: OpenChallengeEntry, index: Int, count: Int, accepting: Boolean, onClick: () -> Unit) {
+private fun ChallengeRow(
+    challenge: OpenChallengeEntry,
+    index: Int,
+    count: Int,
+    accepting: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
     val colour = stringResource(
         when (challenge.myColor) {
             StoneColor.BLACK -> R.string.you_play_black_stone
@@ -215,7 +229,7 @@ private fun ChallengeRow(challenge: OpenChallengeEntry, index: Int, count: Int, 
     SegmentedListItem(
         onClick = onClick,
         shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
+        modifier = modifier.padding(start = 16.dp, end = 16.dp, bottom = ListItemDefaults.SegmentedGap),
         leadingContent = {
             // The stone is the colour I'd play; screen readers hear it said.
             Box(Modifier.semantics { contentDescription = colour }) {

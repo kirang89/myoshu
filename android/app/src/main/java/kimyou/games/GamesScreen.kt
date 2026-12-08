@@ -67,6 +67,7 @@ import kimyou.design.SkeletonFade
 import kimyou.design.SkeletonRow
 import kimyou.design.SkeletonTitle
 import kimyou.design.Stone
+import kimyou.design.itemMotion
 
 /** What the games screen can ask for. */
 interface GamesActions {
@@ -183,7 +184,7 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
         ) {
             if (askForNotifications) {
-                item(key = "notifications") { NotificationsPrompt(actions) }
+                item(key = "notifications") { Box(Modifier.itemMotion(this)) { NotificationsPrompt(actions) } }
             }
             if (view.message.isNotEmpty() || (groups.isEmpty() && view.waiting.isEmpty())) {
                 item(key = "message") {
@@ -191,7 +192,7 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
                         view.message.ifEmpty { stringResource(R.string.games_empty) },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 24.dp)
+                        modifier = Modifier.itemMotion(this).padding(vertical = 24.dp)
                     )
                 }
             }
@@ -223,7 +224,7 @@ private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions:
         SegmentedListItem(
             onClick = { actions.openGame(game.gameId) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
-            modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
+            modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap),
             leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
             supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
         ) {
@@ -238,7 +239,7 @@ private fun LazyListScope.groupTitle(title: Int) {
             stringResource(title),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier
+            modifier = Modifier.itemMotion(this)
                 .padding(top = 20.dp, bottom = 8.dp, start = 4.dp)
                 .semantics { heading() }
         )
@@ -253,7 +254,7 @@ private fun LazyListScope.waiting(challenges: List<WaitingChallenge>, withdraw: 
         SegmentedListItem(
             onClick = { withdraw(challenge) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = challenges.size),
-            modifier = Modifier.padding(bottom = ListItemDefaults.SegmentedGap),
+            modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap),
             leadingContent = {
                 Icon(painterResource(R.drawable.ic_hourglass), contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
             },

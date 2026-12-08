@@ -28,6 +28,7 @@ import kimyou.core.FinishedGameEntry
 import kimyou.core.Outcome
 import kimyou.core.StoneColor
 import kimyou.design.Stone
+import kimyou.design.itemMotion
 import kimyou.design.loss
 import kimyou.design.win
 
@@ -38,7 +39,7 @@ internal fun LazyListScope.finishedGames(games: List<FinishedGameEntry>, onOpen:
         SegmentedListItem(
             onClick = { onOpen(game.gameId) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
-            modifier = modifier.padding(bottom = ListItemDefaults.SegmentedGap),
+            modifier = Modifier.itemMotion(this).then(modifier).padding(bottom = ListItemDefaults.SegmentedGap),
             leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp) },
             trailingContent = { ResultText(game) },
             supportingContent = { Text(game.details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -75,7 +76,7 @@ internal fun outcomeColor(outcome: Outcome): Color = when (outcome) {
 internal fun LazyListScope.finishedTitle(onSeeAll: () -> Unit) {
     item(key = "title-finished") {
         Row(
-            Modifier
+            Modifier.itemMotion(this)
                 .fillMaxWidth()
                 .padding(top = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,

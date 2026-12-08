@@ -49,6 +49,7 @@ import kimyou.design.SkeletonChips
 import kimyou.design.SkeletonFade
 import kimyou.design.SkeletonRow
 import kimyou.design.SkeletonTitle
+import kimyou.design.itemMotion
 
 /** What the Past games screen can ask for. */
 interface PastGamesActions {
@@ -154,7 +155,7 @@ private fun PastGamesList(view: PastGamesView, actions: PastGamesActions, list: 
         item(key = "filters") {
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp)
+                modifier = Modifier.itemMotion(this).padding(start = 16.dp, end = 16.dp, top = 4.dp)
             ) {
                 view.filters.forEach { filter ->
                     FilterChip(
@@ -182,7 +183,7 @@ private fun PastGamesList(view: PastGamesView, actions: PastGamesActions, list: 
                     view.message,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 24.dp, horizontal = 20.dp)
+                    modifier = Modifier.itemMotion(this).padding(vertical = 24.dp, horizontal = 20.dp)
                 )
             }
         }
@@ -192,7 +193,7 @@ private fun PastGamesList(view: PastGamesView, actions: PastGamesActions, list: 
                     month.title,
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
+                    modifier = Modifier.itemMotion(this)
                         .padding(top = 20.dp, bottom = 8.dp, start = 20.dp)
                         .semantics { heading() }
                 )
@@ -202,7 +203,7 @@ private fun PastGamesList(view: PastGamesView, actions: PastGamesActions, list: 
         if (view.loadingMore) {
             item(key = "loading-more") {
                 Box(
-                    Modifier
+                    Modifier.itemMotion(this)
                         .fillMaxWidth()
                         .padding(vertical = 16.dp),
                     contentAlignment = Alignment.Center
