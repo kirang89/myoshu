@@ -206,7 +206,7 @@ private fun Settings(app: AppController, platform: PlatformActions) {
     val palette by app.settings.palette.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     SettingsScreen(
-        state = SettingsState(theme, palette, style, BuildConfig.VERSION_NAME),
+        state = SettingsState(theme, palette, style),
         actions = object : SettingsActions {
             override fun setTheme(choice: ThemeChoice) = app.settings.setTheme(choice)
 

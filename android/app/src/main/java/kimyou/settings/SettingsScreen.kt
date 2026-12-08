@@ -54,7 +54,7 @@ import kimyou.design.Unfold
 import kimyou.design.isDark
 
 /** What the settings screen shows. */
-data class SettingsState(val theme: ThemeChoice, val palette: Palette, val boardStyle: BoardStyle, val version: String)
+data class SettingsState(val theme: ThemeChoice, val palette: Palette, val boardStyle: BoardStyle)
 
 /** What the settings screen can ask for. */
 interface SettingsActions {
@@ -136,14 +136,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     supportingContent = { Text(stringResource(R.string.settings_notifications_text)) },
                     trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) }
                 ) { Text(stringResource(R.string.settings_notifications)) }
-
-                Section(R.string.settings_about)
-                Text(
-                    stringResource(R.string.version, state.version),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 24.dp)
-                )
+                Spacer(Modifier.height(24.dp))
             }
         }
     }
