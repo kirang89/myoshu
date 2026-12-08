@@ -3,7 +3,9 @@ package kimyou.game
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -101,20 +103,17 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     }
     val menuActions = view?.actions?.filter { it.action in MENU_ACTIONS }.orEmpty()
 
-    // The game appears in one fade, board and all, once Goban has drawn the board: not the players
-    // and buttons first and the board after. Until then the loading indicator stays.
+    // Until the game is loaded and Goban has drawn its board, a skeleton of the screen stands in;
+    // then the game fades in over it in one go, board and all.
     val loaded = view?.takeIf { it.loaded }
+    val unavailable = view?.message?.takeIf { loaded == null && !stillLoading(it) }
     val reveal by revealOnceDrawn(loaded != null, boardDrawn)
-    // Once loaded, the core's message is the game's; the indicator keeps "Loading the game…" while
-    // the game fades in over it.
+    // Once loaded, the core's message is the game's; the skeleton keeps "Loading the game…" for
+    // screen readers while the game fades in over it.
     val loadingMessage = remember { mutableStateOf("") }
     SideEffect { if (loaded == null) loadingMessage.value = view?.message.orEmpty() }
-    // The title comes with the game; while it loads, the indicator says what's happening.
-    val titleAlpha = when {
-        loaded != null -> reveal
-        stillLoading(view?.message.orEmpty()) -> 0f
-        else -> 1f
-    }
+    // The title comes with the game; while it loads, the skeleton says what's happening.
+    val titleAlpha = if (unavailable != null) 1f else reveal
 
     Scaffold(
         topBar = {
@@ -150,15 +149,23 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Composed while still hidden: the board only draws once it's laid out.
-            if (loaded != null) Game(loaded, board, boardAspect, press, actions, Modifier.fillMaxSize().graphicsLayer { alpha = reveal })
-            if (reveal < 1f) {
-                Loading(
-                    if (loaded != null) loadingMessage.value else view?.message.orEmpty(),
-                    Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = 1f - reveal }
-                )
+            if (unavailable != null) {
+                Unavailable(unavailable, Modifier.fillMaxSize())
+            } else {
+                // The skeleton fades out over the first half of the game's fade in. The players and
+                // navigation have no background of their own, so left at full strength it would show
+                // through behind their text and then vanish at the end.
+                if (reveal < SKELETON_SHARE) {
+                    val alpha = 1f - reveal / SKELETON_SHARE
+                    GameSkeleton(boardAspect, loadingMessage.value, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+                }
+                // Composed while still hidden: the board only draws once it's laid out. Never quite
+                // transparent: Android skips drawing a layer at alpha 0, and the WebView's first
+                // draw is slow enough to swallow the start of the fade.
+                if (loaded != null) {
+                    val alpha = reveal.coerceAtLeast(WAITING_ALPHA)
+                    Game(loaded, board, boardAspect, press, actions, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+                }
             }
         }
     }
@@ -176,40 +183,19 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     }
 }
 
-/** The loaded game: the board, with the players, navigation and buttons below it or beside it. */
+/** The loaded game: the board, with the players, navigation and buttons below it or beside it (GameLayout). */
 @Composable
 private fun Game(view: GameView, board: View, boardAspect: Float, press: (ActionButton) -> Unit, actions: GameActions, modifier: Modifier) {
-    BoxWithConstraints(modifier) {
-        // Wide and short (a phone on its side, a tablet, a foldable open): board beside the rest.
-        val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
-        if (twoPanes) {
-            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                Board(board, Modifier.fillMaxHeight().aspectRatio(boardAspect, matchHeightConstraintsFirst = true))
-                Column(
-                    Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Controls(view, press, actions)
-                }
-            }
-        } else {
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // Not stretched across a tablet in portrait: the board stays a comfortable size.
-                Column(Modifier.widthIn(max = 640.dp)) {
-                    val inset = Modifier.padding(horizontal = 16.dp)
-                    Box(inset) { PlayerRow(view, top = true) }
-                    // Edge to edge on a phone, unlike the rest: the board is what the screen is
-                    // for, and on 19x19 every point is a tap target.
-                    Board(board, Modifier.fillMaxWidth().aspectRatio(boardAspect))
-                    Column(inset) { Controls(view, press, actions, withPlayers = true) }
-                }
-            }
-        }
+    GameLayout(
+        boardAspect,
+        modifier,
+        board = { Board(board, it) },
+        player = { top -> PlayerRow(view, top) }
+    ) {
+        view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
+        view.result?.let { Result(it) }
+        Message(view.message)
+        ActionButtons(view.actions.filter { it.action !in MENU_ACTIONS }, press)
     }
 }
 
@@ -234,7 +220,7 @@ private fun opponentLine(view: GameView): PlayerLine = view.player(
 
 /**
  * How far the loaded game has faded in: from 0 until the board is drawn, to 1. If the board never
- * says it's drawn, the game shows anyway rather than staying behind the loading indicator.
+ * says it's drawn, the game shows anyway rather than staying behind the skeleton.
  */
 @Composable
 private fun revealOnceDrawn(loaded: Boolean, boardDrawn: Boolean): State<Float> {
@@ -248,7 +234,9 @@ private fun revealOnceDrawn(loaded: Boolean, boardDrawn: Boolean): State<Float> 
     }
     return animateFloatAsState(
         if (loaded && (boardDrawn || waitedForBoard)) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.slowEffectsSpec(),
+        // Gentler than Material's quick skeleton fade: by now the wait is over, and the skeleton
+        // lines up with the game, so a slower fade reads as the shapes filling in, not as lag.
+        animationSpec = tween(REVEAL_MS, easing = FastOutSlowInEasing),
         label = "reveal"
     )
 }
@@ -256,45 +244,30 @@ private fun revealOnceDrawn(loaded: Boolean, boardDrawn: Boolean): State<Float> 
 /** The core says "Loading the game…" while it works, and why when it can't show the game. */
 private fun stillLoading(message: String): Boolean = message.isEmpty() || message.endsWith("…")
 
+/** The game's opacity while it waits behind the skeleton: too faint to see, but drawn. */
+private const val WAITING_ALPHA = 0.01f
+
+/** How far into the game's fade in the skeleton has gone. */
+private const val SKELETON_SHARE = 0.5f
+
+/** How long the game takes to fade in over its skeleton. */
+private const val REVEAL_MS = 400
+
 /** How long the game waits for its board before showing without it. */
 private const val BOARD_WAIT_MS = 2000L
 
-/** Before the game arrives: the loading indicator in the middle of the screen, or what went wrong. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+/** Why the game can't be shown (a board size Goban doesn't draw, or OGS refusing it). */
 @Composable
-private fun Loading(message: String, modifier: Modifier) {
-    Column(
-        modifier.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        if (stillLoading(message)) LoadingIndicator(Modifier.size(64.dp))
-        if (message.isNotEmpty()) {
-            Spacer(Modifier.size(16.dp))
-            Text(
-                message,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
-        }
+private fun Unavailable(message: String, modifier: Modifier) {
+    Box(modifier.padding(24.dp), contentAlignment = Alignment.Center) {
+        Text(
+            message,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+        )
     }
-}
-
-@Composable
-private fun ColumnScope.Controls(view: GameView, press: (ActionButton) -> Unit, actions: GameActions, withPlayers: Boolean = false) {
-    if (withPlayers) {
-        PlayerRow(view, top = false)
-    } else {
-        PlayerRow(view, top = true)
-        PlayerRow(view, top = false)
-    }
-    view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
-    view.result?.let { Result(it) }
-    Message(view.message)
-    ActionButtons(view.actions.filter { it.action !in MENU_ACTIONS }, press)
-    Spacer(Modifier.size(16.dp))
 }
 
 /** The WebView with the board. A new WebView can replace it (if Android killed the old one's renderer). */
