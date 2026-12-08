@@ -22,7 +22,7 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
 /**
  * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in warm
  * colours, like a wooden board in lamplight. Light is warm paper with burnt sienna; dark is warm
- * charcoal with honey. The colours are fixed rather than taken from the wallpaper (dynamic
+ * charcoal with honey. Text is set in Allo (Type.kt). The colours are fixed rather than taken from the wallpaper (dynamic
  * colour), so the app keeps its warmth. Every text colour has at least 4.5:1 contrast with the
  * surfaces it sits on.
  */
@@ -31,6 +31,7 @@ fun KimyouTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
     MaterialExpressiveTheme(
         colorScheme = if (choice.isDark()) WarmDark else WarmLight,
         motionScheme = MotionScheme.expressive(),
+        typography = AlloTypography,
         content = content
     )
 }
