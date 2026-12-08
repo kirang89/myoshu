@@ -1,9 +1,23 @@
 package kimyou.signin
 
+import android.content.Context
 import android.graphics.BlurMaskFilter
 import android.graphics.Paint
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -21,21 +35,83 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kimyou.design.drawStone
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A wooden 19×19 board that runs off the top and left of the screen, as if the phone were lying
  * on it: only its lower right corner, its edge and a joseki show. The corner sits [CORNER_INSET]
  * in from the lower right of the space given. Decorative, so screen readers skip it.
+ *
+ * When the screen first shows, the joseki is played out: each stone settles onto the board in
+ * turn, a little after the one before. With animations turned off, the stones are simply there.
  */
 @Composable
 internal fun BoardCorner(modifier: Modifier = Modifier) {
+    val playing = rememberPlaying()
     Canvas(modifier) {
         val corner = Offset(size.width - CORNER_INSET.toPx(), size.height - CORNER_INSET.toPx())
-        rotate(TILT_DEGREES, pivot = corner) { drawBoard(corner) }
+        rotate(TILT_DEGREES, pivot = corner) { drawBoard(corner, playing.value) }
     }
 }
+
+/**
+ * Milliseconds into playing the stones out, up to [PLAYING_MS]. Only once: not again when the
+ * screen is rotated, and not at all when the system's animations are off.
+ */
+@Composable
+private fun rememberPlaying(): Animatable<Float, AnimationVector1D> {
+    val context = LocalContext.current
+    var played by rememberSaveable { mutableStateOf(false) }
+    val clock = remember { Animatable(if (played || animationsOff(context)) PLAYING_MS.toFloat() else 0f) }
+    LaunchedEffect(Unit) {
+        if (clock.value < PLAYING_MS) {
+            awaitSteadyFrames()
+            clock.animateTo(PLAYING_MS.toFloat(), tween(PLAYING_MS - clock.value.toInt(), easing = LinearEasing))
+        }
+        played = true
+    }
+    return clock
+}
+
+/**
+ * Returns once frames have come steadily for a while, or after [STEADY_WAIT_MS] regardless. The app
+ * does its heaviest work as it starts, on the same thread that draws; stones played out meanwhile
+ * would land in a lump after a stall.
+ */
+private suspend fun awaitSteadyFrames() {
+    withTimeoutOrNull(STEADY_WAIT_MS) {
+        var last = withFrameNanos { it }
+        var steady = 0
+        while (steady < STEADY_FRAMES) {
+            val now = withFrameNanos { it }
+            steady = if (now - last < STEADY_FRAME_NANOS) steady + 1 else 0
+            last = now
+        }
+    }
+}
+
+/** Animations off in the developer options, or "Remove animations" in accessibility. */
+private fun animationsOff(context: Context): Boolean =
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+
+/** How far [index]'s stone has settled at [playing] ms, from 0 (not yet down) to 1. */
+private fun settled(index: Int, playing: Float): Float =
+    LinearOutSlowInEasing.transform(((playing - index * STONE_GAP_MS) / SETTLE_MS).coerceIn(0f, 1f))
+
+private const val STEADY_WAIT_MS = 3_000L
+
+/** About a quarter of a second of frames, none of them late enough to show as a jump. */
+private const val STEADY_FRAMES = 15
+private const val STEADY_FRAME_NANOS = 34_000_000L
+private const val STONE_GAP_MS = 90
+private const val SETTLE_MS = 360
+
+/** A stone starts this much larger, as if just above the board, and shrinks onto it. */
+private const val LIFT = 0.12f
+private const val OPAQUE = 255
 
 private const val LINES = 19
 private val STEP = 32.dp
@@ -76,8 +152,9 @@ private val STONES = listOf(
     Placed(5, 3, true), Placed(2, 3, false), Placed(3, 6, true), Placed(6, 4, true), Placed(2, 2, true)
 )
 private val STAR_LINES = listOf(3, 9, 15)
+private val PLAYING_MS = STONE_GAP_MS * (STONES.size - 1) + SETTLE_MS
 
-private fun DrawScope.drawBoard(corner: Offset) {
+private fun DrawScope.drawBoard(corner: Offset, playing: Float) {
     val side = (MARGIN * 2 + STEP * (LINES - 1)).toPx()
     val bounds = Rect(corner - Offset(side, side), corner)
     val radius = BOARD_RADIUS.toPx()
@@ -125,13 +202,40 @@ private fun DrawScope.drawBoard(corner: Offset) {
     for (column in STAR_LINES) for (row in STAR_LINES) drawCircle(STAR_INK, 4.dp.toPx(), point(column, row))
 
     val stoneRadius = STONE_RADIUS.toPx()
-    for (stone in STONES) {
-        val at = point(stone.column, stone.row)
-        drawCircle(STONE_SHADOW, stoneRadius, at + Offset(0f, 2.dp.toPx()))
-        drawStone(stone.black, at, stoneRadius)
+    STONES.forEachIndexed { index, stone ->
+        val down = settled(index, playing)
+        if (down > 0f) drawPlaced(stone.black, point(stone.column, stone.row), stoneRadius, down)
     }
     val lastMove = STONES.last()
-    drawCircle(LAST_MOVE, stoneRadius * LAST_MOVE_RING, point(lastMove.column, lastMove.row), style = Stroke(2.dp.toPx()))
+    drawCircle(
+        LAST_MOVE.copy(alpha = LAST_MOVE.alpha * settled(STONES.lastIndex, playing)),
+        stoneRadius * LAST_MOVE_RING,
+        point(lastMove.column, lastMove.row),
+        style = Stroke(2.dp.toPx())
+    )
+}
+
+/** A stone [down] of the way onto the board: fading in and shrinking onto its shadow. */
+private fun DrawScope.drawPlaced(black: Boolean, at: Offset, radius: Float, down: Float) {
+    val lift = 1f - down
+    // The shadow starts further off and softer, as from a stone held above the board.
+    drawCircle(
+        STONE_SHADOW.copy(alpha = STONE_SHADOW.alpha * down),
+        radius,
+        at + Offset(0f, (2.dp + 6.dp * lift).toPx())
+    )
+    val scaled = radius * (1f + LIFT * lift)
+    if (down >= 1f) {
+        drawStone(black, at, scaled)
+        return
+    }
+    drawIntoCanvas { canvas ->
+        val bounds = Rect(at, scaled + 1f)
+        val native = canvas.nativeCanvas
+        native.saveLayerAlpha(bounds.left, bounds.top, bounds.right, bounds.bottom, (down * OPAQUE).toInt())
+        drawStone(black, at, scaled)
+        native.restore()
+    }
 }
 
 private fun Path.shifted(by: Offset) = Path().also { it.addPath(this, by) }
