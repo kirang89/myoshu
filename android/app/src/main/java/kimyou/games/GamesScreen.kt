@@ -101,7 +101,7 @@ interface GamesActions {
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesActions) {
+fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Boolean, actions: GamesActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = rememberLazyListState()
     // The button says what it does until the list scrolls, then shrinks to its icon.
@@ -111,7 +111,7 @@ fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesAc
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.games_title)) },
-                actions = { AccountMenu(view?.account, actions) },
+                actions = { AccountMenu(account, actions) },
                 scrollBehavior = scroll
             )
         },

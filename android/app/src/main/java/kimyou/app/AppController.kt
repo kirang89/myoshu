@@ -10,6 +10,7 @@ import androidx.core.content.edit
 import kimyou.account.Account
 import kimyou.account.SignInOutcome
 import kimyou.account.SignedInUser
+import kimyou.core.AccountLine
 import kimyou.core.CoreHost
 import kimyou.core.CoreSession
 import kimyou.settings.AppSettings
@@ -60,6 +61,13 @@ class AppController(private val context: Context, private val scope: CoroutineSc
     val backStack = mutableStateListOf<Screen>(if (account.user.value == null) Screen.SignIn else Screen.Games)
 
     var signIn by mutableStateOf(SignInState(available = account.canSignIn))
+        private set
+
+    /**
+     * Who the core last said is signed in, kept across launches: the games list shows it (and the
+     * avatar, from its cache) at once, before the core has signed in to OGS again.
+     */
+    var lastAccount by mutableStateOf(savedAccount())
         private set
 
     /** Whether to ask, on the games screen, to turn notifications on. */
@@ -148,6 +156,19 @@ class AppController(private val context: Context, private val scope: CoroutineSc
 
     fun destroy() = core.destroy()
 
+    /** Keeps the signed-in player the core reported, if it's news. */
+    fun accountReported(line: AccountLine) {
+        if (line == lastAccount) return
+        lastAccount = line
+        prefs.edit {
+            putString(ACCOUNT_NAME, line.name)
+            putString(ACCOUNT_AVATAR, line.avatar)
+        }
+    }
+
+    private fun savedAccount(): AccountLine? =
+        prefs.getString(ACCOUNT_NAME, null)?.let { AccountLine(it, prefs.getString(ACCOUNT_AVATAR, null)) }
+
     private fun startSession() {
         core.openGames()
         TurnCheckWorker.schedule(context)
@@ -161,6 +182,11 @@ class AppController(private val context: Context, private val scope: CoroutineSc
     }
 
     private fun signedOut() {
+        lastAccount = null
+        prefs.edit {
+            remove(ACCOUNT_NAME)
+            remove(ACCOUNT_AVATAR)
+        }
         core.closeGames()
         core.reconnect()
         TurnCheckWorker.cancel(context)
@@ -171,5 +197,7 @@ class AppController(private val context: Context, private val scope: CoroutineSc
 
     private companion object {
         const val NOTIFICATIONS_ASKED = "notifications_asked"
+        const val ACCOUNT_NAME = "account_name"
+        const val ACCOUNT_AVATAR = "account_avatar"
     }
 }

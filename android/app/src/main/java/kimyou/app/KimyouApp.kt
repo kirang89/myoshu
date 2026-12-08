@@ -80,8 +80,11 @@ private val SLIDE = 30.dp
 @Composable
 private fun Games(app: AppController, platform: PlatformActions) {
     val view by app.core.games.collectAsStateWithLifecycle()
+    val reported = view?.account
+    LaunchedEffect(reported) { reported?.let(app::accountReported) }
     GamesScreen(
         view = view,
+        account = reported ?: app.lastAccount,
         askForNotifications = app.askForNotifications,
         actions = object : GamesActions {
             override fun refresh() = app.core.refreshGames()
