@@ -85,7 +85,7 @@
     <string name="settings_colours">Colours</string>
     <string name="palette_kimyou" translatable="false">Kimyou</string>
     <string name="palette_kimyou_light">Warm paper</string>
-    <string name="palette_kimyou_dark">Warm charcoal</string>
+    <string name="palette_kimyou_dark">Warm grey</string>
     <string name="palette_paper">Paper &amp; ink</string>
     <string name="palette_paper_light">Paper</string>
     <string name="palette_paper_dark">Ink</string>

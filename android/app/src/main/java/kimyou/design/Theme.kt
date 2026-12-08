@@ -25,7 +25,7 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
 /**
  * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in the chosen
  * palette (Palettes.kt). Kimyou's own is warm, like a wooden board in lamplight: warm paper with
- * burnt sienna when light, warm charcoal with honey when dark. Text is set in Allo (Type.kt). The
+ * burnt sienna when light, a calm warm grey with honey when dark. Text is set in Allo (Type.kt). The
  * colours are fixed rather than taken from the wallpaper (dynamic colour), so a palette looks as
  * it should. Every text colour has at least 4.5:1 contrast with the surfaces it sits on.
  */
@@ -82,42 +82,42 @@ internal val WarmLight: ColorScheme = lightColorScheme(
 )
 
 internal val WarmDark: ColorScheme = darkColorScheme(
-    primary = Color(0xFFFFB68A),
-    onPrimary = Color(0xFF522300),
-    primaryContainer = Color(0xFF6F3407),
-    onPrimaryContainer = Color(0xFFFFDBC8),
+    primary = Color(0xFFEDB88E),
+    onPrimary = Color(0xFF4A2810),
+    primaryContainer = Color(0xFF5C3F2A),
+    onPrimaryContainer = Color(0xFFFFDCC4),
     inversePrimary = Color(0xFF8B4A1C),
-    secondary = Color(0xFFE6BEAA),
-    onSecondary = Color(0xFF432B1D),
-    secondaryContainer = Color(0xFF5C4132),
-    onSecondaryContainer = Color(0xFFFFDBC9),
-    tertiary = Color(0xFFC8CA95),
-    onTertiary = Color(0xFF31320B),
-    tertiaryContainer = Color(0xFF47491F),
-    onTertiaryContainer = Color(0xFFE5E6AF),
-    background = Color(0xFF19120D),
-    onBackground = Color(0xFFEFDFD6),
-    surface = Color(0xFF19120D),
-    onSurface = Color(0xFFEFDFD6),
-    surfaceVariant = Color(0xFF53443C),
-    onSurfaceVariant = Color(0xFFD7C2B8),
-    surfaceTint = Color(0xFFFFB68A),
-    inverseSurface = Color(0xFFEFDFD6),
-    inverseOnSurface = Color(0xFF382E28),
+    secondary = Color(0xFFDCC2AE),
+    onSecondary = Color(0xFF3E2D21),
+    secondaryContainer = Color(0xFF4D4036),
+    onSecondaryContainer = Color(0xFFF6DECB),
+    tertiary = Color(0xFFC9C69A),
+    onTertiary = Color(0xFF323018),
+    tertiaryContainer = Color(0xFF45432C),
+    onTertiaryContainer = Color(0xFFE7E3B8),
+    background = Color(0xFF1E1B18),
+    onBackground = Color(0xFFECE4DA),
+    surface = Color(0xFF1E1B18),
+    onSurface = Color(0xFFECE4DA),
+    surfaceVariant = Color(0xFF4A443E),
+    onSurfaceVariant = Color(0xFFCBC0B4),
+    surfaceTint = Color(0xFFEDB88E),
+    inverseSurface = Color(0xFFECE4DA),
+    inverseOnSurface = Color(0xFF332F2B),
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
+    errorContainer = Color(0xFF8C1D18),
     onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFFA08D84),
-    outlineVariant = Color(0xFF53443C),
+    outline = Color(0xFF978C81),
+    outlineVariant = Color(0xFF4A443E),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF413731),
-    surfaceDim = Color(0xFF19120D),
-    surfaceContainerLowest = Color(0xFF140D08),
-    surfaceContainerLow = Color(0xFF221A14),
-    surfaceContainer = Color(0xFF261E18),
-    surfaceContainerHigh = Color(0xFF312822),
-    surfaceContainerHighest = Color(0xFF3D332C)
+    surfaceBright = Color(0xFF45403B),
+    surfaceDim = Color(0xFF1E1B18),
+    surfaceContainerLowest = Color(0xFF181614),
+    surfaceContainerLow = Color(0xFF252220),
+    surfaceContainer = Color(0xFF2A2623),
+    surfaceContainerHigh = Color(0xFF34302C),
+    surfaceContainerHighest = Color(0xFF3F3A35)
 )
 
 private val LocalWin = staticCompositionLocalOf { Color.Unspecified }
