@@ -7,8 +7,10 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 
 /** Light, dark, or whichever the system uses. */
 enum class ThemeChoice { SYSTEM, LIGHT, DARK }
@@ -21,23 +23,26 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
 }
 
 /**
- * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in warm
- * colours, like a wooden board in lamplight. Light is warm paper with burnt sienna; dark is warm
- * charcoal with honey. Text is set in Allo (Type.kt). The colours are fixed rather than taken from the wallpaper (dynamic
- * colour), so the app keeps its warmth. Every text colour has at least 4.5:1 contrast with the
- * surfaces it sits on.
+ * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in the chosen
+ * palette (Palettes.kt). Kimyou's own is warm, like a wooden board in lamplight: warm paper with
+ * burnt sienna when light, warm charcoal with honey when dark. Text is set in Allo (Type.kt). The
+ * colours are fixed rather than taken from the wallpaper (dynamic colour), so a palette looks as
+ * it should. Every text colour has at least 4.5:1 contrast with the surfaces it sits on.
  */
 @Composable
-fun KimyouTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
-    MaterialExpressiveTheme(
-        colorScheme = if (choice.isDark()) WarmDark else WarmLight,
-        motionScheme = MotionScheme.expressive(),
-        typography = AlloTypography,
-        content = content
-    )
+fun KimyouTheme(choice: ThemeChoice, palette: Palette, content: @Composable () -> Unit) {
+    val look = palette.look(choice.isDark())
+    CompositionLocalProvider(LocalWin provides look.win) {
+        MaterialExpressiveTheme(
+            colorScheme = look.scheme,
+            motionScheme = MotionScheme.expressive(),
+            typography = AlloTypography,
+            content = content
+        )
+    }
 }
 
-private val WarmLight: ColorScheme = lightColorScheme(
+internal val WarmLight: ColorScheme = lightColorScheme(
     primary = Color(0xFF8B4A1C),
     onPrimary = Color(0xFFFFFFFF),
     primaryContainer = Color(0xFFFFDBC8),
@@ -76,7 +81,7 @@ private val WarmLight: ColorScheme = lightColorScheme(
     surfaceContainerHighest = Color(0xFFF0DFD6)
 )
 
-private val WarmDark: ColorScheme = darkColorScheme(
+internal val WarmDark: ColorScheme = darkColorScheme(
     primary = Color(0xFFFFB68A),
     onPrimary = Color(0xFF522300),
     primaryContainer = Color(0xFF6F3407),
@@ -115,16 +120,12 @@ private val WarmDark: ColorScheme = darkColorScheme(
     surfaceContainerHighest = Color(0xFF3D332C)
 )
 
-private val WinLight = Color(0xFF2E6B30)
-private val WinDark = Color(0xFF8FD694)
+private val LocalWin = staticCompositionLocalOf { Color.Unspecified }
 
-/** The theme's surface is dark: for the few colours Material's scheme has no role for. */
-private val ColorScheme.isDark: Boolean get() = surface.luminance() < HALF
-
-private const val HALF = 0.5f
-
-/** Text for a game I won: green, at 4.5:1 or more on the surfaces. */
-val ColorScheme.win: Color get() = if (isDark) WinDark else WinLight
+/** Text for a game I won: the palette's green (or nearest), at 4.5:1 or more on the surfaces. */
+val ColorScheme.win: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalWin.current
 
 /** Text for a game I lost: the scheme's error red. */
 val ColorScheme.loss: Color get() = error

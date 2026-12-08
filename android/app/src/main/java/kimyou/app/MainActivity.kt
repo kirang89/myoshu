@@ -49,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val theme by app.settings.theme.collectAsStateWithLifecycle()
+            val palette by app.settings.palette.collectAsStateWithLifecycle()
             val dark = theme.isDark()
             // The system bars' icons follow the app's theme, which can differ from the system's.
             DisposableEffect(dark) {
@@ -56,7 +57,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 onDispose {}
             }
-            KimyouTheme(theme) {
+            KimyouTheme(theme, palette) {
                 KimyouApp(app, platform)
             }
         }

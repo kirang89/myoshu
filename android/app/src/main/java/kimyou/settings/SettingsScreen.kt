@@ -48,14 +48,24 @@ import kimyou.R
 import kimyou.core.BoardStyle
 import kimyou.design.ConfirmDialog
 import kimyou.design.ConnectedChoice
+import kimyou.design.Palette
 import kimyou.design.ThemeChoice
+import kimyou.design.isDark
 
 /** What the settings screen shows. */
-data class SettingsState(val theme: ThemeChoice, val boardStyle: BoardStyle, val userName: String?, val version: String)
+data class SettingsState(
+    val theme: ThemeChoice,
+    val palette: Palette,
+    val boardStyle: BoardStyle,
+    val userName: String?,
+    val version: String
+)
 
 /** What the settings screen can ask for. */
 interface SettingsActions {
     fun setTheme(choice: ThemeChoice)
+
+    fun setPalette(palette: Palette)
 
     fun setBoardStyle(style: BoardStyle)
 
@@ -106,6 +116,9 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     label = { stringResource(it.label) },
                     onSelect = actions::setTheme
                 )
+                Spacer(Modifier.height(16.dp))
+                Label(R.string.settings_colours)
+                PalettePicker(selected = state.palette, dark = state.theme.isDark(), onSelect = actions::setPalette)
                 Spacer(Modifier.height(16.dp))
                 Label(R.string.settings_board)
                 ConnectedChoice(

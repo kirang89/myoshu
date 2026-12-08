@@ -18,6 +18,7 @@ import kimyou.core.CreateChallengeIntent
 import kimyou.core.GameIntent
 import kimyou.core.NewGameIntent
 import kimyou.core.PastGamesIntent
+import kimyou.design.Palette
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.game.GameActions
@@ -184,12 +185,15 @@ private fun CreateChallenge(app: AppController) {
 @Composable
 private fun Settings(app: AppController, platform: PlatformActions) {
     val theme by app.settings.theme.collectAsStateWithLifecycle()
+    val palette by app.settings.palette.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     val user by app.account.user.collectAsStateWithLifecycle()
     SettingsScreen(
-        state = SettingsState(theme, style, user?.name, BuildConfig.VERSION_NAME),
+        state = SettingsState(theme, palette, style, user?.name, BuildConfig.VERSION_NAME),
         actions = object : SettingsActions {
             override fun setTheme(choice: ThemeChoice) = app.settings.setTheme(choice)
+
+            override fun setPalette(palette: Palette) = app.settings.setPalette(palette)
 
             override fun setBoardStyle(style: BoardStyle) = app.settings.setBoardStyle(style)
 
