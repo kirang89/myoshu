@@ -59,7 +59,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -69,7 +75,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import kimyou.R
 import kimyou.core.ActionButton
@@ -302,19 +310,23 @@ private fun PlayerRow(view: GameView, top: Boolean) {
     }
     val line = view.player(color)
     // A light wash, not a solid fill: it marks the turn (or, once the game is over, the winner)
-    // without drawing the eye from the board.
-    val background by animateColorAsState(
-        if (line.toMove || line.winner) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = TO_MOVE_ALPHA) else Color.Transparent,
-        label = "to move"
+    // without drawing the eye from the board. When the turn passes it draws back into this
+    // player's stone as it grows out of the other's, so the turn is seen going across.
+    val reach by animateFloatAsState(
+        if (line.toMove || line.winner) 1f else 0f,
+        MaterialTheme.motionScheme.slowSpatialSpec(),
+        label = "turn"
     )
+    val wash = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = TO_MOVE_ALPHA)
+    val shape = MaterialTheme.shapes.large
     val toMove = stringResource(R.string.to_move)
     Surface(
-        color = background,
+        color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        shape = MaterialTheme.shapes.large,
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 6.dp)
+            .drawBehind { drawTurnWash(reach, wash, shape) }
             .semantics(mergeDescendants = true) {}
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -328,7 +340,11 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 modifier = Modifier.weight(1f)
             )
             // Faded only: the name gives up the room, so nothing else in the row moves.
-            AnimatedVisibility(line.toMove, enter = fadeIn(tween(FADE_IN_MS)), exit = fadeOut(tween(FADE_OUT_MS))) {
+            AnimatedVisibility(
+                line.toMove,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
+            ) {
                 Row {
                     Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(12.dp))
@@ -506,3 +522,20 @@ private fun OverflowMenu(menuActions: List<ActionButton>, press: (ActionButton) 
 
 /** Allo's tabular figures, for numbers that change in place. */
 private const val TABULAR = "tnum"
+
+/**
+ * The turn's wash, [reach] of the way from a disc around the player's stone to the whole row. It
+ * fades as it shrinks into the stone, so it is gone once it gets there.
+ */
+private fun DrawScope.drawTurnWash(reach: Float, wash: Color, shape: Shape) {
+    if (reach <= 0f) return
+    val width = lerp(size.height, size.width, reach.coerceIn(0f, 1f))
+    val outline = shape.createOutline(Size(width, size.height), layoutDirection, this)
+    val alpha = (reach / WASH_FADE_REACH).coerceAtMost(1f)
+    // Grown from the start edge: the stone's side.
+    val left = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width - width
+    translate(left = left) { drawOutline(outline, wash.copy(alpha = wash.alpha * alpha)) }
+}
+
+/** How far the wash reaches before it is at full strength, as a share of the row. */
+private const val WASH_FADE_REACH = 0.3f
