@@ -2,7 +2,7 @@
 // the list is scrolled, and narrowed to the games I won or lost.
 import type { Account } from '../account.ts';
 import type { FinishedGame } from '../game/game-record.ts';
-import type { OgsConnection } from '../ogs/connection.ts';
+import type { Session } from '../ogs/connection.ts';
 import { finishedEntry, monthText } from './results.ts';
 import type { FilterChip, FinishedGameEntry, PastGamesIntent, PastGamesMonth, PastGamesView, Screen } from './views.ts';
 
@@ -25,7 +25,7 @@ export interface PastGamesScreenOptions {
 
 export function openPastGamesScreen(account: Account, options: PastGamesScreenOptions = {}): PastGamesScreen {
   const listeners = new Set<(view: PastGamesView) => void>();
-  let connection: OgsConnection | null = null;
+  let session: Session | null = null;
   let games: Array<FinishedGame> = [];
   let pagesLoaded = 0;
   let more = false;
@@ -49,9 +49,9 @@ export function openPastGamesScreen(account: Account, options: PastGamesScreenOp
   function viewOf(): PastGamesView {
     const time = now();
     const months: Array<{ title: string; games: Array<FinishedGameEntry> }> = [];
-    if (connection) {
+    if (session) {
       for (const game of games) {
-        const entry = finishedEntry(game, connection.me, time);
+        const entry = finishedEntry(game, session.me, time);
         if (!entry || (filter !== 'all' && entry.outcome !== filter)) {
           continue;
         }
@@ -81,7 +81,7 @@ export function openPastGamesScreen(account: Account, options: PastGamesScreenOp
 
   /** The next page; the first one after a refresh. */
   async function loadPage(): Promise<void> {
-    const signedIn = connection;
+    const signedIn = session;
     if (!signedIn || loadingMore) {
       return;
     }
@@ -90,7 +90,7 @@ export function openPastGamesScreen(account: Account, options: PastGamesScreenOp
     problem = '';
     emit();
     try {
-      const page = await signedIn.finishedGames(pagesLoaded + 1, PAGE_SIZE);
+      const page = await signedIn.connection.finishedGames(signedIn.me.id, pagesLoaded + 1, PAGE_SIZE);
       if (closed || started !== generation) {
         return;
       }
@@ -112,7 +112,7 @@ export function openPastGamesScreen(account: Account, options: PastGamesScreenOp
 
   async function start(): Promise<void> {
     try {
-      connection = await account.connection();
+      session = await account.session();
     } catch (error) {
       problem = error instanceof Error ? error.message : String(error);
       loading = false;

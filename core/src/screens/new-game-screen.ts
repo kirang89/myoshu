@@ -2,7 +2,7 @@
 // accept, live from OGS's seek graph, narrowed by board size and ranked.
 import type { Account } from '../account.ts';
 import type { OpenChallenge } from '../game/challenge.ts';
-import type { OgsConnection } from '../ogs/connection.ts';
+import type { Session } from '../ogs/connection.ts';
 import { canAccept, openChallengeEntry, PLAYABLE_SIZES } from './challenge-entries.ts';
 import type { FilterChip, NewGameIntent, NewGameView, Screen } from './views.ts';
 
@@ -13,7 +13,7 @@ const sizeFilter = (size: number): string => `size-${size}`;
 
 export function openNewGameScreen(account: Account): NewGameScreen {
   const listeners = new Set<(view: NewGameView) => void>();
-  let connection: OgsConnection | null = null;
+  let session: Session | null = null;
   let challenges: ReadonlyArray<OpenChallenge> = [];
   let loading = true;
   let problem = '';
@@ -31,8 +31,8 @@ export function openNewGameScreen(account: Account): NewGameScreen {
   }
 
   function viewOf(): NewGameView {
-    const signedIn = connection;
-    const eligible = signedIn ? challenges.filter(c => canAccept(c, signedIn.me, signedIn.myRank)) : [];
+    const me = session?.me;
+    const eligible = me ? challenges.filter(c => canAccept(c, me, me.rank)) : [];
     const shown = eligible
       .filter(c => filters.get(sizeFilter(c.width)) === true && (!filters.get(RANKED_ONLY) || c.ranked))
       .toSorted((a, b) => b.id - a.id);
@@ -59,12 +59,12 @@ export function openNewGameScreen(account: Account): NewGameScreen {
 
   async function load(): Promise<void> {
     try {
-      const signedIn = await account.connection();
+      const signedIn = await account.session();
       if (closed) {
         return;
       }
-      connection = signedIn;
-      stopWatching = signedIn.watchOpenChallenges(list => {
+      session = signedIn;
+      stopWatching = signedIn.connection.watchOpenChallenges(list => {
         challenges = list;
         loading = false;
         emit();
@@ -78,14 +78,14 @@ export function openNewGameScreen(account: Account): NewGameScreen {
 
   async function accept(challengeId: number): Promise<void> {
     const challenge = challenges.find(c => c.id === challengeId);
-    if (!connection || !challenge || accepting !== null || started !== null) {
+    if (!session || !challenge || accepting !== null || started !== null) {
       return;
     }
     accepting = challengeId;
     problem = '';
     emit();
     try {
-      await connection.acceptChallenge(challengeId);
+      await session.connection.acceptChallenge(challengeId);
       started = challenge.gameId;
     } catch (error) {
       problem = `Couldn't start that game. ${messageOf(error)}`;

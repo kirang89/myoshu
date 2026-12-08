@@ -19,7 +19,7 @@ function platform(token: string): Platform & { refusals: number } {
 test('a refused token is reported to the host, which signs the person in again', async () => {
   const host = platform('stale');
   const account = createAccount(host, () => Promise.reject(new SignInError('token-refused', 'refused')));
-  await assert.rejects(account.connection(), SignInError);
+  await assert.rejects(account.session(), SignInError);
   assert.equal(host.refusals, 1);
 });
 
@@ -29,14 +29,14 @@ test('a failed sign-in is not kept: the next request tries again', async () => {
     attempts += 1;
     return Promise.reject(new SignInError('server-error', 'down'));
   });
-  await assert.rejects(account.connection());
-  await assert.rejects(account.connection());
+  await assert.rejects(account.session());
+  await assert.rejects(account.session());
   assert.equal(attempts, 2);
 });
 
 test('a network failure is not taken for a refused token', async () => {
   const host = platform('token');
   const account = createAccount(host, () => Promise.reject(new SignInError('server-error', 'down')));
-  await assert.rejects(account.connection());
+  await assert.rejects(account.session());
   assert.equal(host.refusals, 0);
 });

@@ -265,15 +265,15 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   }
 
   account
-    .connection()
+    .session()
     .then(opened => {
       if (closed) {
         return;
       }
-      connection = opened;
+      connection = opened.connection;
       me = opened.me;
       notice = 'Loading the game…';
-      channel = opened.openGame(gameId, receive);
+      channel = opened.connection.openGame(gameId, receive);
       emit();
     })
     .catch((error: unknown) => {

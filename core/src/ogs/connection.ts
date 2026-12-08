@@ -67,14 +67,24 @@ export interface GameChannel {
   close(): void;
 }
 
+/** Who signed in: their player on OGS, with their rank. */
+export interface Me extends Player {
+  /** As OGS numbers ranks (see rankText). */
+  readonly rank: number;
+}
+
+/** A signed-in session: who signed in, and the connection to OGS made with their token. */
+export interface Session {
+  readonly me: Me;
+  readonly connection: OgsConnection;
+}
+
+/** The way to OGS: its REST API and its socket. It says nothing about who is signed in. */
 export interface OgsConnection {
-  readonly me: Player;
-  /** My rank, as OGS numbers ranks (see rankText). */
-  readonly myRank: number;
   /** My games that haven't finished. */
   activeGames(): Promise<Array<GameSummary>>;
-  /** My finished games, newest first, a page at a time; pages count from 1. */
-  finishedGames(page: number, pageSize: number): Promise<FinishedGamesPage>;
+  /** A player's finished games, newest first, a page at a time; pages count from 1. */
+  finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage>;
   /** Changes to my games as they happen. Returns a function that stops listening. */
   watchActiveGames(listener: (game: GameSummary) => void): () => void;
   openGame(gameId: number, listener: (update: GameUpdate) => void): GameChannel;
@@ -94,8 +104,8 @@ export interface OgsConnection {
   close(): void;
 }
 
-/** Checks the token with OGS and opens the socket. */
-export async function signIn(platform: Platform): Promise<OgsConnection> {
+/** Checks the token with OGS, finds out whose it is, and opens the socket. */
+export async function signIn(platform: Platform): Promise<Session> {
   const token = platform.readToken();
   if (!token) {
     throw new SignInError('no-token', 'Not signed in to OGS.');
@@ -106,9 +116,13 @@ export async function signIn(platform: Platform): Promise<OgsConnection> {
   if (!config.user || config.user.anonymous || !config.user_jwt) {
     throw new SignInError('token-refused', 'OGS treated the sign-in as a guest. Sign in again.');
   }
-  const me: Player = { id: config.user.id, name: config.user.username };
-  // OGS's own client starts an unknown rank at 18 (12k), as it does for guests.
-  return new Connection(me, config.user.ranking ?? 18, rest, openSocket(platform, config.user_jwt));
+  const me: Me = {
+    id: config.user.id,
+    name: config.user.username,
+    // OGS's own client starts an unknown rank at 18 (12k), as it does for guests.
+    rank: config.user.ranking ?? 18,
+  };
+  return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt)) };
 }
 
 type RestClient = <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?: unknown }) => Promise<T>;
@@ -190,8 +204,6 @@ function openSocket(platform: Platform, jwt: string): OgsSocket {
 }
 
 class Connection implements OgsConnection {
-  readonly me: Player;
-  readonly myRank: number;
   private readonly rest: RestClient;
   private readonly socket: OgsSocket;
   /** The seek graph, shared by every screen watching it; subscribed while any is. */
@@ -199,9 +211,7 @@ class Connection implements OgsConnection {
   private readonly challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
   private challengesLoaded = false;
 
-  constructor(me: Player, myRank: number, rest: RestClient, socket: OgsSocket) {
-    this.me = me;
-    this.myRank = myRank;
+  constructor(rest: RestClient, socket: OgsSocket) {
     this.rest = rest;
     this.socket = socket;
   }
@@ -211,9 +221,9 @@ class Connection implements OgsConnection {
     return (overview.active_games ?? []).map(summaryFrom);
   }
 
-  async finishedGames(page: number, pageSize: number): Promise<FinishedGamesPage> {
+  async finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage> {
     const query = `ended__isnull=false&ordering=-ended&page_size=${pageSize}&page=${page}`;
-    return finishedPageFrom(await this.rest<WireGamesPage>(`players/${this.me.id}/games/?${query}`));
+    return finishedPageFrom(await this.rest<WireGamesPage>(`players/${playerId}/games/?${query}`));
   }
 
   watchActiveGames(listener: (game: GameSummary) => void): () => void {

@@ -23,7 +23,7 @@ export function showSettingsPage(root: HTMLElement, account: Account, platform: 
     try {
       platform.saveToken(token.value);
       account.reconnect();
-      const { me } = await account.connection();
+      const { me } = await account.session();
       status.textContent = `Signed in as ${me.name}.`;
       location.hash = '#/';
     } catch (error) {

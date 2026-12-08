@@ -3,7 +3,7 @@
 import type { Account } from '../account.ts';
 import type { OpenChallenge } from '../game/challenge.ts';
 import type { GameSummary, Player } from '../game/game-record.ts';
-import type { OgsConnection } from '../ogs/connection.ts';
+import type { Session } from '../ogs/connection.ts';
 import { waitingChallenge } from './challenge-entries.ts';
 import { finishedEntry } from './results.ts';
 import type { FinishedGameEntry, GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
@@ -21,8 +21,7 @@ export interface GamesScreenOptions {
 export function openGamesScreen(account: Account, options: GamesScreenOptions = {}): GamesScreen {
   const listeners = new Set<(view: GamesView) => void>();
   const games = new Map<number, GameSummary>();
-  let me: Player | null = null;
-  let connection: OgsConnection | null = null;
+  let session: Session | null = null;
   let challenges: ReadonlyArray<OpenChallenge> = [];
   let finished: ReadonlyArray<FinishedGameEntry> = [];
   /** Challenges withdrawn here, hidden before OGS confirms. */
@@ -41,6 +40,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
   }
 
   function viewOf(): GamesView {
+    const me = session?.me;
     const entries = me ? listEntries([...games.values()], me) : [];
     const myId = me?.id;
     const waiting = challenges
@@ -56,23 +56,23 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
     problem = '';
     emit();
     try {
-      const signedIn = await account.connection();
-      connection = signedIn;
-      const [active, recent] = await Promise.all([signedIn.activeGames(), recentFinished(signedIn)]);
+      const signedIn = await account.session();
+      const { connection } = signedIn;
+      const [active, recent] = await Promise.all([connection.activeGames(), recentFinished(signedIn)]);
       if (closed) {
         return;
       }
-      me = signedIn.me;
+      session = signedIn;
       finished = recent;
       games.clear();
-      stopWatchingChallenges ??= signedIn.watchOpenChallenges(list => {
+      stopWatchingChallenges ??= connection.watchOpenChallenges(list => {
         challenges = list;
         emit();
       });
       for (const game of active) {
         games.set(game.id, game);
       }
-      stopWatching ??= signedIn.watchActiveGames(game => {
+      stopWatching ??= connection.watchActiveGames(game => {
         if (game.phase === 'finished') {
           games.delete(game.id);
           void refreshFinished();
@@ -88,19 +88,19 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
     emit();
   }
 
-  async function recentFinished(signedIn: OgsConnection): Promise<ReadonlyArray<FinishedGameEntry>> {
-    const page = await signedIn.finishedGames(1, RECENT_FINISHED);
+  async function recentFinished(signedIn: Session): Promise<ReadonlyArray<FinishedGameEntry>> {
+    const page = await signedIn.connection.finishedGames(signedIn.me.id, 1, RECENT_FINISHED);
     const now = options.now?.() ?? Date.now();
     return page.games.flatMap(game => finishedEntry(game, signedIn.me, now) ?? []);
   }
 
   /** A game just ended: it joins the finished games. A failure leaves them as they were. */
   async function refreshFinished(): Promise<void> {
-    if (!connection) {
+    if (!session) {
       return;
     }
     try {
-      finished = await recentFinished(connection);
+      finished = await recentFinished(session);
     } catch {
       return;
     }
@@ -110,14 +110,14 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
   }
 
   async function withdraw(challengeId: number): Promise<void> {
-    if (!connection || withdrawn.has(challengeId)) {
+    if (!session || withdrawn.has(challengeId)) {
       return;
     }
     withdrawn.add(challengeId);
     problem = '';
     emit();
     try {
-      await connection.withdrawChallenge(challengeId);
+      await session.connection.withdrawChallenge(challengeId);
     } catch (error) {
       withdrawn.delete(challengeId);
       problem = `Couldn't withdraw the challenge. ${error instanceof Error ? error.message : String(error)}`;

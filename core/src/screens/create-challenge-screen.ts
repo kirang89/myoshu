@@ -117,8 +117,8 @@ export function openCreateChallengeScreen(account: Account, memory: FormMemory):
     message = '';
     emit();
     try {
-      const connection = await account.connection();
-      await connection.createChallenge(challengeOf(form, connection.myRank));
+      const { me, connection } = await account.session();
+      await connection.createChallenge(challengeOf(form, me.rank));
       memory.save(JSON.stringify(form));
       posted = true;
     } catch (error) {

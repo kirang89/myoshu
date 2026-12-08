@@ -215,10 +215,8 @@ export function fakeServer(
   };
 
   const connection: OgsConnection = {
-    me: ME,
-    myRank: MY_RANK,
     activeGames: () => Promise.resolve(options.games ?? []),
-    async finishedGames(page, pageSize) {
+    async finishedGames(_playerId, page, pageSize) {
       await Promise.resolve();
       const all = options.finished ?? [];
       const from = (page - 1) * pageSize;
@@ -268,7 +266,11 @@ export function fakeServer(
   };
 
   return {
-    account: { hasToken: () => true, connection: () => Promise.resolve(connection), reconnect: () => {} },
+    account: {
+      hasToken: () => true,
+      session: () => Promise.resolve({ me: { ...ME, rank: MY_RANK }, connection }),
+      reconnect: () => {},
+    },
     record: () => record,
     refused,
     opponentMoves(preferred) {
