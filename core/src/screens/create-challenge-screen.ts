@@ -96,7 +96,7 @@ export function openCreateChallengeScreen(account: Account, memory: FormMemory):
     return {
       fields: mainFields(form),
       more: moreFields(form),
-      postLabel: 'Post challenge',
+      postLabel: 'Create',
       posting,
       message,
       posted,

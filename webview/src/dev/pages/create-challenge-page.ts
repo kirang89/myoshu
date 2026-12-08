@@ -14,7 +14,7 @@ export function showCreateChallengePage(root: HTMLElement, account: Account): ()
   const more = h('details', {}, h('summary', {}, 'More options'));
   const moreFields = h('section', { class: 'panel' });
   const message = h('p', { class: 'status' });
-  const post = h('button', { type: 'button', class: 'primary' }, 'Post challenge');
+  const post = h('button', { type: 'button', class: 'primary' }, 'Create');
   post.addEventListener('click', () => screen.dispatch({ type: 'post' }));
   more.append(moreFields);
   root.append(h('header', {}, h('a', { href: '#/new' }, '‹ New game'), h('h1', {}, 'Create challenge')), form, more, message, post);
