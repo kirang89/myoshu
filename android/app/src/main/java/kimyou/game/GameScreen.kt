@@ -67,7 +67,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -339,7 +338,8 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 Text(line.captures, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (line.clock.isNotEmpty()) {
-                Text(line.clock, style = MaterialTheme.typography.titleMedium.copy(fontFamily = FontFamily.Monospace))
+                // Tabular figures: every digit the same width, so the clock doesn't shift as it changes.
+                Text(line.clock, style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = TABULAR))
             }
         }
     }
@@ -379,7 +379,7 @@ private fun Navigation(navigation: MoveNavigation, onShow: (Int) -> Unit) {
         val spoken = stringResource(R.string.move_position_spoken, navigation.shown, navigation.latest)
         Text(
             stringResource(R.string.move_position, navigation.shown, navigation.latest),
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = TABULAR),
             textAlign = TextAlign.Center,
             // Wide enough for "Move 999/999", so the arrows stay put as the numbers change.
             modifier = Modifier
@@ -503,3 +503,6 @@ private fun OverflowMenu(menuActions: List<ActionButton>, press: (ActionButton) 
         }
     }
 }
+
+/** Allo's tabular figures, for numbers that change in place. */
+private const val TABULAR = "tnum"
