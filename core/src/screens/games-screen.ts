@@ -48,7 +48,8 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
       .toSorted((a, b) => b.id - a.id)
       .map(waitingChallenge);
     const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
-    return { loading, message, games: entries, waiting, finished };
+    const account = me ? { name: me.name, avatar: me.avatar } : null;
+    return { loading, message, games: entries, waiting, finished, account };
   }
 
   async function load(): Promise<void> {

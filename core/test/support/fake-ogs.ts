@@ -107,7 +107,7 @@ export interface FakeServer {
 /** A server with one game in it, where I play `myColor`. */
 export function fakeServer(
   start: GameRecord,
-  options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge>; finished?: ReadonlyArray<FinishedGame> } = {},
+  options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge>; finished?: ReadonlyArray<FinishedGame>; avatar?: string } = {},
 ): FakeServer {
   let record = start;
   let challenges: ReadonlyArray<OpenChallenge> = options.challenges ?? [];
@@ -268,7 +268,7 @@ export function fakeServer(
   return {
     account: {
       hasToken: () => true,
-      session: () => Promise.resolve({ me: { ...ME, rank: MY_RANK }, connection }),
+      session: () => Promise.resolve({ me: { ...ME, rank: MY_RANK, avatar: options.avatar ?? null }, connection }),
       reconnect: () => {},
     },
     record: () => record,

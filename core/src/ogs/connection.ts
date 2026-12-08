@@ -67,10 +67,12 @@ export interface GameChannel {
   close(): void;
 }
 
-/** Who signed in: their player on OGS, with their rank. */
+/** Who signed in: their player on OGS, with their rank and avatar. */
 export interface Me extends Player {
   /** As OGS numbers ranks (see rankText). */
   readonly rank: number;
+  /** An image URL for their OGS avatar, or null if OGS gave none. */
+  readonly avatar: string | null;
 }
 
 /** A signed-in session: who signed in, and the connection to OGS made with their token. */
@@ -111,7 +113,7 @@ export async function signIn(platform: Platform): Promise<Session> {
     throw new SignInError('no-token', 'Not signed in to OGS.');
   }
   const rest = restClient(token);
-  const config = await rest<{ user?: { id: number; username: string; ranking?: number; anonymous?: boolean }; user_jwt?: string }>('ui/config');
+  const config = await rest<{ user?: { id: number; username: string; ranking?: number; anonymous?: boolean; icon?: string }; user_jwt?: string }>('ui/config');
   // OGS answers an unknown token as it would a guest, rather than refusing it.
   if (!config.user || config.user.anonymous || !config.user_jwt) {
     throw new SignInError('token-refused', 'OGS treated the sign-in as a guest. Sign in again.');
@@ -121,8 +123,24 @@ export async function signIn(platform: Platform): Promise<Session> {
     name: config.user.username,
     // OGS's own client starts an unknown rank at 18 (12k), as it does for guests.
     rank: config.user.ranking ?? 18,
+    avatar: avatarAt(config.user.icon, AVATAR_PX),
   };
   return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt)) };
+}
+
+/** Large enough for an avatar of up to 48 dp on a dense phone screen. */
+const AVATAR_PX = 128;
+
+/**
+ * An OGS avatar's URL, asking for it [px] pixels square, or null if there's no usable one. OGS's
+ * icons are either uploads, with the size in the file name ("…-32.png"), or Gravatars, with it in
+ * the query ("…?s=32&d=retro"); either is asked for at the size wanted.
+ */
+export function avatarAt(icon: string | undefined, px: number): string | null {
+  if (!icon?.startsWith('https://')) {
+    return null;
+  }
+  return icon.replace(/-\d+\.png$/, `-${px}.png`).replace(/([?&]s=)\d+/, `$1${px}`);
 }
 
 type RestClient = <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?: unknown }) => Promise<T>;

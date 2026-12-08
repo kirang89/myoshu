@@ -27,6 +27,15 @@ export interface GamesView {
   readonly waiting: ReadonlyArray<WaitingChallenge>;
   /** My most recently finished games, newest first: a few, with the rest on the Past games screen. */
   readonly finished: ReadonlyArray<FinishedGameEntry>;
+  /** Who is signed in, once OGS has said; null until then. */
+  readonly account: AccountLine | null;
+}
+
+/** The signed-in player, for the account button. */
+export interface AccountLine {
+  readonly name: string;
+  /** An image URL for the player's OGS avatar, or null if they have none. */
+  readonly avatar: string | null;
 }
 
 /** Whether I won a finished game: 'none' when it counts for no one, or I didn't play in it. */

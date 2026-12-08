@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { GameSummary } from '../src/game/game-record.ts';
+import { avatarAt } from '../src/ogs/connection.ts';
 import { listEntries, openGamesScreen } from '../src/screens/games-screen.ts';
 import type { GamesView } from '../src/screens/views.ts';
 import { fakeServer, ME, openChallenge, recordOf, settle, THEM } from './support/fake-ogs.ts';
@@ -37,8 +38,36 @@ test('the screen loads the games and says when there are none', async () => {
     view = v;
   });
   await settle();
-  assert.deepEqual(view, { loading: false, message: 'No active games.', games: [], waiting: [], finished: [] });
+  assert.deepEqual(view, {
+    loading: false,
+    message: 'No active games.',
+    games: [],
+    waiting: [],
+    finished: [],
+    account: { name: ME.name, avatar: null },
+  });
   screen.close();
+});
+
+test('the account line carries my OGS avatar once signed in', async () => {
+  const avatar = 'https://user-uploads.online-go.com/abc-128.png';
+  const server = fakeServer(recordOf([]), { avatar });
+  const screen = openGamesScreen(server.account);
+  const views: Array<GamesView> = [];
+  screen.subscribe(v => views.push(v));
+  await settle();
+  assert.deepEqual(views.at(-1)?.account, { name: ME.name, avatar });
+  screen.close();
+});
+
+test("an OGS avatar is asked for at the size wanted, whether it's an upload or a Gravatar", () => {
+  assert.equal(avatarAt('https://user-uploads.online-go.com/abc-32.png', 128), 'https://user-uploads.online-go.com/abc-128.png');
+  assert.equal(
+    avatarAt('https://secure.gravatar.com/avatar/abc?s=32&d=retro', 128),
+    'https://secure.gravatar.com/avatar/abc?s=128&d=retro',
+  );
+  assert.equal(avatarAt(undefined, 128), null);
+  assert.equal(avatarAt('http://example.com/a-32.png', 128), null);
 });
 
 test('my open challenges wait in their own group, and withdrawing one takes it off OGS', async () => {

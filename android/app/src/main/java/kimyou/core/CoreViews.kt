@@ -16,8 +16,13 @@ data class GamesView(
     val message: String,
     val games: List<GameListEntry>,
     val waiting: List<WaitingChallenge> = emptyList(),
-    val finished: List<FinishedGameEntry> = emptyList()
+    val finished: List<FinishedGameEntry> = emptyList(),
+    /** Who is signed in, once OGS has said. */
+    val account: AccountLine? = null
 )
+
+/** The signed-in player, for the account button: their name, and their OGS avatar's URL if they have one. */
+data class AccountLine(val name: String, val avatar: String?)
 
 /** Whether I won a finished game; NONE when it counts for no one, or I only watched. */
 enum class Outcome {
@@ -238,7 +243,10 @@ internal object CoreJson {
                 confirmation(it.optJSONObject("withdraw"))
             )
         },
-        finished = json.optJSONArray("finished").objects().mapNotNull(::finishedGameEntry)
+        finished = json.optJSONArray("finished").objects().mapNotNull(::finishedGameEntry),
+        account = json.optJSONObject("account")?.let {
+            AccountLine(it.optString("name"), if (it.isNull("avatar")) null else it.optString("avatar"))
+        }
     )
 
     fun withdraw(challengeId: Long): JSONObject = JSONObject().put("type", "withdraw").put("challengeId", challengeId)

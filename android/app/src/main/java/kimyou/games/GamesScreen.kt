@@ -51,16 +51,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kimyou.R
+import kimyou.core.AccountLine
 import kimyou.core.GameListEntry
 import kimyou.core.GamesView
 import kimyou.core.StoneColor
 import kimyou.core.Turn
 import kimyou.core.WaitingChallenge
+import kimyou.design.Avatar
 import kimyou.design.ConfirmDialog
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonFade
@@ -93,8 +96,8 @@ interface GamesActions {
 /**
  * My active games, in three groups: waiting on me, being scored, waiting on them; then my open
  * challenges, waiting for an opponent; then my last few finished games, with See all for the rest.
- * Pull down to check OGS again; New game finds or posts a challenge; the overflow menu has
- * settings and signing out.
+ * Pull down to check OGS again; New game finds or posts a challenge; your avatar opens a
+ * menu with settings and signing out.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -108,7 +111,7 @@ fun GamesScreen(view: GamesView?, askForNotifications: Boolean, actions: GamesAc
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.games_title)) },
-                actions = { OverflowMenu(actions) },
+                actions = { AccountMenu(view?.account, actions) },
                 scrollBehavior = scroll
             )
         },
@@ -310,11 +313,12 @@ private fun NotificationsPrompt(actions: GamesActions) {
 }
 
 @Composable
-private fun OverflowMenu(actions: GamesActions) {
+private fun AccountMenu(account: AccountLine?, actions: GamesActions) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.more_options))
+        val label = stringResource(R.string.account_menu)
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = label }) {
+            Avatar(account?.name, account?.avatar)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             DropdownMenuItem(text = { Text(stringResource(R.string.settings_title)) }, onClick = {
