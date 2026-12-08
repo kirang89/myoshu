@@ -64,7 +64,7 @@ internal fun GameLayout(
     BoxWithConstraints(modifier) {
         val twoPanes = maxWidth >= 600.dp && maxWidth > maxHeight
         if (twoPanes) {
-            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(Modifier.fillMaxSize().padding(24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 board(Modifier.fillMaxHeight().aspectRatio(boardAspect, matchHeightConstraintsFirst = true))
                 Column(
                     Modifier.fillMaxHeight().widthIn(max = 480.dp).verticalScroll(rememberScrollState()),
