@@ -2,10 +2,16 @@ package kimyou.game
 
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -193,11 +199,37 @@ private fun Game(view: GameView, board: View, boardAspect: Float, press: (Action
         player = { top -> PlayerRow(view, top) }
     ) {
         view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
-        view.result?.let { Result(it) }
-        Message(view.message)
-        ActionButtons(view.actions.filter { it.action !in MENU_ACTIONS }, press)
+        Unfold(view.result) { result -> result?.let { Result(it) } }
+        Unfold(view.message) { Message(it) }
+        Unfold(view.actions.filter { it.action !in MENU_ACTIONS }) { ActionButtons(it, press) }
     }
 }
+
+/**
+ * Content under the board that comes and goes (the result, the message, Submit and Cancel): it
+ * unfolds downwards and folds back up rather than popping in, after Material 3's enter and exit
+ * pattern, which expands components along one axis. The fades are short, and the old content is
+ * gone before the new fades in. The same [value] again (the view comes every second while a clock
+ * runs) changes nothing.
+ */
+@Composable
+private fun <T> Unfold(value: T, content: @Composable (T) -> Unit) {
+    AnimatedContent(
+        value,
+        Modifier.fillMaxWidth(),
+        transitionSpec = {
+            fadeIn(tween(FADE_IN_MS, delayMillis = FADE_OUT_MS))
+                .togetherWith(fadeOut(tween(FADE_OUT_MS)))
+                .using(SizeTransform(clip = true) { _, _ -> tween(UNFOLD_MS, easing = FastOutSlowInEasing) })
+        },
+        contentAlignment = Alignment.TopCenter,
+        label = "unfold"
+    ) { content(it) }
+}
+
+private const val UNFOLD_MS = 250
+private const val FADE_OUT_MS = 90
+private const val FADE_IN_MS = 160
 
 @Composable
 private fun title(gameId: Long, view: GameView?): String {
@@ -323,9 +355,12 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            if (line.toMove) {
-                Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.width(12.dp))
+            // Faded only: the name gives up the room, so nothing else in the row moves.
+            AnimatedVisibility(line.toMove, enter = fadeIn(tween(FADE_IN_MS)), exit = fadeOut(tween(FADE_OUT_MS))) {
+                Row {
+                    Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.width(12.dp))
+                }
             }
             if (line.captures.isNotEmpty()) {
                 Text(line.captures, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
