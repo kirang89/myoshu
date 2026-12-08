@@ -41,10 +41,10 @@ private const val LIGHT_OFFSET = 0.35f
 /** How far the shading reaches, in radii from the light. */
 private const val SHADE_REACH = 1.6f
 
-private fun DrawScope.drawStone(black: Boolean) {
-    val radius = size.minDimension / 2
-    val light = Offset(center.x - radius * LIGHT_OFFSET, center.y - radius * LIGHT_OFFSET)
-    drawCircle(Brush.radialGradient(if (black) BLACK_SHADES else WHITE_SHADES, center = light, radius = radius * SHADE_REACH), radius)
+/** Draws a stone of [radius] at [at], by default filling the drawing area. */
+fun DrawScope.drawStone(black: Boolean, at: Offset = center, radius: Float = size.minDimension / 2) {
+    val light = Offset(at.x - radius * LIGHT_OFFSET, at.y - radius * LIGHT_OFFSET)
+    drawCircle(Brush.radialGradient(if (black) BLACK_SHADES else WHITE_SHADES, center = light, radius = radius * SHADE_REACH), radius, at)
     // An edge, so a white stone shows on a light surface.
-    drawCircle(EDGE, radius - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+    drawCircle(EDGE, radius - 0.5.dp.toPx(), at, style = Stroke(1.dp.toPx()))
 }
