@@ -9,7 +9,7 @@
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc -p core && tsc -p webview",
     "lint": "oxlint",
-    "test": "node --test core/test/*.test.ts",
+    "test": "node --test core/test/*.test.ts oauth/*.test.ts",
     "props": "node --test core/props/*.props.ts",
     "prepare": "git config core.hooksPath .githooks || true"
   },

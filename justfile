@@ -30,9 +30,11 @@ format-kotlin:
 lint-android:
     cd android && ./gradlew lint
 
-# Check the TypeScript types: the core (without the DOM) and the WebView renderer.
+# The Android build checks only the core and the WebView (npm run typecheck): the server isn't in the app.
+# Check the TypeScript types: the core (without the DOM), the WebView renderer, and the sign-in server (oauth/).
 typecheck:
     npm run typecheck
+    npx tsc -p oauth
 
 # Run the unit tests: the core's in Node, and the Android app's on the JVM (no device needed).
 test: test-core test-android
@@ -72,6 +74,14 @@ fake-ogs port="8090" latency="1":
 # Capture a player's real profile answers from OGS for the core's fake server (read-only GETs, no token): just profile-fixtures gaman
 profile-fixtures username="gaman":
     node tools/capture-profile-fixtures.ts {{username}}
+
+# Run the sign-in server for kimyou.kirang.in (the App Link and OGS redirect) at http://localhost:8080/oauth.
+oauth:
+    node oauth/server.ts
+
+# Deploy the sign-in server for kimyou.kirang.in to Fly (fly auth login first).
+deploy-oauth:
+    cd oauth && fly deploy
 
 # Turn on the pre-commit hook, which runs just lint (npm install does this too).
 hooks:

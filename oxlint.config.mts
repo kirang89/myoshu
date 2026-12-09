@@ -29,6 +29,12 @@ export default {
       rules: { 'no-console': 'off' },
     },
     {
+      // kimyou.kirang.in's server (just deploy-oauth) runs in Node and logs that it started.
+      files: ['oauth/**'],
+      env: { browser: false, node: true },
+      rules: { 'no-console': 'off' },
+    },
+    {
       files: ['core/src/**'],
       rules: {
         'no-restricted-imports': [
