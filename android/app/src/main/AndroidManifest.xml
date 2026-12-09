@@ -30,12 +30,15 @@
              onNewIntent) instead of stacking another. The app handles rotation, resizing and
              light/dark changes itself (Compose redraws), so the WebView isn't rebuilt. The keyboard
              resizes rather than pans the window, so screens keep their top bar and pad themselves
-             (imePadding) for it. -->
+             (imePadding) for it. Portrait only for now, as in landscape the game screen loses its board
+             (tools:ignore: on purpose; Android 16 and later ignore it on large screens, but phones keep it). -->
         <activity
             android:name=".app.MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
+            tools:ignore="LockedOrientationActivity,DiscouragedApi"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
