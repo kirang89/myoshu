@@ -169,12 +169,14 @@ private fun look(dark: Boolean, tones: Tones): Look {
     val lowest = Color(tones.surfaces.lowest)
     val high = Color(tones.surfaces.high)
     val highest = Color(tones.surfaces.highest)
+
     fun readable(accent: Long) = readableOn(Color(accent), base, toward = text)
     val primary = readable(tones.accents.primary)
     val secondary = readable(tones.accents.secondary)
     val tertiary = readable(tones.accents.tertiary)
     val error = readable(tones.accents.error)
     val tint = if (dark) CONTAINER_DARK else CONTAINER_LIGHT
+
     fun container(accent: Color) = lerp(base, accent, tint)
     // On a filled accent: the darkest surface in a dark palette, the lightest in a light one.
     val onAccent = lowest

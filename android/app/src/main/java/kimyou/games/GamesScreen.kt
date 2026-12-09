@@ -190,6 +190,7 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
             derivedStateOf { (maxHeight - reserved).value + with(density) { collapsedBy().toDp().value } }
         }
         val sizes = remember(counts, measures, available) { rowSizes(counts, available, measures) }
+
         fun sizeOf(section: ListSection) = sizes[section] ?: RowSize.STANDARD
 
         LazyColumn(

@@ -229,6 +229,7 @@ private fun DrawScope.drawBoard(corner: Offset, playing: Float) {
 
     val step = STEP.toPx()
     val origin = corner - Offset(MARGIN.toPx(), MARGIN.toPx())
+
     fun point(column: Int, row: Int) = Offset(origin.x - column * step, origin.y - row * step)
     val last = LINES - 1
     for (i in 0..last) {

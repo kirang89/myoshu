@@ -63,6 +63,7 @@ fun RatingChart(points: List<ChartPoint>, modifier: Modifier = Modifier) {
             drawLine(grid, Offset(0f, size.height * f), Offset(size.width, size.height * f), 1.dp.toPx(), pathEffect = dash)
         }
         if (points.isEmpty()) return@Canvas
+
         fun at(x: Float, y: Float) = Offset(x * size.width, (1 - y) * size.height)
         val band = Path().apply {
             points.forEachIndexed { i, p -> at(p.x, p.high).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
