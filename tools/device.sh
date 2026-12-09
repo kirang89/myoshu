@@ -87,9 +87,9 @@ relaunch() {
 open_game() {
   local n="${1:-1}" hit
   screen | awk -F'\t' 'index($1, "Your games") { found = 1 } END { exit !found }' || relaunch
-  # Each game on the list says which colour I play.
-  wait_for "You play" 30
-  hit="$(screen | awk -F'\t' -v n="$n" 'index($1, "You play") && ++seen == n { print $3 " " $4; exit }')"
+  # Each game in play on the list shows its board size ("9×9 · Friendly Match", or "13×13").
+  wait_for "×" 30
+  hit="$(screen | awk -F'\t' -v n="$n" '$1 ~ /^(9|13|19)×(9|13|19)/ && ++seen == n { print $3 " " $4; exit }')"
   [[ -n "$hit" ]] || die "there's no game $n on the list"
   # shellcheck disable=SC2086
   "$ADB" shell input tap $hit
