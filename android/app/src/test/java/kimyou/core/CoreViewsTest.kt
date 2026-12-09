@@ -219,4 +219,57 @@ class CoreViewsTest {
         assertTrue(past.more)
         assertEquals("""{"type":"load-more"}""", PastGamesJson.intent(PastGamesIntent.LoadMore).toString())
     }
+
+    @Test
+    fun `reads a profile, as the core makes it from gaman's real OGS answers`() {
+        val view = ProfileJson.profileView(
+            JSONObject(
+                """
+                {"loading": false, "message": "",
+                 "header": {"name": "gaman", "flag": "\uD83C\uDDEE\uD83C\uDDF3", "avatar": "https://secure.gravatar.com/avatar/x?s=128&d=retro"},
+                 "rating": {"title": "5k? · 1562 ± 292", "change": "+62 since 2021", "trend": "up",
+                   "ranges": [{"id": "1m", "label": "1M", "on": false}, {"id": "all", "label": "All", "on": true}],
+                   "points": [{"x": 0, "y": 0.1, "low": 0, "high": 1}, {"x": 1, "y": 0.9, "low": 0.2, "high": 1}]},
+                 "results": {"title": "1 game", "detail": "1 rated · 0 unrated",
+                   "rated": {"winRate": "100%", "winRateLabel": "of rated games won", "won": "1 won", "lost": "0 lost",
+                     "wonSquares": 100, "lostSquares": 0, "coloursTitle": "With each colour", "coloursDetail": "black 100% · white –",
+                     "colours": [{"color": "black", "won": "1", "lost": "0", "wonLength": 1, "lostLength": 0},
+                                 {"color": "white", "won": "0", "lost": "0", "wonLength": 0, "lostLength": 0}],
+                     "endingsTitle": "How games end",
+                     "endings": [{"label": "Resign", "count": "1", "wonShare": 1, "lostShare": 0}]}},
+                 "opponents": {"title": "Opponents", "detail": "by rank", "buckets": [{"label": "12k", "height": 1}],
+                   "you": {"x": 0.86, "label": "you · 5k?"}, "dots": [{"x": 0.1, "y": 0.5, "won": true}],
+                   "weaker": "weaker", "stronger": "stronger", "legendWon": "won above the line", "legendLost": "lost below",
+                   "legendBars": "bars: games at each rank"},
+                 "calendar": {"title": "This year", "detail": "No rated games", "days": [0, 0, -1], "start": "Dec 2025", "end": "Dec 2026"}}
+                """
+            )
+        )
+        assertEquals(ProfileHeader("gaman", "\uD83C\uDDEE\uD83C\uDDF3", "https://secure.gravatar.com/avatar/x?s=128&d=retro"), view.header)
+        assertEquals(Trend.UP, view.rating?.trend)
+        assertEquals(listOf(false, true), view.rating?.ranges?.map { it.on })
+        assertEquals(ChartPoint(1f, 0.9f, 0.2f, 1f), view.rating?.points?.last())
+        assertEquals(100, view.results?.rated?.wonSquares)
+        assertEquals(StoneColor.BLACK, view.results?.rated?.colours?.first()?.color)
+        assertEquals(EndingResults("Resign", "1", 1f, 0f), view.results?.rated?.endings?.single())
+        assertEquals(0.86f, view.opponents?.youX)
+        assertEquals(GameDot(0.1f, 0.5f, true), view.opponents?.dots?.single())
+        assertEquals(listOf(0, 0, -1), view.calendar?.days)
+    }
+
+    @Test
+    fun `a profile still loading has a header at most, and its intents are the core's`() {
+        val view = ProfileJson.profileView(
+            JSONObject(
+                """{"loading": true, "message": "", "header": null, "rating": null, "results": null, "opponents": null, "calendar": null}"""
+            )
+        )
+        assertTrue(view.loading)
+        assertNull(view.header)
+        assertNull(view.rating)
+        val range = ProfileJson.intent(ProfileIntent.Range("3m"))
+        assertEquals("range", range.getString("type"))
+        assertEquals("3m", range.getString("range"))
+        assertEquals("""{"type":"refresh"}""", ProfileJson.intent(ProfileIntent.Refresh).toString())
+    }
 }

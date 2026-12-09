@@ -1,0 +1,37 @@
+{
+  "playerId": 1032314,
+  "username": "gaman",
+  "capturedAt": "2026-12-09T15:42:45.459Z",
+  "responses": {
+    "https://online-go.com/api/v1/players/1032314": {
+      "file": "player.json",
+      "status": 200,
+      "contentType": "application/json"
+    },
+    "https://online-go.com/api/v1/players/1032314/full": {
+      "file": "player-full.json",
+      "status": 200,
+      "contentType": "application/json"
+    },
+    "https://online-go.com/termination-api/player/1032314/v5-rating-history?speed=overall&size=0": {
+      "file": "rating-history.tsv",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8"
+    },
+    "https://online-go.com/api/v1/players/1032314/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1": {
+      "file": "finished.json",
+      "status": 200,
+      "contentType": "application/json"
+    },
+    "https://online-go.com/api/v1/players/1032314/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1&ranked=true": {
+      "file": "finished-ranked.json",
+      "status": 200,
+      "contentType": "application/json"
+    },
+    "https://online-go.com/api/v1/players/1032314/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1&ranked=false": {
+      "file": "finished-unranked.json",
+      "status": 200,
+      "contentType": "application/json"
+    }
+  }
+}

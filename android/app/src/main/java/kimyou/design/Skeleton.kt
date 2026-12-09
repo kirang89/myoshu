@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -161,6 +162,12 @@ fun SkeletonRow(index: Int, count: Int, modifier: Modifier = Modifier, trailing:
 @Composable
 fun Skeleton(description: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Sweep(modifier.clearAndSetSemantics { contentDescription = description }, content)
+}
+
+/** A block's shape, such as a chart's area or a grid of squares, the size [modifier] gives it. */
+@Composable
+fun SkeletonBlock(modifier: Modifier = Modifier, shape: Shape = MaterialTheme.shapes.small) {
+    Box(modifier.background(skeletonShade, shape))
 }
 
 /** A list group's title, where its text would start. */

@@ -2,6 +2,7 @@
 // that applies commands the way the server would (checking them with Goban's rules) and sends
 // back whole records, plus a list of open challenges to accept, post and withdraw. Shared by the
 // unit tests and the property tests.
+import { readFileSync } from 'node:fs';
 import { markGroup, newGame, pass, play, resumePlay } from '@kiranpg/goban';
 import type { Game } from '@kiranpg/goban';
 import type { Account } from '../../src/account.ts';
@@ -10,7 +11,8 @@ import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
 import type { Color, FinishedGame, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
-import { OgsRequestError } from '../../src/ogs/connection.ts';
+import { OgsRequestError, profileReads } from '../../src/ogs/connection.ts';
+import type { Platform } from '../../src/platform.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../../src/ogs/connection.ts';
 
 export const ME: Player = { id: 1, name: 'me' };
@@ -76,6 +78,91 @@ export function recordOf(moves: ReadonlyArray<Move>, overrides: Partial<GameReco
   };
 }
 
+/** The OGS player whose real profile the fixtures hold (core/test/support/fixtures/gaman/). */
+export const GAMAN: Player = { id: 1_032_314, name: 'gaman' };
+
+/** An answer from OGS: its status, content type and body, byte for byte. */
+export interface Answer {
+  readonly status: number;
+  readonly contentType: string;
+  readonly body: string;
+}
+
+/**
+ * A player's profile answers as captured from OGS by tools/capture-profile-fixtures.ts
+ * (`just profile-fixtures`), keyed by the URLs the core asks (profileUrls).
+ */
+export function capturedAnswers(username: string): Map<string, Answer> {
+  const dir = new URL(`fixtures/${username}/`, import.meta.url);
+  const index = JSON.parse(readFileSync(new URL('responses.json', dir), 'utf8')) as {
+    responses: { [url: string]: { file: string; status: number; contentType: string } };
+  };
+  return new Map(
+    Object.entries(index.responses).map(([url, r]) => [url, { status: r.status, contentType: r.contentType, body: readFileSync(new URL(r.file, dir), 'utf8') }]),
+  );
+}
+
+/** The fixture file a profile URL was saved in, as text. */
+export function captured(username: string, file: string): string {
+  return readFileSync(new URL(`fixtures/${username}/${file}`, import.meta.url), 'utf8');
+}
+
+/** A request to OGS as the tests name it: "player 7", "history 7", "tally 7", "tally 7 ranked". */
+function describe(url: string): string {
+  const id = /\/player(?:s)?\/(\d+)/.exec(url)?.[1] ?? '?';
+  if (url.includes('/v5-rating-history')) {
+    return `history ${id}`;
+  }
+  if (url.includes('/games/')) {
+    return `tally ${id}${url.includes('ranked=true') ? ' ranked' : url.includes('ranked=false') ? ' unranked' : ''}`;
+  }
+  return `player ${id}`;
+}
+
+/** A page of OGS's games list as the tally reads it: the count, and the newest game. */
+export function gamesPage(count: number, newestGameId: number | null): string {
+  return JSON.stringify({ count, next: null, previous: null, results: newestGameId === null ? [] : [{ id: newestGameId }] });
+}
+
+/** One rated game as a row of OGS's rating history (TSV). */
+export interface HistoryRow {
+  readonly gameId: number;
+  /** Unix seconds. */
+  readonly ended: number;
+  readonly black?: boolean;
+  readonly rating?: number;
+  readonly deviation?: number;
+  readonly opponentRating?: number;
+  /** 1 won, 0 lost, 0.5 drawn. */
+  readonly outcome: number;
+  readonly result?: string;
+  readonly annulled?: boolean;
+}
+
+/** OGS's rating history as it sends it: tab-separated, a header row, newest first, ending with the starting rating unless `complete` is false. */
+export function historyTsv(rows: ReadonlyArray<HistoryRow>, complete = true): string {
+  const header = 'ended\tgame_id\tplayed_black\thandicap\trating\tdeviation\tvolatility\topponent_id\topponent_rating\topponent_deviation\toutcome\textra\tannulled\tresult';
+  const lines = rows
+    .toSorted((a, b) => b.ended - a.ended)
+    .map(r =>
+      [r.ended, r.gameId, r.black ? 1 : 0, 0, (r.rating ?? 1600).toFixed(2), (r.deviation ?? 64).toFixed(2), '0.06', 2, (r.opponentRating ?? 1600).toFixed(2), '64.00', r.outcome, 'null', r.annulled ? 1 : 0, r.result ?? 'Resignation'].join('\t'),
+    );
+  const first = rows.length ? Math.min(...rows.map(r => r.ended)) - 86_400 : 0;
+  const start = complete ? [`${first}\t0\t0\t0\t1500.00\t350.00\t0.060000\t0\t0.00\t0.00\t-1\t{"special":"initial rating"}\t0\t`] : [];
+  return [header, ...lines, ...start].join('\n') + '\n';
+}
+
+/** Storage that lasts as long as the object: a host's, for tests. */
+export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored'> & { readonly saved: Map<string, string> } {
+  const saved = new Map<string, string>();
+  return { saved, loadStored: key => saved.get(key) ?? null, saveStored: (key, text) => saved.set(key, text) };
+}
+
+/** A whole Platform over memoryStorage. */
+export function memoryPlatform(): Platform & { readonly saved: Map<string, string> } {
+  return { ...memoryStorage(), readToken: () => 'token', tokenRefused() {}, deviceId: () => 'device', appVersion: () => 'test' };
+}
+
 /** Lets pending promise callbacks (the screen's sign-in) run. */
 export function settle(): Promise<void> {
   return new Promise(resolve => {
@@ -102,12 +189,34 @@ export interface FakeServer {
   readonly created: Array<NewChallenge>;
   /** Refuses the next challenge request with this message, as OGS would. */
   refuseNext(message: string): void;
+  /**
+   * OGS's answers to the profile's requests, by URL (see profileUrls): captured from the real
+   * server, and changed with serve(). While `down`, every one is a 502.
+   */
+  readonly ogs: { readonly answers: Map<string, Answer>; down: boolean };
+  /** Answers a URL with this body from now on, as OGS would: JSON for the API, text for the rating history. */
+  serve(url: string, body: string): void;
+  /** Holds profile answers back until the returned function is called. */
+  holdProfile(): () => void;
+  /** Profile requests the server took: "player 7", "history 7", "tally 7", "tally 7 ranked". */
+  readonly profileRequests: Array<string>;
+  /** Tells whoever watches my games that this one changed, as the socket's active_game would. */
+  announceGame(game: GameSummary): void;
 }
 
 /** A server with one game in it, where I play `myColor`. */
 export function fakeServer(
   start: GameRecord,
-  options: { games?: Array<GameSummary>; challenges?: ReadonlyArray<OpenChallenge>; finished?: ReadonlyArray<FinishedGame>; avatar?: string } = {},
+  options: {
+    games?: Array<GameSummary>;
+    challenges?: ReadonlyArray<OpenChallenge>;
+    finished?: ReadonlyArray<FinishedGame>;
+    avatar?: string;
+    /** Who is signed in: ME unless said. */
+    me?: Player;
+    /** OGS's answers to the profile's requests, by URL: gaman's, as captured, unless said. */
+    answers?: ReadonlyMap<string, Answer>;
+  } = {},
 ): FakeServer {
   let record = start;
   let challenges: ReadonlyArray<OpenChallenge> = options.challenges ?? [];
@@ -115,6 +224,24 @@ export function fakeServer(
   const requests: Array<string> = [];
   const created: Array<NewChallenge> = [];
   let refusal: string | null = null;
+  const ogs = { answers: new Map(options.answers ?? capturedAnswers('gaman')), down: false };
+  const profileRequests: Array<string> = [];
+  const gameWatchers = new Set<(game: GameSummary) => void>();
+  let held: Promise<void> | null = null;
+  /** OGS over HTTP, for the profile's reads: the captured answer at the URL, with its status and content type. */
+  const fetchFromOgs = async (url: string): Promise<Response> => {
+    profileRequests.push(describe(url));
+    await (held ?? Promise.resolve());
+    const answer = ogs.answers.get(url);
+    if (ogs.down) {
+      return new Response('', { status: 502 });
+    }
+    if (!answer) {
+      return new Response('{"detail":"Not found."}', { status: 404, headers: { 'Content-Type': 'application/json' } });
+    }
+    return new Response(answer.body, { status: answer.status, headers: { 'Content-Type': answer.contentType } });
+  };
+  const profile = profileReads(fetchFromOgs);
 
   const setOpenChallenges = (next: ReadonlyArray<OpenChallenge>): void => {
     challenges = next;
@@ -222,7 +349,13 @@ export function fakeServer(
       const from = (page - 1) * pageSize;
       return { games: all.slice(from, from + pageSize), more: from + pageSize < all.length, total: all.length };
     },
-    watchActiveGames: () => () => {},
+    player: playerId => profile.player(playerId),
+    ratingHistory: playerId => profile.ratingHistory(playerId),
+    finishedTally: (playerId, ranked) => profile.finishedTally(playerId, ranked),
+    watchActiveGames(watcher) {
+      gameWatchers.add(watcher);
+      return () => gameWatchers.delete(watcher);
+    },
     openGame(_gameId, onUpdate) {
       listener = onUpdate;
       // The server answers game/connect with the whole game.
@@ -268,7 +401,7 @@ export function fakeServer(
   return {
     account: {
       hasToken: () => true,
-      session: () => Promise.resolve({ me: { ...ME, rank: MY_RANK, avatar: options.avatar ?? null }, connection }),
+      session: () => Promise.resolve({ me: { ...(options.me ?? ME), rank: MY_RANK, avatar: options.avatar ?? null }, connection }),
       reconnect: () => {},
     },
     record: () => record,
@@ -294,6 +427,25 @@ export function fakeServer(
     created,
     refuseNext(message) {
       refusal = message;
+    },
+    ogs,
+    serve(url, body) {
+      const json = !url.includes('/termination-api/');
+      ogs.answers.set(url, { status: 200, contentType: json ? 'application/json' : 'text/plain; charset=utf-8', body });
+    },
+    profileRequests,
+    holdProfile() {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      held = promise;
+      return () => {
+        held = null;
+        resolve();
+      };
+    },
+    announceGame(game) {
+      for (const watcher of gameWatchers) {
+        watcher(game);
+      }
     },
   };
 }

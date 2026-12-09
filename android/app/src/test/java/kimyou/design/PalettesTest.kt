@@ -17,7 +17,8 @@ class PalettesTest {
                     "onSurfaceVariant" to scheme.onSurfaceVariant,
                     "primary" to scheme.primary,
                     "error" to scheme.error,
-                    "win" to look.win
+                    "win" to look.win,
+                    "loss" to look.loss
                 )
                 texts.mapNotNull { (role, text) ->
                     val ratio = contrast(text, scheme.surface)

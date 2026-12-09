@@ -65,6 +65,10 @@ check-quiet:
         exit 1
     fi
 
+# Capture a player's real profile answers from OGS for the core's fake server (read-only GETs, no token): just profile-fixtures gaman
+profile-fixtures username="gaman":
+    node tools/capture-profile-fixtures.ts {{username}}
+
 # Turn on the pre-commit hook, which runs just lint (npm install does this too).
 hooks:
     git config core.hooksPath .githooks

@@ -59,7 +59,7 @@ fun KimyouTheme(choice: ThemeChoice, palette: Palette, content: @Composable () -
         val drawn = remember { DrawnMode(dark) }
         val instantly = drawn.dark != dark
         SideEffect { drawn.dark = dark }
-        CompositionLocalProvider(LocalWin provides look.win.faded(instantly)) {
+        CompositionLocalProvider(LocalWin provides look.win.faded(instantly), LocalLoss provides look.loss.faded(instantly)) {
             MaterialExpressiveTheme(
                 colorScheme = fading(look.scheme, instantly),
                 motionScheme = KimyouMotion,
@@ -282,5 +282,9 @@ val ColorScheme.win: Color
     @Composable @ReadOnlyComposable
     get() = LocalWin.current
 
-/** Text for a game I lost: the scheme's error red. */
-val ColorScheme.loss: Color get() = error
+private val LocalLoss = staticCompositionLocalOf { Color.Unspecified }
+
+/** Text for a game I lost: the palette's red, calmer than its error colour where that's loud, at 4.5:1 or more on the surfaces. */
+val ColorScheme.loss: Color
+    @Composable @ReadOnlyComposable
+    get() = LocalLoss.current

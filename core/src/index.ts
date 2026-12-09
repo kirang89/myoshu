@@ -14,6 +14,8 @@ export { openPastGamesScreen } from './screens/past-games-screen.ts';
 export type { PastGamesScreen } from './screens/past-games-screen.ts';
 export { openCreateChallengeScreen } from './screens/create-challenge-screen.ts';
 export type { CreateChallengeScreen, FormMemory } from './screens/create-challenge-screen.ts';
+export { createProfiles, openProfileScreen } from './screens/profile-screen.ts';
+export type { ProfileScreen, Profiles } from './screens/profile-screen.ts';
 export type * from './screens/views.ts';
 export type { Color, GameRecord, Point, Stone } from './game/game-record.ts';
 // For renderers that draw with Goban: the record as a Goban game value.

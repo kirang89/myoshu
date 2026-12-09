@@ -74,7 +74,12 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     /** Every finished game of mine. */
     val pastGames = CoreScreen("PastGames", PastGamesJson::pastGamesView) { intent: PastGamesIntent -> PastGamesJson.intent(intent) }
 
-    private val screens = listOf(newGame, createChallenge, pastGames)
+    /** My profile. */
+    // Kept between visits, so a reopened profile shows at once rather than its skeleton for a moment.
+    val profile =
+        CoreScreen("Profile", ProfileJson::profileView, keepsLastView = true) { intent: ProfileIntent -> ProfileJson.intent(intent) }
+
+    private val screens = listOf(newGame, createChallenge, pastGames, profile)
 
     /** The view that draws the board. A new one replaces it if the old one's renderer dies. */
     val board: StateFlow<View> = webView.asStateFlow()
@@ -183,9 +188,15 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     /**
      * One of the core's screens without a board: opened while it's shown, its views decoded as they
-     * come. The page's commands for it are open<name>, close<name> and <name>Intent.
+     * come. The page's commands for it are open<name>, close<name> and <name>Intent. A screen that
+     * [keepsLastView] shows its last view again at once when reopened, until the core sends a new one.
      */
-    inner class CoreScreen<V, I>(private val name: String, private val decode: (JSONObject) -> V, private val encode: (I) -> JSONObject) {
+    inner class CoreScreen<V, I>(
+        private val name: String,
+        private val decode: (JSONObject) -> V,
+        private val keepsLastView: Boolean = false,
+        private val encode: (I) -> JSONObject
+    ) {
         private val state = MutableStateFlow<V?>(null)
         val view: StateFlow<V?> = state.asStateFlow()
 
@@ -196,13 +207,13 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
         fun open() {
             isOpen = true
-            state.value = null
+            if (!keepsLastView) state.value = null
             command("open$name()")
         }
 
         fun close() {
             isOpen = false
-            state.value = null
+            if (!keepsLastView) state.value = null
             command("close$name()")
         }
 
@@ -262,16 +273,19 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         fun showPastGames(viewJson: String) = pastGames.show(viewJson)
 
         @JavascriptInterface
+        fun showProfile(viewJson: String) = profile.show(viewJson)
+
+        @JavascriptInterface
         fun showGame(viewJson: String) {
             val view = CoreJson.gameView(JSONObject(viewJson))
             if (gameOpen?.first == view.gameId) gameView.value = view
         }
     }
 
-    /** Loads only the app's own page; links elsewhere open in the browser. */
+    /** Loads only the app's own page; links elsewhere open in the browser. Reads from OGS's termination API go through [TerminationApi]. */
     private inner class AssetsOnlyClient : WebViewClientCompat() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
-            assets.shouldInterceptRequest(request.url)
+            assets.shouldInterceptRequest(request.url) ?: TerminationApi.intercept(request)
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             if (request.url.host == WebViewAssetLoader.DEFAULT_DOMAIN) return false

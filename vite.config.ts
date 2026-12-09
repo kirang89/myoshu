@@ -9,6 +9,10 @@ export default defineConfig({
   resolve: {
     alias: { '@core': new URL('core/src/index.ts', import.meta.url).pathname },
   },
+  // just dev: OGS's termination API sends no CORS headers, so the dev page reads it through here.
+  server: {
+    proxy: { '/termination-api': { target: 'https://online-go.com', changeOrigin: true } },
+  },
   build: {
     outDir: '../dist',
     emptyOutDir: true,

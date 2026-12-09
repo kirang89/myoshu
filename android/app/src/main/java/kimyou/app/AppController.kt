@@ -35,6 +35,8 @@ sealed interface Screen {
 
     data object PastGames : Screen
 
+    data object Profile : Screen
+
     data object Settings : Screen
 }
 

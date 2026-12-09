@@ -13,6 +13,8 @@ function platform(token: string): Platform & { refusals: number } {
     },
     deviceId: () => 'device',
     appVersion: () => 'test',
+    loadStored: () => null,
+    saveStored: () => {},
   };
 }
 

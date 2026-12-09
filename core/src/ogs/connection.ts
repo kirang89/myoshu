@@ -7,6 +7,7 @@ import type { GobanSocket as OgsSocket } from 'goban-engine';
 import type { CreatedChallenge, NewChallenge, OpenChallenge } from '../game/challenge.ts';
 import type { GameClock } from '../game/clock.ts';
 import type { FinishedGamesPage, GameRecord, GameSummary, Player, Point } from '../game/game-record.ts';
+import type { FinishedTally, PlayerDetails, RatingHistory } from '../game/player-stats.ts';
 import type { Platform } from '../platform.ts';
 import {
   challengeBody,
@@ -16,12 +17,15 @@ import {
   encodePoints,
   finishedPageFrom,
   PASS_MOVE,
+  playerFrom,
+  ratingHistoryFrom,
   recordFromGameData,
   seekEntryChange,
   summaryFrom,
+  tallyFrom,
   unsupportedReason,
 } from './wire-format.ts';
-import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WireSeekEntry } from './wire-format.ts';
+import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WirePlayer, WireSeekEntry } from './wire-format.ts';
 
 const { GobanSocket } = gobanEngine;
 const SERVER = 'https://online-go.com';
@@ -85,6 +89,12 @@ export interface Session {
 export interface OgsConnection {
   /** My games that haven't finished. */
   activeGames(): Promise<Array<GameSummary>>;
+  /** A player's name, country, avatar, rank and rating. */
+  player(playerId: number): Promise<PlayerDetails>;
+  /** A player's rated games, newest first, as they moved the rating. */
+  ratingHistory(playerId: number): Promise<RatingHistory>;
+  /** How many finished, not annulled games a player has (only the rated ones, if `ranked`), and the newest. One small request. */
+  finishedTally(playerId: number, ranked?: boolean): Promise<FinishedTally>;
   /** A player's finished games, newest first, a page at a time; pages count from 1. */
   finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage>;
   /** Changes to my games as they happen. Returns a function that stops listening. */
@@ -125,7 +135,7 @@ export async function signIn(platform: Platform): Promise<Session> {
     rank: config.user.ranking ?? 18,
     avatar: avatarAt(config.user.icon, AVATAR_PX),
   };
-  return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt)) };
+  return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt), profileReads(tokenFetch(token))) };
 }
 
 /** Large enough for an avatar of up to 48 dp on a dense phone screen. */
@@ -178,6 +188,64 @@ function restClient(token: string): RestClient {
   };
 }
 
+/** Where a player's profile comes from on OGS. Test fixtures are captured from, and served at, these same URLs. */
+export const profileUrls = {
+  // /players/:id has all the profile needs; /players/:id/full adds groups, trophies and active
+  // games, twenty times the size.
+  player: (playerId: number): string => `${SERVER}/api/v1/players/${playerId}`,
+  /** Tab-separated text, not JSON. */
+  ratingHistory: (playerId: number): string => `${SERVER}/termination-api/player/${playerId}/v5-rating-history?speed=overall&size=0`,
+  /** One game per page: what's read is the count, and the newest game. */
+  finishedTally: (playerId: number, ranked?: boolean): string =>
+    `${SERVER}/api/v1/players/${playerId}/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1${ranked === undefined ? '' : `&ranked=${ranked}`}`,
+};
+
+/** Fetches a URL; `withToken` says whether to send the token. */
+export type ProfileFetch = (url: string, withToken: boolean) => Promise<Response>;
+
+export type ProfileReads = Pick<OgsConnection, 'player' | 'ratingHistory' | 'finishedTally'>;
+
+/**
+ * The profile's reads, over any way of fetching: the signed-in connection's, or a test's fake
+ * server, which serves captured answers at the same URLs. The rating history is asked for without
+ * the token, as a plain GET, because OGS's termination API sends no CORS headers: a request with
+ * an Authorization header would need a preflight it doesn't answer. (The Android app's WebView
+ * fills in the missing header; see CoreHost.kt.) Failures are SignInErrors, as for any read.
+ */
+export function profileReads(get: ProfileFetch): ProfileReads {
+  const urls = profileUrls;
+  async function read(url: string, withToken: boolean): Promise<string> {
+    let response: Response;
+    try {
+      response = await get(url, withToken);
+    } catch {
+      throw new SignInError('server-error', "Can't reach OGS. Check the connection.");
+    }
+    if (withToken && (response.status === 401 || response.status === 403)) {
+      throw new SignInError('token-refused', 'OGS refused the sign-in. Sign in again.');
+    }
+    if (!response.ok) {
+      throw new SignInError('server-error', `OGS answered ${response.status} for ${new URL(url).pathname}.`);
+    }
+    return response.text();
+  }
+  return {
+    async player(playerId) {
+      return playerFrom(JSON.parse(await read(urls.player(playerId), true)) as WirePlayer, icon => avatarAt(icon, AVATAR_PX));
+    },
+    async ratingHistory(playerId) {
+      return ratingHistoryFrom(await read(urls.ratingHistory(playerId), false));
+    },
+    async finishedTally(playerId, ranked) {
+      return tallyFrom(JSON.parse(await read(urls.finishedTally(playerId, ranked), true)) as WireGamesPage);
+    },
+  };
+}
+
+function tokenFetch(token: string): ProfileFetch {
+  return (url, withToken) => fetch(url, withToken ? { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } } : {});
+}
+
 /** What OGS said when it refused a change: its error text, or '' if the answer has none. */
 export function refusalText(body: string): string {
   let parsed: unknown;
@@ -205,6 +273,7 @@ export function refusalText(body: string): string {
 }
 
 function openSocket(platform: Platform, jwt: string): OgsSocket {
+  // GobanSocket turns http(s) into ws(s) itself.
   const socket = new GobanSocket(SOCKET_URL);
   const login = {
     jwt,
@@ -223,20 +292,34 @@ function openSocket(platform: Platform, jwt: string): OgsSocket {
 
 class Connection implements OgsConnection {
   private readonly rest: RestClient;
+  private readonly profile: ProfileReads;
   private readonly socket: OgsSocket;
   /** The seek graph, shared by every screen watching it; subscribed while any is. */
   private readonly challenges = new Map<number, OpenChallenge>();
   private readonly challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
   private challengesLoaded = false;
 
-  constructor(rest: RestClient, socket: OgsSocket) {
+  constructor(rest: RestClient, socket: OgsSocket, profile: ProfileReads) {
     this.rest = rest;
+    this.profile = profile;
     this.socket = socket;
   }
 
   async activeGames(): Promise<Array<GameSummary>> {
     const overview = await this.rest<{ active_games?: Array<WireActiveGame> }>('ui/overview');
     return (overview.active_games ?? []).map(summaryFrom);
+  }
+
+  player(playerId: number): Promise<PlayerDetails> {
+    return this.profile.player(playerId);
+  }
+
+  ratingHistory(playerId: number): Promise<RatingHistory> {
+    return this.profile.ratingHistory(playerId);
+  }
+
+  finishedTally(playerId: number, ranked?: boolean): Promise<FinishedTally> {
+    return this.profile.finishedTally(playerId, ranked);
   }
 
   async finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage> {

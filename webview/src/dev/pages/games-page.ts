@@ -13,7 +13,7 @@ export function showGamesPage(root: HTMLElement, account: Account): () => void {
   const message = h('p', { class: 'status' });
   const refresh = h('button', { type: 'button', onclick: () => screen.dispatch({ type: 'refresh' }) }, 'Refresh');
   root.append(
-    h('header', {}, h('h1', {}, 'Kimyou'), h('a', { href: '#/new' }, 'New game'), refresh, h('a', { href: '#/settings' }, 'Settings')),
+    h('header', {}, h('h1', {}, 'Kimyou'), h('a', { href: '#/new' }, 'New game'), refresh, h('a', { href: '#/profile' }, 'Profile'), h('a', { href: '#/settings' }, 'Settings')),
     message,
     list,
     waitingTitle,

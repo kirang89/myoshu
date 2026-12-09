@@ -23,5 +23,7 @@ export function devPlatform(): DevPlatform {
       return id;
     },
     appVersion: () => 'dev',
+    loadStored: key => localStorage.getItem(key),
+    saveStored: (key, text) => localStorage.setItem(key, text),
   };
 }

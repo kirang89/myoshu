@@ -295,3 +295,156 @@ export type CreateChallengeIntent =
   | { readonly type: 'switch'; readonly field: string; readonly on: boolean }
   | { readonly type: 'type'; readonly field: string; readonly text: string }
   | { readonly type: 'post' };
+
+// ─── Profile ─────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A player's profile: who they are, their rating over time, and their rated games summed up in
+ * charts. Every number and position in it is ready to draw: chart positions run from 0 to 1 across
+ * (and up) the chart. The cards are null until there's something to show; while the profile first
+ * loads, `loading` is true and the cards null, so a renderer shows their shape.
+ */
+export interface ProfileView {
+  /** Fetching from OGS, the first time or to check what's shown is current. */
+  readonly loading: boolean;
+  /** What went wrong, when there's nothing to show; '' otherwise. A failed check behind a shown profile says nothing. */
+  readonly message: string;
+  readonly header: ProfileHeader | null;
+  readonly rating: RatingCard | null;
+  /** Null when the player has no finished games. */
+  readonly results: ResultsCard | null;
+  /** Null when the player has no rated games. */
+  readonly opponents: OpponentsCard | null;
+  readonly calendar: CalendarCard | null;
+}
+
+export interface ProfileHeader {
+  readonly name: string;
+  /** Their country's flag as an emoji, or ''. */
+  readonly flag: string;
+  readonly avatar: string | null;
+}
+
+export interface RatingCard {
+  /** "7k · 1612 ± 64", or "12k? · 1500 ± 350" while the rating is provisional. */
+  readonly title: string;
+  /** The change over the chosen range: "+86 in 3 months", "−12 in a month", "No rated games in a month". */
+  readonly change: string;
+  /** Whether the change is a gain (shown as a win), a loss, or neither. */
+  readonly trend: 'up' | 'down' | 'flat';
+  /** 1M, 3M, 1Y, All: exactly one is on. Choosing one is a 'range' intent. */
+  readonly ranges: ReadonlyArray<FilterChip>;
+  /** The rating over the range, oldest first, the last point now. */
+  readonly points: ReadonlyArray<ChartPoint>;
+}
+
+/** A point on the rating chart: x from 0 (the range's start) to 1 (now); y, low and high from 0 (bottom) to 1 (top). */
+export interface ChartPoint {
+  readonly x: number;
+  /** The rating. */
+  readonly y: number;
+  /** The rating less and plus its deviation, for a band around the line. */
+  readonly low: number;
+  readonly high: number;
+}
+
+export interface ResultsCard {
+  /** "414 games" */
+  readonly title: string;
+  /** "290 rated · 124 unrated" */
+  readonly detail: string;
+  /** Null when no game was rated. */
+  readonly rated: RatedResults | null;
+}
+
+export interface RatedResults {
+  /** "56%" */
+  readonly winRate: string;
+  /** "of rated games won" */
+  readonly winRateLabel: string;
+  /** "162 won" */
+  readonly won: string;
+  /** "128 lost" */
+  readonly lost: string;
+  /** Of a 10×10 grid of squares, how many are wins, then losses; any left over are draws. */
+  readonly wonSquares: number;
+  readonly lostSquares: number;
+  /** "With each colour" */
+  readonly coloursTitle: string;
+  /** "black 61% · white 51%" */
+  readonly coloursDetail: string;
+  /** Black, then white: losses to the left of the stone, wins to the right. */
+  readonly colours: ReadonlyArray<ColourResults>;
+  /** "How games end" */
+  readonly endingsTitle: string;
+  /** Resign, Pass, Time: a ring each. */
+  readonly endings: ReadonlyArray<EndingResults>;
+}
+
+export interface ColourResults {
+  readonly color: Color;
+  /** "88", "57" */
+  readonly won: string;
+  readonly lost: string;
+  /** Bar lengths, from 0 to 1 of the room on that side, on one scale for both rows. */
+  readonly wonLength: number;
+  readonly lostLength: number;
+}
+
+export interface EndingResults {
+  /** "Resign", "Pass" (counted after both passed), "Time" */
+  readonly label: string;
+  /** The games that ended this way: "177" */
+  readonly count: string;
+  /** How much of the ring is wins, then losses, from 0 to 1; both 0 when there are none. */
+  readonly wonShare: number;
+  readonly lostShare: number;
+}
+
+/** Who the player plays: opponents by rank, as bars of how many games, and each game as a dot. */
+export interface OpponentsCard {
+  readonly title: string;
+  /** "by rank" */
+  readonly detail: string;
+  /** Rank buckets, weakest first, across the chart's width. */
+  readonly buckets: ReadonlyArray<RankBucket>;
+  /** Where the player's own rank falls, from 0 to 1 across, and its label: "you · 7k". */
+  readonly you: { readonly x: number; readonly label: string };
+  /** Recent rated games, each at its opponent's rank. */
+  readonly dots: ReadonlyArray<GameDot>;
+  readonly weaker: string;
+  readonly stronger: string;
+  /** The legend's three parts: "won above the line", "lost below", "bars: games at each rank". */
+  readonly legendWon: string;
+  readonly legendLost: string;
+  readonly legendBars: string;
+}
+
+export interface RankBucket {
+  /** "12k" */
+  readonly label: string;
+  /** The bar's height, from 0 to 1 of the tallest. */
+  readonly height: number;
+}
+
+/** A game: x from 0 to 1 across; y from 0 to 1 away from the line, upwards for a win and downwards for a loss. */
+export interface GameDot {
+  readonly x: number;
+  readonly y: number;
+  readonly won: boolean;
+}
+
+/** A calendar of the past year: a column per week, Sunday at the top, a square per day. */
+export interface CalendarCard {
+  /** "This year" */
+  readonly title: string;
+  /** "84 rated games · busiest in August" */
+  readonly detail: string;
+  /** Week by week, oldest first, seven days each: -1 for a day still to come, else 0 (no games) to 3 (most). */
+  readonly days: ReadonlyArray<number>;
+  /** "Dec 2025", "Dec 2026": under the first and last weeks. */
+  readonly start: string;
+  readonly end: string;
+}
+
+export type ProfileIntent = { readonly type: 'range'; readonly range: string } | { readonly type: 'refresh' };

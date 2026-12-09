@@ -3,7 +3,7 @@
 // intents and commands come back through window.kimyou. The page itself draws only the board.
 //
 // Kotlin's side of this is android/app/src/main/java/kimyou/core/CoreHost.kt; the two change together.
-import { createAccount, openCreateChallengeScreen, openGameScreen, openGamesScreen, openNewGameScreen, openPastGamesScreen } from '@core';
+import { createAccount, createProfiles, openCreateChallengeScreen, openGameScreen, openGamesScreen, openNewGameScreen, openPastGamesScreen, openProfileScreen } from '@core';
 import type {
   CreateChallengeIntent,
   CreateChallengeScreen,
@@ -18,6 +18,9 @@ import type {
   PastGamesIntent,
   PastGamesScreen,
   Platform,
+  ProfileIntent,
+  Profiles,
+  ProfileScreen,
   Screen,
 } from '@core';
 import { gobanBoard } from '../board/goban-board.ts';
@@ -57,6 +60,7 @@ export interface NativeBridge {
   showNewGame(viewJson: string): void;
   showCreateChallenge(viewJson: string): void;
   showPastGames(viewJson: string): void;
+  showProfile(viewJson: string): void;
 }
 
 /** What Kotlin can ask of the page. Arguments that aren't numbers arrive as JSON text. */
@@ -76,6 +80,9 @@ export interface HostCommands {
   openPastGames(): void;
   closePastGames(): void;
   pastGamesIntent(intentJson: string): void;
+  openProfile(): void;
+  closeProfile(): void;
+  profileIntent(intentJson: string): void;
   restyle(lookJson: string): void;
   /** The token changed (signed in or out): the next connection uses the new one. */
   reconnect(): void;
@@ -166,8 +173,13 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     tokenRefused: () => bridge.tokenRefused(),
     deviceId: () => bridge.deviceId(),
     appVersion: () => bridge.appVersion(),
+    // The page's own storage lasts as long as the app's data, as the challenge form's memory does.
+    loadStored: key => localStorage.getItem(key),
+    saveStored: (key, text) => localStorage.setItem(key, text),
   };
   const account = createAccount(platform);
+  let profiles: Profiles = createProfiles(account, platform);
+  let profile: Running<ProfileScreen> | null = null;
   let games: { screen: GamesScreen; stop: () => void } | null = null;
   let game: { screen: GameScreen; board: GobanBoard; stop: () => void } | null = null;
   let newGame: Running<NewGameScreen> | null = null;
@@ -206,6 +218,11 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     createChallenge = null;
   }
 
+  function closeProfile(): void {
+    profile?.stop();
+    profile = null;
+  }
+
   function closePastGames(): void {
     pastGames?.stop();
     pastGames = null;
@@ -215,7 +232,16 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     openGames() {
       closeGames();
       const screen = openGamesScreen(account);
-      games = { screen, stop: screen.subscribe(view => bridge.showGames(JSON.stringify(view))) };
+      games = {
+        screen,
+        stop: screen.subscribe(view => {
+          bridge.showGames(JSON.stringify(view));
+          // Signed in and the list is in: get my profile ready in the background.
+          if (!view.loading && view.account) {
+            profiles.warm();
+          }
+        }),
+      };
     },
     closeGames,
     gamesIntent(intentJson) {
@@ -271,6 +297,14 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     pastGamesIntent(intentJson) {
       pastGames?.screen.dispatch(JSON.parse(intentJson) as PastGamesIntent);
     },
+    openProfile() {
+      closeProfile();
+      profile = run(openProfileScreen(account, profiles), json => bridge.showProfile(json));
+    },
+    closeProfile,
+    profileIntent(intentJson) {
+      profile?.screen.dispatch(JSON.parse(intentJson) as ProfileIntent);
+    },
     restyle(lookJson) {
       // Asking for 'transparent' again makes Goban read the page's colours again.
       const look = boardLook(lookJson);
@@ -283,7 +317,11 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
       closeNewGame();
       closeCreateChallenge();
       closePastGames();
+      closeProfile();
+      // Another account's games end out of sight: start over. What's saved stays, by player.
+      profiles.close();
       account.reconnect();
+      profiles = createProfiles(account, platform);
     },
   };
   bridge.ready();

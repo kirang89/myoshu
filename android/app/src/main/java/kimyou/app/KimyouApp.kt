@@ -20,6 +20,8 @@ import kimyou.core.CreateChallengeIntent
 import kimyou.core.GameIntent
 import kimyou.core.NewGameIntent
 import kimyou.core.PastGamesIntent
+import kimyou.core.ProfileHeader
+import kimyou.core.ProfileIntent
 import kimyou.design.Palette
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
@@ -29,6 +31,8 @@ import kimyou.games.GamesActions
 import kimyou.games.GamesScreen
 import kimyou.games.PastGamesActions
 import kimyou.games.PastGamesScreen
+import kimyou.profile.ProfileActions
+import kimyou.profile.ProfileScreen
 import kimyou.settings.SettingsActions
 import kimyou.settings.SettingsScreen
 import kimyou.settings.SettingsState
@@ -67,6 +71,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                     Screen.NewGame -> NewGame(app)
                     Screen.CreateChallenge -> CreateChallenge(app)
                     Screen.PastGames -> PastGames(app)
+                    Screen.Profile -> Profile(app)
                     Screen.Settings -> Settings(app, platform)
                 }
             }
@@ -86,7 +91,6 @@ private fun Games(app: AppController, platform: PlatformActions) {
     GamesScreen(
         view = view,
         account = reported ?: app.lastAccount,
-        version = BuildConfig.VERSION_NAME,
         askForNotifications = app.askForNotifications,
         actions = object : GamesActions {
             override fun refresh() = app.core.refreshGames()
@@ -99,9 +103,7 @@ private fun Games(app: AppController, platform: PlatformActions) {
 
             override fun withdrawChallenge(challengeId: Long) = app.core.withdrawChallenge(challengeId)
 
-            override fun openSettings() = app.show(Screen.Settings)
-
-            override fun signOut() = app.signOut()
+            override fun openProfile() = app.show(Screen.Profile)
 
             override fun allowNotifications() = platform.askForNotifications()
 
@@ -176,6 +178,30 @@ private fun PastGames(app: AppController) {
             override fun send(intent: PastGamesIntent) = app.core.pastGames.send(intent)
 
             override fun openGame(gameId: Long) = app.openGame(gameId)
+
+            override fun back() = app.back()
+        }
+    )
+}
+
+@Composable
+private fun Profile(app: AppController) {
+    val view by app.core.profile.view.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        app.core.profile.open()
+        onDispose { app.core.profile.close() }
+    }
+    ProfileScreen(
+        view = view,
+        // Who I am is known before the profile is: the header shows at once.
+        fallback = app.lastAccount?.let { ProfileHeader(it.name, flag = "", avatar = it.avatar) },
+        version = BuildConfig.VERSION_NAME,
+        actions = object : ProfileActions {
+            override fun send(intent: ProfileIntent) = app.core.profile.send(intent)
+
+            override fun openSettings() = app.show(Screen.Settings)
+
+            override fun signOut() = app.signOut()
 
             override fun back() = app.back()
         }

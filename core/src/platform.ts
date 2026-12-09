@@ -11,4 +11,11 @@ export interface Platform {
   /** A stable id for this install, which OGS asks for when the socket logs in. */
   deviceId(): string;
   appVersion(): string;
+  /**
+   * Text the core keeps between runs, such as the profile it last fetched, so a screen can show
+   * it at once and check OGS behind it. Null for a key never saved. Losing it costs only a
+   * request: it's a cache, not a record.
+   */
+  loadStored(key: string): string | null;
+  saveStored(key: string, text: string): void;
 }

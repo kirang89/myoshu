@@ -15,11 +15,15 @@ import androidx.compose.ui.graphics.luminance
  */
 enum class Palette { KIMYOU, PAPER, CATPPUCCIN, ROSE_PINE, GRUVBOX, KANAGAWA }
 
-/** A palette in one mode: Material's colour scheme, plus the colour for a game won, which Material has no role for. */
-data class Look(val scheme: ColorScheme, val win: Color)
+/**
+ * A palette in one mode: Material's colour scheme, plus the colours for a game won and a game lost,
+ * which Material has no roles for. Loss is not the error colour: a lost game isn't a fault, so
+ * where a palette's error red is loud, the loss colour is calmer.
+ */
+data class Look(val scheme: ColorScheme, val win: Color, val loss: Color)
 
 fun Palette.look(dark: Boolean): Look = when (this) {
-    Palette.KIMYOU -> if (dark) Look(WarmDark, WarmWinDark) else Look(WarmLight, WarmWinLight)
+    Palette.KIMYOU -> if (dark) Look(WarmDark, WarmWinDark, WarmLossDark) else Look(WarmLight, WarmWinLight, WarmLossLight)
     Palette.PAPER -> if (dark) Ink else Paper
     Palette.CATPPUCCIN -> if (dark) CatppuccinMacchiato else CatppuccinLatte
     Palette.ROSE_PINE -> if (dark) RosePineMoon else RosePineDawn
@@ -27,9 +31,14 @@ fun Palette.look(dark: Boolean): Look = when (this) {
     Palette.KANAGAWA -> if (dark) KanagawaWave else KanagawaLotus
 }
 
-/** Kimyou's own greens for a game won, at 4.5:1 or more on its surfaces. */
+/**
+ * Kimyou's own greens for a game won and reds for a game lost, at 4.5:1 or more on its surfaces;
+ * soft when dark, so they sit calmly in charts.
+ */
 private val WarmWinLight = Color(0xFF2E6B30)
-private val WarmWinDark = Color(0xFF8FD694)
+private val WarmWinDark = Color(0xFF9DBF9A)
+private val WarmLossLight = Color(0xFFBA1A1A)
+private val WarmLossDark = Color(0xFFD9A39B)
 
 /**
  * The colours a palette publishes, which a Material scheme is made from. Surfaces run from
@@ -42,7 +51,8 @@ private class Surfaces(val lowest: Long, val base: Long, val high: Long, val hig
 
 private class Inks(val text: Long, val subtext: Long, val outline: Long, val outlineVariant: Long)
 
-private class Accents(val primary: Long, val secondary: Long, val tertiary: Long, val error: Long, val win: Long)
+/** [loss] is the palette's red for a game lost: its error red unless that's too loud beside [win]. */
+private class Accents(val primary: Long, val secondary: Long, val tertiary: Long, val error: Long, val win: Long, val loss: Long = error)
 
 private val Paper = look(
     dark = false,
@@ -103,7 +113,8 @@ private val GruvboxDark = look(
     Tones(
         Surfaces(0xFF1D2021, 0xFF282828, 0xFF3C3836, 0xFF504945),
         Inks(0xFFEBDBB2, 0xFFBDAE93, 0xFF928374, 0xFF504945),
-        Accents(0xFFFE8019, 0xFF83A598, 0xFF8EC07C, 0xFFFB4934, 0xFFB8BB26)
+        // Gruvbox's bright red is an alarm; a lost game gets gruvbox-material's softer red.
+        Accents(0xFFFE8019, 0xFF83A598, 0xFF8EC07C, 0xFFFB4934, 0xFFB8BB26, loss = 0xFFEA6962)
     )
 )
 
@@ -205,7 +216,7 @@ private fun look(dark: Boolean, tones: Tones): Look {
         surfaceContainerHigh = high,
         surfaceContainerHighest = highest
     )
-    return Look(scheme, readable(tones.accents.win))
+    return Look(scheme, readable(tones.accents.win), readable(tones.accents.loss))
 }
 
 /** The accent, moved towards [toward] in small steps until it reads at 4.5:1 on the background. */

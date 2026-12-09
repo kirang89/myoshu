@@ -450,3 +450,190 @@ private fun finishedGameEntry(json: JSONObject): FinishedGameEntry? {
         height = json.optInt("height", USUAL_SIZE)
     )
 }
+
+/**
+ * A player's profile, every number and position ready to draw: chart positions run from 0 to 1
+ * across (and up) each chart. Cards are null until there's something to show.
+ */
+data class ProfileView(
+    /** Fetching from OGS, the first time or to check what's shown. */
+    val loading: Boolean,
+    /** What went wrong, when there's nothing to show. */
+    val message: String,
+    val header: ProfileHeader?,
+    val rating: RatingCard?,
+    val results: ResultsCard?,
+    val opponents: OpponentsCard?,
+    val calendar: CalendarCard?
+)
+
+data class ProfileHeader(val name: String, val flag: String, val avatar: String?)
+
+enum class Trend { UP, DOWN, FLAT }
+
+data class RatingCard(
+    /** "7k · 1612 ± 64" */
+    val title: String,
+    /** "+86 in 3 months" */
+    val change: String,
+    val trend: Trend,
+    /** 1M, 3M, 1Y, All: one is on. */
+    val ranges: List<FilterChip>,
+    /** Oldest first, the last one now. */
+    val points: List<ChartPoint>
+)
+
+/** x from 0 to 1 across; y (the rating), low and high (less and plus its deviation) from 0 (bottom) to 1 (top). */
+data class ChartPoint(val x: Float, val y: Float, val low: Float, val high: Float)
+
+data class ResultsCard(val title: String, val detail: String, val rated: RatedResults?)
+
+data class RatedResults(
+    val winRate: String,
+    val winRateLabel: String,
+    val won: String,
+    val lost: String,
+    /** Of a 10×10 grid: wins, then losses; any left are draws. */
+    val wonSquares: Int,
+    val lostSquares: Int,
+    val coloursTitle: String,
+    val coloursDetail: String,
+    val colours: List<ColourResults>,
+    val endingsTitle: String,
+    val endings: List<EndingResults>
+)
+
+/** Losses to the left of the stone, wins to the right; lengths from 0 to 1 of the room on that side. */
+data class ColourResults(val color: StoneColor, val won: String, val lost: String, val wonLength: Float, val lostLength: Float)
+
+/** A ring: how much of it is wins, then losses, from 0 to 1. */
+data class EndingResults(val label: String, val count: String, val wonShare: Float, val lostShare: Float)
+
+data class OpponentsCard(
+    val title: String,
+    val detail: String,
+    /** Weakest first. */
+    val buckets: List<RankBucket>,
+    /** Where my rank falls, from 0 to 1 across. */
+    val youX: Float,
+    val youLabel: String,
+    val dots: List<GameDot>,
+    val weaker: String,
+    val stronger: String,
+    val legendWon: String,
+    val legendLost: String,
+    val legendBars: String
+)
+
+/** [height] from 0 to 1 of the tallest bar. */
+data class RankBucket(val label: String, val height: Float)
+
+/** x from 0 to 1 across; y from 0 to 1 away from the line: up for a win, down for a loss. */
+data class GameDot(val x: Float, val y: Float, val won: Boolean)
+
+data class CalendarCard(
+    val title: String,
+    val detail: String,
+    /** Week by week, seven days each, Sunday first: -1 for a day to come, else 0 (none) to [CalendarCard.MOST]. */
+    val days: List<Int>,
+    val start: String,
+    val end: String
+) {
+    companion object {
+        const val MOST = 3
+    }
+}
+
+sealed interface ProfileIntent {
+    data class Range(val range: String) : ProfileIntent
+
+    data object Refresh : ProfileIntent
+}
+
+/** The Profile screen's view and intents. */
+internal object ProfileJson {
+    fun profileView(json: JSONObject) = ProfileView(
+        loading = json.optBoolean("loading"),
+        message = json.optString("message"),
+        header = json.optJSONObject("header")?.let {
+            ProfileHeader(it.optString("name"), it.optString("flag"), if (it.isNull("avatar")) null else it.optString("avatar"))
+        },
+        rating = json.optJSONObject("rating")?.let(::ratingCard),
+        results = json.optJSONObject("results")?.let(::resultsCard),
+        opponents = json.optJSONObject("opponents")?.let(::opponentsCard),
+        calendar = json.optJSONObject("calendar")?.let {
+            CalendarCard(
+                title = it.optString("title"),
+                detail = it.optString("detail"),
+                days = it.optJSONArray("days").ints(),
+                start = it.optString("start"),
+                end = it.optString("end")
+            )
+        }
+    )
+
+    fun intent(intent: ProfileIntent): JSONObject = when (intent) {
+        is ProfileIntent.Range -> JSONObject().put("type", "range").put("range", intent.range)
+        ProfileIntent.Refresh -> JSONObject().put("type", "refresh")
+    }
+
+    private fun ratingCard(json: JSONObject) = RatingCard(
+        title = json.optString("title"),
+        change = json.optString("change"),
+        trend = when (json.optString("trend")) {
+            "up" -> Trend.UP
+            "down" -> Trend.DOWN
+            else -> Trend.FLAT
+        },
+        ranges = json.optJSONArray("ranges").objects().map { FilterChip(it.optString("id"), it.optString("label"), it.optBoolean("on")) },
+        points = json.optJSONArray("points").objects().map {
+            ChartPoint(it.float("x"), it.float("y"), it.float("low"), it.float("high"))
+        }
+    )
+
+    private fun resultsCard(json: JSONObject) = ResultsCard(
+        title = json.optString("title"),
+        detail = json.optString("detail"),
+        rated = json.optJSONObject("rated")?.let { rated ->
+            RatedResults(
+                winRate = rated.optString("winRate"),
+                winRateLabel = rated.optString("winRateLabel"),
+                won = rated.optString("won"),
+                lost = rated.optString("lost"),
+                wonSquares = rated.optInt("wonSquares"),
+                lostSquares = rated.optInt("lostSquares"),
+                coloursTitle = rated.optString("coloursTitle"),
+                coloursDetail = rated.optString("coloursDetail"),
+                colours = rated.optJSONArray("colours").objects().mapNotNull {
+                    val color = color(it.optString("color")) ?: return@mapNotNull null
+                    ColourResults(color, it.optString("won"), it.optString("lost"), it.float("wonLength"), it.float("lostLength"))
+                },
+                endingsTitle = rated.optString("endingsTitle"),
+                endings = rated.optJSONArray("endings").objects().map {
+                    EndingResults(it.optString("label"), it.optString("count"), it.float("wonShare"), it.float("lostShare"))
+                }
+            )
+        }
+    )
+
+    private fun opponentsCard(json: JSONObject): OpponentsCard {
+        val you = json.optJSONObject("you")
+        return OpponentsCard(
+            title = json.optString("title"),
+            detail = json.optString("detail"),
+            buckets = json.optJSONArray("buckets").objects().map { RankBucket(it.optString("label"), it.float("height")) },
+            youX = you?.float("x") ?: 0f,
+            youLabel = you?.optString("label").orEmpty(),
+            dots = json.optJSONArray("dots").objects().map { GameDot(it.float("x"), it.float("y"), it.optBoolean("won")) },
+            weaker = json.optString("weaker"),
+            stronger = json.optString("stronger"),
+            legendWon = json.optString("legendWon"),
+            legendLost = json.optString("legendLost"),
+            legendBars = json.optString("legendBars")
+        )
+    }
+
+    private fun JSONObject.float(key: String): Float = optDouble(key, 0.0).toFloat()
+
+    private fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { optInt(it) }
+}

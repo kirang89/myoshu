@@ -6,6 +6,7 @@ import type { Color, FinishedGame, FinishedGamesPage, GameRecord, GameResult, Ga
 import type { GameClock, PlayerTime } from '../game/clock.ts';
 import { AUTOMATIC_HANDICAP } from '../game/challenge.ts';
 import type { CreatedChallenge, NewChallenge, OpenChallenge, TimeControl } from '../game/challenge.ts';
+import type { Ending, FinishedTally, PlayerDetails, RatedGame, RatingHistory } from '../game/player-stats.ts';
 
 // ─── Points ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -285,6 +286,114 @@ export function finishedFrom(game: WireFinishedGame): FinishedGame {
 
 export function finishedPageFrom(page: WireGamesPage): FinishedGamesPage {
   return { games: (page.results ?? []).map(finishedFrom), more: Boolean(page.next), total: page.count ?? null };
+}
+
+// ─── Players ─────────────────────────────────────────────────────────────────────────────────────
+
+/** /api/v1/players/:id, the parts read here (OGS's /full has these too, with much else beside). */
+export interface WirePlayer {
+  id: number;
+  username: string;
+  country?: string;
+  icon?: string;
+  ranking?: number;
+  professional?: boolean;
+  ratings?: { overall?: { rating?: number; deviation?: number } };
+}
+
+/** OGS's starting rating and deviation, for a player it has no rating for yet. */
+const NEW_RATING = { rating: 1500, deviation: 350 };
+
+export function playerFrom(player: WirePlayer, avatarOf: (icon: string | undefined) => string | null): PlayerDetails {
+  const overall = player.ratings?.overall;
+  return {
+    id: player.id,
+    name: player.username,
+    country: /^[a-z]{2}$/i.test(player.country ?? '') ? (player.country ?? '').toLowerCase() : '',
+    avatar: avatarOf(player.icon),
+    // OGS's own client starts an unknown rank at 18 (12k).
+    ranking: player.ranking ?? 18,
+    professional: player.professional === true,
+    rating: overall?.rating ?? NEW_RATING.rating,
+    deviation: overall?.deviation ?? NEW_RATING.deviation,
+  };
+}
+
+/**
+ * How a game ended, from the result OGS's rating history gives it: "Resignation", "12.5 points"
+ * (counted, after both passed), "Timeout", or something rarer ("Disqualification",
+ * "Disconnection", "Moderator Decision", "Ladder Withdrawn", ''), which is 'other'.
+ */
+export function endingFrom(result: string): Ending {
+  const text = result.trim().toLowerCase();
+  if (text === 'resignation') {
+    return 'resign';
+  }
+  if (/^\d+(?:\.\d+)? points?$/.test(text)) {
+    return 'points';
+  }
+  return text === 'timeout' ? 'time' : 'other';
+}
+
+/**
+ * /termination-api/player/:id/v5-rating-history, which is tab-separated text, not JSON: a header
+ * row, then one row per rated game, newest first. The oldest row is the starting rating
+ * (game_id 0, extra {"special":"initial rating"}), not a game; it's there only when the list
+ * reaches back to the start. Annulled games, and rows with an outcome other than win (1), loss (0)
+ * or draw (0.5), are left out.
+ */
+export function ratingHistoryFrom(tsv: string): RatingHistory {
+  const lines = tsv.split('\n');
+  const header = (lines[0] ?? '').trim().split('\t');
+  const column = (name: string): number => header.indexOf(name);
+  const at = {
+    ended: column('ended'),
+    gameId: column('game_id'),
+    black: column('played_black'),
+    rating: column('rating'),
+    deviation: column('deviation'),
+    opponent: column('opponent_rating'),
+    outcome: column('outcome'),
+    extra: column('extra'),
+    annulled: column('annulled'),
+    result: column('result'),
+  };
+  const games: Array<RatedGame> = [];
+  let start: RatingHistory['start'] = null;
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i]?.replace(/\r$/, '') ?? '';
+    if (!line) {
+      continue;
+    }
+    const cells = line.split('\t');
+    const cell = (index: number): string => cells[index] ?? '';
+    const gameId = Number(cell(at.gameId));
+    if (gameId === 0 || cell(at.extra).includes('initial rating')) {
+      start = { time: Number(cell(at.ended)) * 1000, rating: Number(cell(at.rating)) || 1500, deviation: Number(cell(at.deviation)) || 350 };
+      continue;
+    }
+    const outcome = Number(cell(at.outcome));
+    const ended = Number(cell(at.ended));
+    const rating = Number(cell(at.rating));
+    if (cell(at.annulled) === '1' || !(outcome === 0 || outcome === 0.5 || outcome === 1) || !Number.isFinite(ended) || !Number.isFinite(rating)) {
+      continue;
+    }
+    games.push({
+      gameId,
+      ended: ended * 1000,
+      playedBlack: cell(at.black) === '1',
+      rating,
+      deviation: Number(cell(at.deviation)) || 0,
+      opponentRating: Number(cell(at.opponent)) || 0,
+      outcome: outcome === 1 ? 'won' : outcome === 0 ? 'lost' : 'drawn',
+      ending: endingFrom(cell(at.result)),
+    });
+  }
+  return { games, complete: start !== null, start };
+}
+
+export function tallyFrom(page: WireGamesPage): FinishedTally {
+  return { count: page.count ?? 0, newestGameId: page.results?.[0]?.id ?? null };
 }
 
 // ─── Challenges ──────────────────────────────────────────────────────────────────────────────────
