@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,6 +34,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
@@ -55,12 +57,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kimyou.R
 import kimyou.core.AccountLine
@@ -71,6 +75,7 @@ import kimyou.core.Turn
 import kimyou.core.WaitingChallenge
 import kimyou.design.AboutDialog
 import kimyou.design.Avatar
+import kimyou.design.BoardThumbnail
 import kimyou.design.ConfirmDialog
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonFade
@@ -155,7 +160,7 @@ fun GamesScreen(view: GamesView?, account: AccountLine?, version: String, askFor
                 modifier = Modifier.fillMaxSize(),
                 skeleton = { GamesSkeleton() }
             ) {
-                if (view != null) GameList(view, askForNotifications, actions, list)
+                if (view != null) GameList(view, askForNotifications, actions, list) { -scroll.state.heightOffset }
             }
         }
     }
@@ -175,15 +180,28 @@ private fun GamesSkeleton() {
 }
 
 @Composable
-private fun GameList(view: GamesView, askForNotifications: Boolean, actions: GamesActions, list: LazyListState) {
+private fun GameList(view: GamesView, askForNotifications: Boolean, actions: GamesActions, list: LazyListState, collapsedBy: () -> Float) {
     var withdrawing by remember { mutableStateOf<WaitingChallenge?>(null) }
     val groups = listOf(
-        R.string.turn_mine to view.games.filter { it.turn == Turn.MINE },
-        R.string.turn_scoring to view.games.filter { it.turn == Turn.SCORING },
-        R.string.turn_theirs to view.games.filter { it.turn == Turn.THEIRS }
-    ).filter { (_, games) -> games.isNotEmpty() }
+        Group(ListSection.MINE, R.string.turn_mine, view.games.filter { it.turn == Turn.MINE }),
+        Group(ListSection.SCORING, R.string.turn_scoring, view.games.filter { it.turn == Turn.SCORING }),
+        Group(ListSection.THEIRS, R.string.turn_theirs, view.games.filter { it.turn == Turn.THEIRS })
+    ).filter { it.games.isNotEmpty() }
+    val showMessage = view.message.isNotEmpty() || (groups.isEmpty() && view.waiting.isEmpty())
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val density = LocalDensity.current
+        val measures = listMeasures()
+        val counts = groups.associate { it.section to it.games.size } +
+            mapOf(ListSection.WAITING to view.waiting.size, ListSection.FINISHED to view.finished.size)
+        // Sized for the list under the expanded app bar, so rows don't change size as it collapses.
+        val reserved = (if (askForNotifications) PROMPT_HEIGHT else 0.dp) + (if (showMessage) MESSAGE_HEIGHT else 0.dp)
+        val available by remember(counts, measures, reserved) {
+            derivedStateOf { (maxHeight - reserved).value + with(density) { collapsedBy().toDp().value } }
+        }
+        val sizes = remember(counts, measures, available) { rowSizes(counts, available, measures) }
+        fun sizeOf(section: ListSection) = sizes[section] ?: RowSize.STANDARD
+
         LazyColumn(
             state = list,
             // Not stretched across a tablet: lists read best at about the width of a phone.
@@ -196,7 +214,7 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
             if (askForNotifications) {
                 item(key = "notifications") { Box(Modifier.itemMotion(this)) { NotificationsPrompt(actions) } }
             }
-            if (view.message.isNotEmpty() || (groups.isEmpty() && view.waiting.isEmpty())) {
+            if (showMessage) {
                 item(key = "message") {
                     Text(
                         view.message.ifEmpty { stringResource(R.string.games_empty) },
@@ -206,11 +224,11 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
                     )
                 }
             }
-            groups.forEach { (title, games) -> group(title, games, actions) }
-            if (view.waiting.isNotEmpty()) waiting(view.waiting) { withdrawing = it }
+            groups.forEach { group(it, sizeOf(it.section), actions) }
+            if (view.waiting.isNotEmpty()) waiting(view.waiting, sizeOf(ListSection.WAITING)) { withdrawing = it }
             if (view.finished.isNotEmpty()) {
-                finishedTitle(onSeeAll = actions::pastGames)
-                finishedGames(view.finished, onOpen = actions::openGame)
+                finishedTitle(count = view.finishedTotal.takeIf { it > view.finished.size }, onSeeAll = actions::pastGames)
+                finishedGames(view.finished, onOpen = actions::openGame, size = sizeOf(ListSection.FINISHED))
             }
         }
     }
@@ -227,68 +245,151 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
     }
 }
 
+/** One of the groups of active games: its place in the list, its heading and its games. */
+private class Group(val section: ListSection, @param:StringRes val title: Int, val games: List<GameListEntry>)
+
+/** Room the notifications card and the message take above the groups, roughly. */
+private val PROMPT_HEIGHT = 208.dp
+private val MESSAGE_HEIGHT = 72.dp
+
+/** The heights the list's rows are drawn at, for [rowSizes] to add up. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun LazyListScope.group(title: Int, games: List<GameListEntry>, actions: GamesActions) {
-    groupTitle(title)
-    itemsIndexed(games, key = { _, game -> game.gameId }) { index, game ->
-        SegmentedListItem(
-            onClick = { actions.openGame(game.gameId) },
-            shapes = ListItemDefaults.segmentedShapes(index = index, count = games.size),
-            modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap),
+@Composable
+private fun listMeasures(): ListMeasures {
+    val heading = with(LocalDensity.current) { MaterialTheme.typography.titleSmall.lineHeight.toDp() }
+    return ListMeasures(
+        heading = (HEADING_TOP + heading + HEADING_BOTTOM).value,
+        finishedHeading = FINISHED_HEADING.value,
+        gap = ListItemDefaults.SegmentedGap.value
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+private fun LazyListScope.group(group: Group, size: RowSize, actions: GamesActions) {
+    groupTitle(group.title, group.games.size)
+    itemsIndexed(group.games, key = { _, game -> game.gameId }) { index, game ->
+        val shapes = ListItemDefaults.segmentedShapes(index = index, count = group.games.size)
+        val modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap)
+        GameRow(game, size, shapes, modifier) { actions.openGame(game.gameId) }
+    }
+}
+
+/**
+ * One of my games. Compact: my stone, the opponent, and the board size with my time left. Standard
+ * adds the game's name under the opponent. Roomy pictures the board and adds the move number.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GameRow(game: GameListEntry, size: RowSize, shapes: ListItemShapes, modifier: Modifier, onOpen: () -> Unit) {
+    val boardSize = stringResource(R.string.game_details_no_name, game.size)
+    val clock: @Composable () -> Unit = { ClockText(game.clock, game.urgent) }
+    when (size) {
+        RowSize.COMPACT -> SegmentedListItem(
+            onClick = onOpen,
+            shapes = shapes,
+            modifier = modifier.height(COMPACT_ROW),
+            contentPadding = COMPACT_PADDING,
+            leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 20.dp, grain = game.gameId) },
+            trailingContent = { ClockText(listOf(boardSize, game.clock).filter { it.isNotEmpty() }.joinToString(" · "), game.urgent) }
+        ) {
+            Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        RowSize.STANDARD -> SegmentedListItem(
+            onClick = onOpen,
+            shapes = shapes,
+            modifier = modifier.height(STANDARD_ROW),
             leadingContent = { Stone(black = game.myColor == StoneColor.BLACK, size = 28.dp, grain = game.gameId) },
+            trailingContent = if (game.clock.isEmpty()) null else clock,
             supportingContent = { Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        ) {
+            Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+
+        RowSize.ROOMY -> SegmentedListItem(
+            onClick = onOpen,
+            shapes = shapes,
+            modifier = modifier.height(ROOMY_ROW),
+            verticalAlignment = Alignment.CenterVertically,
+            leadingContent = { BoardThumbnail(game.size, game.size) },
+            trailingContent = if (game.clock.isEmpty()) null else clock,
+            supportingContent = {
+                Column {
+                    Text(details(game), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.move_number, game.moveNumber), maxLines = 1)
+                }
+            }
         ) {
             Text(game.opponent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
-private fun LazyListScope.groupTitle(title: Int) {
+/** My time left, in the accent colour when it's running short. */
+@Composable
+private fun ClockText(text: String, urgent: Boolean) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelMedium,
+        color = if (urgent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1
+    )
+}
+
+/** A group's heading, with how many it holds when that's more than one. */
+private fun LazyListScope.groupTitle(@StringRes title: Int, count: Int) {
     item(key = "title-$title") {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.itemMotion(this)
-                .padding(top = 20.dp, bottom = 8.dp)
-                .semantics { heading() }
-        )
+        Row(
+            Modifier.itemMotion(this)
+                .padding(top = HEADING_TOP, bottom = HEADING_BOTTOM)
+                .semantics(mergeDescendants = true) { heading() },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            if (count > 1) GroupCount(count)
+        }
     }
 }
 
 /** My open challenges. Tapping one does nothing; its close button withdraws it, after asking. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun LazyListScope.waiting(challenges: List<WaitingChallenge>, withdraw: (WaitingChallenge) -> Unit) {
-    groupTitle(R.string.turn_waiting)
+private fun LazyListScope.waiting(challenges: List<WaitingChallenge>, size: RowSize, withdraw: (WaitingChallenge) -> Unit) {
+    groupTitle(R.string.turn_waiting, challenges.size)
     itemsIndexed(challenges, key = { _, challenge -> "challenge-${challenge.challengeId}" }) { index, challenge ->
+        val compact = size == RowSize.COMPACT
         SegmentedListItem(
             onClick = { withdraw(challenge) },
             shapes = ListItemDefaults.segmentedShapes(index = index, count = challenges.size),
-            modifier = Modifier.itemMotion(this).padding(bottom = ListItemDefaults.SegmentedGap),
+            modifier = Modifier.itemMotion(this)
+                .padding(bottom = ListItemDefaults.SegmentedGap)
+                .height(if (compact) COMPACT_ROW else STANDARD_ROW),
+            contentPadding = if (compact) COMPACT_PADDING else ListItemDefaults.ContentPadding,
             leadingContent = {
-                Icon(painterResource(R.drawable.ic_hourglass), contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                Icon(
+                    painterResource(R.drawable.ic_hourglass),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.tertiary,
+                    modifier = if (compact) Modifier.size(20.dp) else Modifier
+                )
             },
             trailingContent = {
                 IconButton(onClick = { withdraw(challenge) }) {
                     Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.withdraw_challenge))
                 }
             },
-            supportingContent = { Text(challenge.details, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            supportingContent = if (compact) null else ({ Text(challenge.details, maxLines = 1, overflow = TextOverflow.Ellipsis) })
         ) {
             Text(challenge.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+/** "19×19 · Friendly Match", or just "19×19". The stone already says which colour I play. */
 @Composable
-private fun details(game: GameListEntry): String {
-    val size = if (game.name.isEmpty()) {
-        stringResource(R.string.game_details_no_name, game.size)
-    } else {
-        stringResource(R.string.game_details, game.size, game.name)
-    }
-    val color = stringResource(if (game.myColor == StoneColor.BLACK) R.string.playing_black else R.string.playing_white)
-    return "$size · $color"
+private fun details(game: GameListEntry): String = if (game.name.isEmpty()) {
+    stringResource(R.string.game_details_no_name, game.size)
+} else {
+    stringResource(R.string.game_details, game.size, game.name)
 }
 
 /** Asks for the notification permission in context, saying what it's for, as Android's guidelines ask. */

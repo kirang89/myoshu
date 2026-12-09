@@ -9,6 +9,7 @@
 #   relaunch                  restart the app and wait for the games list
 #   open-game [n]             open the nth game on the list (default 1) and wait for its board
 #   look <theme|board>...     set the theme (system|light|dark) and/or board (classic|realistic) without Settings
+#   games <busy|mid|quiet|live>  show a made-up games list of that size, or the real one again
 #   shot [file] [WxH+X+Y]     screenshot to a PNG (default /tmp/kimyou-shot.png), optionally cropped
 #   eval <js>                 evaluate JavaScript in the WebView and print the result as JSON
 #
@@ -113,6 +114,13 @@ look() {
   sleep 1
 }
 
+games() {
+  local usage="usage: games busy|mid|quiet|live"
+  [[ "${1:-}" =~ ^(busy|mid|quiet|live)$ ]] || die "$usage"
+  # A running app gets it as a new intent and stays on its screen; adb warns about that.
+  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.games "$1" >/dev/null 2>&1
+}
+
 shot() {
   local file="${1:-/tmp/kimyou-shot.png}" crop="${2:-}"
   "$ADB" exec-out screencap -p >"$file"
@@ -143,7 +151,8 @@ case "$command" in
   relaunch) relaunch ;;
   open-game) open_game "$@" ;;
   look) look "$@" ;;
+  games) games "$@" ;;
   shot) shot "$@" ;;
   eval) webview_eval "$@" ;;
-  *) sed -n '2,17s/^# \{0,1\}//p' "$0"; [[ -z "$command" ]] || exit 2 ;;
+  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; [[ -z "$command" ]] || exit 2 ;;
 esac

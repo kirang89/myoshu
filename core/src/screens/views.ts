@@ -21,12 +21,14 @@ export interface GamesView {
   readonly loading: boolean;
   /** Something to tell the person, such as an error or "No active games". */
   readonly message: string;
-  /** Games waiting on me first. */
+  /** Games waiting on me first, the one with the least time left at the top. */
   readonly games: ReadonlyArray<GameListEntry>;
   /** My open challenges, waiting for someone to accept them; newest first. */
   readonly waiting: ReadonlyArray<WaitingChallenge>;
   /** My most recently finished games, newest first: a few, with the rest on the Past games screen. */
   readonly finished: ReadonlyArray<FinishedGameEntry>;
+  /** How many finished games I have in all, to say beside the few shown. */
+  readonly finishedTotal: number;
   /** Who is signed in, once OGS has said; null until then. */
   readonly account: AccountLine | null;
 }
@@ -46,6 +48,9 @@ export interface FinishedGameEntry {
   readonly gameId: number;
   readonly opponent: string;
   readonly myColor: Color;
+  /** The board's size, for a picture of it. */
+  readonly width: number;
+  readonly height: number;
   /** "19×19 · 3 Dec" */
   readonly details: string;
   /** "Won by 6.5", "Lost by resignation" */
@@ -71,6 +76,12 @@ export interface GameListEntry {
   readonly myColor: Color;
   readonly size: number;
   readonly turn: 'mine' | 'theirs' | 'scoring';
+  /** How many moves have been played. */
+  readonly moveNumber: number;
+  /** On my move, the time I have left: "9 h left", "2 days left", "Paused"; '' otherwise, or when unknown. */
+  readonly clock: string;
+  /** On my move, with under 24 hours left. */
+  readonly urgent: boolean;
 }
 
 export type GamesIntent = { readonly type: 'refresh' } | { readonly type: 'withdraw'; readonly challengeId: number };

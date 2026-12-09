@@ -220,7 +220,7 @@ export function fakeServer(
       await Promise.resolve();
       const all = options.finished ?? [];
       const from = (page - 1) * pageSize;
-      return { games: all.slice(from, from + pageSize), more: from + pageSize < all.length };
+      return { games: all.slice(from, from + pageSize), more: from + pageSize < all.length, total: all.length };
     },
     watchActiveGames: () => () => {},
     openGame(_gameId, onUpdate) {

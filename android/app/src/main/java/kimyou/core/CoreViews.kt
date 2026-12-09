@@ -17,6 +17,8 @@ data class GamesView(
     val games: List<GameListEntry>,
     val waiting: List<WaitingChallenge> = emptyList(),
     val finished: List<FinishedGameEntry> = emptyList(),
+    /** How many finished games there are in all, beyond the few in [finished]. */
+    val finishedTotal: Int = finished.size,
     /** Who is signed in, once OGS has said. */
     val account: AccountLine? = null
 )
@@ -48,7 +50,10 @@ data class FinishedGameEntry(
     val details: String,
     /** "Won by 6.5" */
     val result: String,
-    val outcome: Outcome
+    val outcome: Outcome,
+    /** The board's size, for a picture of it. */
+    val width: Int = 19,
+    val height: Int = 19
 )
 
 /** Every finished game of mine, newest first, grouped by month: the Past games screen. */
@@ -75,7 +80,20 @@ sealed interface PastGamesIntent {
 /** One of my open challenges, waiting for an opponent. */
 data class WaitingChallenge(val challengeId: Long, val title: String, val details: String, val withdraw: Confirmation)
 
-data class GameListEntry(val gameId: Long, val name: String, val opponent: String, val myColor: StoneColor, val size: Int, val turn: Turn)
+data class GameListEntry(
+    val gameId: Long,
+    val name: String,
+    val opponent: String,
+    val myColor: StoneColor,
+    val size: Int,
+    val turn: Turn,
+    /** How many moves have been played. */
+    val moveNumber: Int = 0,
+    /** On my move, the time I have left: "9 h left", "Paused"; empty otherwise. */
+    val clock: String = "",
+    /** On my move, with under 24 hours left. */
+    val urgent: Boolean = false
+)
 
 enum class Turn { MINE, THEIRS, SCORING }
 
@@ -244,6 +262,7 @@ internal object CoreJson {
             )
         },
         finished = json.optJSONArray("finished").objects().mapNotNull(::finishedGameEntry),
+        finishedTotal = json.optInt("finishedTotal"),
         account = json.optJSONObject("account")?.let {
             AccountLine(it.optString("name"), if (it.isNull("avatar")) null else it.optString("avatar"))
         }
@@ -357,7 +376,10 @@ internal object CoreJson {
                 "mine" -> Turn.MINE
                 "scoring" -> Turn.SCORING
                 else -> Turn.THEIRS
-            }
+            },
+            moveNumber = json.optInt("moveNumber"),
+            clock = json.optString("clock"),
+            urgent = json.optBoolean("urgent")
         )
     }
 
@@ -412,6 +434,9 @@ internal object PastGamesJson {
     }
 }
 
+/** The board size to assume when a core too old to send one doesn't say. */
+private const val USUAL_SIZE = 19
+
 private fun finishedGameEntry(json: JSONObject): FinishedGameEntry? {
     val myColor = color(json.optString("myColor")) ?: return null
     return FinishedGameEntry(
@@ -420,6 +445,8 @@ private fun finishedGameEntry(json: JSONObject): FinishedGameEntry? {
         myColor = myColor,
         details = json.optString("details"),
         result = json.optString("result"),
-        outcome = Outcome.of(json.optString("outcome"))
+        outcome = Outcome.of(json.optString("outcome")),
+        width = json.optInt("width", USUAL_SIZE),
+        height = json.optInt("height", USUAL_SIZE)
     )
 }

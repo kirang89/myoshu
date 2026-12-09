@@ -52,12 +52,21 @@ class CoreViewsTest {
         val view = CoreJson.gamesView(
             JSONObject(
                 """
-                {"loading": false, "message": "",
-                 "games": [{"gameId": 3, "name": "Friendly", "opponent": "them", "myColor": "white", "size": 19, "turn": "scoring"}]}
+                {"loading": false, "message": "", "finishedTotal": 20,
+                 "games": [{"gameId": 3, "name": "Friendly", "opponent": "them", "myColor": "white", "size": 19, "turn": "scoring"},
+                           {"gameId": 4, "name": "", "opponent": "you", "myColor": "black", "size": 9, "turn": "mine",
+                            "moveNumber": 87, "clock": "9 h left", "urgent": true}]}
                 """
             )
         )
-        assertEquals(listOf(GameListEntry(3, "Friendly", "them", StoneColor.WHITE, 19, Turn.SCORING)), view.games)
+        assertEquals(
+            listOf(
+                GameListEntry(3, "Friendly", "them", StoneColor.WHITE, 19, Turn.SCORING),
+                GameListEntry(4, "", "you", StoneColor.BLACK, 9, Turn.MINE, moveNumber = 87, clock = "9 h left", urgent = true)
+            ),
+            view.games
+        )
+        assertEquals(20, view.finishedTotal)
     }
 
     @Test
@@ -191,10 +200,10 @@ class CoreViewsTest {
 
     @Test
     fun `reads finished games, on the list and on Past games`() {
-        val entry = """{"gameId": 5, "opponent": "them", "myColor": "black", "details": "19×19 · 3 Dec",
-            "result": "Lost by resignation", "outcome": "lost"}"""
+        val entry = """{"gameId": 5, "opponent": "them", "myColor": "black", "details": "13×13 · 3 Dec",
+            "result": "Lost by resignation", "outcome": "lost", "width": 13, "height": 13}"""
         val games = CoreJson.gamesView(JSONObject("""{"loading": false, "message": "", "games": [], "finished": [$entry]}"""))
-        val expected = FinishedGameEntry(5, "them", StoneColor.BLACK, "19×19 · 3 Dec", "Lost by resignation", Outcome.LOST)
+        val expected = FinishedGameEntry(5, "them", StoneColor.BLACK, "13×13 · 3 Dec", "Lost by resignation", Outcome.LOST, 13, 13)
         assertEquals(listOf(expected), games.finished)
 
         val past = PastGamesJson.pastGamesView(

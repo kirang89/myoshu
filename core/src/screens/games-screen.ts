@@ -24,6 +24,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
   let session: Session | null = null;
   let challenges: ReadonlyArray<OpenChallenge> = [];
   let finished: ReadonlyArray<FinishedGameEntry> = [];
+  let finishedTotal = 0;
   /** Challenges withdrawn here, hidden before OGS confirms. */
   const withdrawn = new Set<number>();
   let loading = true;
@@ -41,7 +42,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
 
   function viewOf(): GamesView {
     const me = session?.me;
-    const entries = me ? listEntries([...games.values()], me) : [];
+    const entries = me ? listEntries([...games.values()], me, options.now?.() ?? Date.now()) : [];
     const myId = me?.id;
     const waiting = challenges
       .filter(c => c.creator.id === myId && !withdrawn.has(c.id))
@@ -49,7 +50,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
       .map(waitingChallenge);
     const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
     const account = me ? { name: me.name, avatar: me.avatar } : null;
-    return { loading, message, games: entries, waiting, finished, account };
+    return { loading, message, games: entries, waiting, finished, finishedTotal, account };
   }
 
   async function load(): Promise<void> {
@@ -64,7 +65,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
         return;
       }
       session = signedIn;
-      finished = recent;
+      ({ finished, finishedTotal } = recent);
       games.clear();
       stopWatchingChallenges ??= connection.watchOpenChallenges(list => {
         challenges = list;
@@ -89,10 +90,11 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
     emit();
   }
 
-  async function recentFinished(signedIn: Session): Promise<ReadonlyArray<FinishedGameEntry>> {
+  async function recentFinished(signedIn: Session): Promise<{ finished: ReadonlyArray<FinishedGameEntry>; finishedTotal: number }> {
     const page = await signedIn.connection.finishedGames(signedIn.me.id, 1, RECENT_FINISHED);
     const now = options.now?.() ?? Date.now();
-    return page.games.flatMap(game => finishedEntry(game, signedIn.me, now) ?? []);
+    const recent = page.games.flatMap(game => finishedEntry(game, signedIn.me, now) ?? []);
+    return { finished: recent, finishedTotal: Math.max(page.total ?? 0, recent.length) };
   }
 
   /** A game just ended: it joins the finished games. A failure leaves them as they were. */
@@ -101,7 +103,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
       return;
     }
     try {
-      finished = await recentFinished(session);
+      ({ finished, finishedTotal } = await recentFinished(session));
     } catch {
       return;
     }
@@ -152,19 +154,69 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
   };
 }
 
-/** Games as list entries: mine to play first, then those being scored, then the rest, newest first within each. */
-export function listEntries(games: ReadonlyArray<GameSummary>, me: Player): Array<GameListEntry> {
+/** Under this much time left on my move, the list makes the game stand out. */
+const URGENT_MS = 24 * 3600 * 1000;
+
+/**
+ * Games as list entries: mine to play first, the least time left at the top; then those being
+ * scored; then the rest. Otherwise newest first. `now`, in ms, is for the clocks.
+ */
+export function listEntries(games: ReadonlyArray<GameSummary>, me: Player, now: number): Array<GameListEntry> {
   const order = { mine: 0, scoring: 1, theirs: 2 } as const;
   return games
-    .flatMap(game => (game.phase === 'finished' ? [] : [entryFor(game, me)]))
-    .toSorted((a, b) => order[a.turn] - order[b.turn] || b.gameId - a.gameId);
+    .flatMap(game => (game.phase === 'finished' ? [] : [{ game, entry: entryFor(game, me, now) }]))
+    .toSorted(
+      (a, b) =>
+        order[a.entry.turn] - order[b.entry.turn] ||
+        (a.entry.turn === 'mine' ? compareDeadlines(deadline(a.game), deadline(b.game)) : 0) ||
+        b.game.id - a.game.id,
+    )
+    .map(({ entry }) => entry);
 }
 
-function entryFor(game: GameSummary, me: Player): GameListEntry {
+/** When my time runs out. A paused clock, or one the server didn't send, sorts after the running ones. */
+function deadline(game: GameSummary): number {
+  return game.paused ? Infinity : (game.clockExpiration ?? Infinity);
+}
+
+function compareDeadlines(a: number, b: number): number {
+  return a === b ? 0 : a < b ? -1 : 1;
+}
+
+function entryFor(game: GameSummary, me: Player, now: number): GameListEntry {
   const myColor = game.players.black.id === me.id ? 'black' : 'white';
   const opponent = myColor === 'black' ? game.players.white : game.players.black;
   const turn = game.phase === 'scoring' ? 'scoring' : game.playerToMove === me.id ? 'mine' : 'theirs';
-  return { gameId: game.id, name: nameOf(game), opponent: opponent.name, myColor, size: game.size, turn };
+  const mine = turn === 'mine';
+  const left = mine && !game.paused && game.clockExpiration !== null ? game.clockExpiration - now : null;
+  return {
+    gameId: game.id,
+    name: nameOf(game),
+    opponent: opponent.name,
+    myColor,
+    size: game.size,
+    turn,
+    moveNumber: game.moveNumber,
+    clock: !mine ? '' : game.paused ? 'Paused' : left === null ? '' : timeLeftText(left),
+    urgent: left !== null && left < URGENT_MS,
+  };
+}
+
+/** Time left on a correspondence clock, roughly: "45 min left", "9 h left", "1 day left", "3 days left". */
+export function timeLeftText(ms: number): string {
+  if (ms <= 0) {
+    return 'Out of time';
+  }
+  const minutes = Math.ceil(ms / 60_000);
+  if (minutes < 60) {
+    return `${minutes} min left`;
+  }
+  const hours = Math.floor(ms / 3_600_000);
+  if (hours < 24) {
+    return `${hours} h left`;
+  }
+  const days = Math.floor(hours / 24);
+  return days === 1 ? '1 day left' : `${days} days left`;
 }
 
 /** A game's own name. OGS names an unnamed game "Black vs. White", which the entry already says. */

@@ -79,8 +79,9 @@ private val SLIDE = 30.dp
 
 @Composable
 private fun Games(app: AppController, platform: PlatformActions) {
-    val view by app.core.games.collectAsStateWithLifecycle()
-    val reported = view?.account
+    val live by app.core.games.collectAsStateWithLifecycle()
+    val view = app.debugGames ?: live
+    val reported = live?.account
     LaunchedEffect(reported) { reported?.let(app::accountReported) }
     GamesScreen(
         view = view,

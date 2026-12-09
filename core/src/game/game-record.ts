@@ -79,6 +79,12 @@ export interface GameSummary {
   readonly phase: Phase;
   /** The id of the player to move; null if the server didn't say. */
   readonly playerToMove: number | null;
+  /** How many moves have been played. */
+  readonly moveNumber: number;
+  /** When the player to move runs out of time, server time in ms; null if the server didn't say. */
+  readonly clockExpiration: number | null;
+  /** The clocks are stopped: a weekend, a vacation or a player's pause. */
+  readonly paused: boolean;
 }
 
 /** One of my finished games, as OGS lists them: who played, how it ended and when. */
@@ -96,6 +102,8 @@ export interface FinishedGame {
 export interface FinishedGamesPage {
   readonly games: ReadonlyArray<FinishedGame>;
   readonly more: boolean;
+  /** How many finished games there are in all, on every page; null if the server didn't say. */
+  readonly total: number | null;
 }
 
 export function colorOfPlayer(record: GameRecord, playerId: number): Color | null {

@@ -27,6 +27,7 @@ import kimyou.core.BoardStyle
 import kimyou.design.KimyouTheme
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
+import kimyou.games.GamesFixtures
 import kimyou.turns.TurnNotifications
 
 /**
@@ -112,7 +113,10 @@ class MainActivity : ComponentActivity() {
         intent?.getLongExtra(TurnNotifications.EXTRA_GAME_ID, 0L)?.takeIf { it != 0L }?.let(app::openGame)
     }
 
-    /** Debug builds: set the theme and board style from adb, as Settings would (tools/device.sh look). */
+    /**
+     * Debug builds: set the theme and board style from adb, as Settings would (tools/device.sh look),
+     * and show a made-up games list (tools/device.sh games).
+     */
     private fun applyDebugLook(intent: Intent?) {
         intent?.getStringExtra(DEBUG_THEME)?.let { name ->
             ThemeChoice.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(app.settings::setTheme)
@@ -120,7 +124,8 @@ class MainActivity : ComponentActivity() {
         intent?.getStringExtra(DEBUG_BOARD)?.let { name ->
             BoardStyle.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(app.settings::setBoardStyle)
         }
-        listOf(DEBUG_THEME, DEBUG_BOARD).forEach { intent?.removeExtra(it) }
+        intent?.getStringExtra(DEBUG_GAMES)?.let { name -> app.debugGames = GamesFixtures.named(name) }
+        listOf(DEBUG_THEME, DEBUG_BOARD, DEBUG_GAMES).forEach { intent?.removeExtra(it) }
     }
 
     private val platform = object : PlatformActions {
@@ -151,8 +156,9 @@ class MainActivity : ComponentActivity() {
         const val DEBUG_REFRESH = "kimyou.debug.refresh"
         const val DEBUG_EXPIRES_IN = "kimyou.debug.expires_in"
 
-        // Sent by tools/device.sh (`just device look`); only debug builds read them.
+        // Sent by tools/device.sh (`just device look` and `games`); only debug builds read them.
         const val DEBUG_THEME = "kimyou.debug.theme"
         const val DEBUG_BOARD = "kimyou.debug.board"
+        const val DEBUG_GAMES = "kimyou.debug.games"
     }
 }

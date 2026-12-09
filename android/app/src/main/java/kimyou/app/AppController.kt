@@ -13,6 +13,7 @@ import kimyou.account.SignedInUser
 import kimyou.core.AccountLine
 import kimyou.core.CoreHost
 import kimyou.core.CoreSession
+import kimyou.core.GamesView
 import kimyou.settings.AppSettings
 import kimyou.signin.SignInState
 import kimyou.turns.TurnCheckWorker
@@ -73,6 +74,9 @@ class AppController(private val context: Context, private val scope: CoroutineSc
     /** Whether to ask, on the games screen, to turn notifications on. */
     var askForNotifications by mutableStateOf(false)
         private set
+
+    /** Debug builds: a made-up games list shown in place of the real one (`just device games`). */
+    var debugGames by mutableStateOf<GamesView?>(null)
 
     init {
         applied = account.user.value

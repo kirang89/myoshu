@@ -78,6 +78,8 @@ export function finishedEntry(game: FinishedGame, me: Player, now: number): Fini
     gameId: game.id,
     opponent: game.players[myColor === 'black' ? 'white' : 'black'].name,
     myColor,
+    width: game.width,
+    height: game.height,
     details: ended === null ? size : `${size} · ${dateText(ended, now)}`,
     result: text,
     outcome,

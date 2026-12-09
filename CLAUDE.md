@@ -59,6 +59,7 @@ just device texts                 # what's on screen, as text with tap centres: 
 just device tap-text Cancel       # or tap-desc "Previous move" for icon buttons
 just device wait-for "Move 76/77" # poll instead of sleeping
 just device look dark realistic   # set theme and/or board without going through Settings
+just device games busy            # a made-up games list (busy|mid|quiet), or live for the real one
 just device shot /tmp/x.png 1080x760+0+1300   # screenshot, cropped (WxH+X+Y) to the part that matters
 just device eval 'document.documentElement.style.colorScheme'   # JS in the board's WebView
 ```

@@ -87,6 +87,30 @@ test('a game summary finds whose move it is in either shape OGS sends', () => {
   assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, json: { clock: { current_player: 1 } } }).playerToMove, 1);
 });
 
+test('a game from the overview carries its move number, clock and pause; one from the socket too', () => {
+  const players = { black: { id: 1, username: 'a' }, white: { id: 2, username: 'b' } };
+  const overview = summaryFrom({
+    id: 5,
+    width: 19,
+    height: 19,
+    ...players,
+    json: { moves: [[3, 3], [15, 15]], clock: { expiration: 1_797_325_791_007 }, pause_control: {} },
+  });
+  assert.equal(overview.moveNumber, 2);
+  assert.equal(overview.clockExpiration, 1_797_325_791_007);
+  assert.equal(overview.paused, false);
+  assert.equal(summaryFrom({ id: 5, width: 19, height: 19, ...players, json: { pause_control: { weekend: true } } }).paused, true);
+
+  const socket = summaryFrom({ id: 5, width: 19, height: 19, ...players, move_number: 40, clock_expiration: 1_797_325_791, paused: true });
+  assert.equal(socket.moveNumber, 40);
+  // Seconds become ms.
+  assert.equal(socket.clockExpiration, 1_797_325_791_000);
+  assert.equal(socket.paused, true);
+
+  const bare = summaryFrom({ id: 5, width: 19, height: 19, ...players });
+  assert.deepEqual([bare.moveNumber, bare.clockExpiration, bare.paused], [0, null, false]);
+});
+
 test("a finished game from the players' game list: who lost decides the winner, and an annulled game has none", () => {
   const game = {
     id: 7,
@@ -112,4 +136,6 @@ test("a finished game from the players' game list: who lost decides the winner, 
   assert.equal(finishedFrom({ ...game, ended: null }).result.ended, null);
   assert.equal(finishedPageFrom({ results: [game], next: 'https://online-go.com/api/v1/players/1/games/?page=2' }).more, true);
   assert.equal(finishedPageFrom({ results: [], next: null }).more, false);
+  assert.equal(finishedPageFrom({ results: [], next: null, count: 20 }).total, 20);
+  assert.equal(finishedPageFrom({ results: [] }).total, null);
 });

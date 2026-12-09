@@ -187,7 +187,11 @@ export function clockFrom(clock: WireClock): GameClock {
 
 // ─── Game lists ──────────────────────────────────────────────────────────────────────────────────
 
-/** One of my games, as /api/v1/ui/overview and the socket's active_game describe it. */
+/**
+ * One of my games, as /api/v1/ui/overview and the socket's active_game describe it. The overview
+ * puts the game's data in `json`; the socket sends a summary with move_number, clock_expiration
+ * and paused at the top level.
+ */
 export interface WireActiveGame {
   id: number;
   name?: string;
@@ -197,7 +201,18 @@ export interface WireActiveGame {
   player_to_move?: number;
   black: { id: number; username: string };
   white: { id: number; username: string };
-  json?: { phase?: string; player_to_move?: number; clock?: { current_player?: number } };
+  move_number?: number;
+  /** When the player to move runs out of time. */
+  clock_expiration?: number;
+  paused?: boolean;
+  json?: {
+    phase?: string;
+    player_to_move?: number;
+    moves?: ReadonlyArray<unknown>;
+    clock?: { current_player?: number; expiration?: number };
+    /** What has paused the game, by cause ({ weekend: true }); empty when nothing has. */
+    pause_control?: { weekend?: boolean; vacation?: Record<string, boolean>; system?: boolean; paused?: { pausing_player_id?: number } } | null;
+  };
 }
 
 export function summaryFrom(game: WireActiveGame): GameSummary {
@@ -212,7 +227,19 @@ export function summaryFrom(game: WireActiveGame): GameSummary {
     },
     phase: phase === 'stone removal' ? 'scoring' : phase === 'finished' ? 'finished' : 'playing',
     playerToMove: game.player_to_move ?? game.json?.clock?.current_player ?? game.json?.player_to_move ?? null,
+    moveNumber: game.move_number ?? game.json?.moves?.length ?? 0,
+    clockExpiration: epochMs(game.clock_expiration ?? game.json?.clock?.expiration),
+    // Not the clock's paused_since, which OGS leaves set after a pause ends.
+    paused: game.paused ?? Object.keys(game.json?.pause_control ?? {}).length > 0,
   };
+}
+
+/** A moment from OGS as ms. OGS mostly sends ms, but some messages send seconds. */
+function epochMs(when: number | undefined): number | null {
+  if (when === undefined || !Number.isFinite(when) || when <= 0) {
+    return null;
+  }
+  return when < 1e11 ? when * 1000 : when;
 }
 
 /** One game in /api/v1/players/:id/games, the parts read here. */
@@ -233,6 +260,8 @@ export interface WireFinishedGame {
 export interface WireGamesPage {
   results?: Array<WireFinishedGame>;
   next?: string | null;
+  /** How many games there are on every page together. */
+  count?: number;
 }
 
 export function finishedFrom(game: WireFinishedGame): FinishedGame {
@@ -255,7 +284,7 @@ export function finishedFrom(game: WireFinishedGame): FinishedGame {
 }
 
 export function finishedPageFrom(page: WireGamesPage): FinishedGamesPage {
-  return { games: (page.results ?? []).map(finishedFrom), more: Boolean(page.next) };
+  return { games: (page.results ?? []).map(finishedFrom), more: Boolean(page.next), total: page.count ?? null };
 }
 
 // ─── Challenges ──────────────────────────────────────────────────────────────────────────────────
