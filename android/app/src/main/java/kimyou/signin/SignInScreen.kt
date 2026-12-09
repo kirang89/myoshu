@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import kimyou.R
@@ -65,6 +66,7 @@ fun SignInScreen(state: SignInState, onSignIn: () -> Unit) {
                 Text(
                     stringResource(R.string.app_name),
                     style = MaterialTheme.typography.displayLargeEmphasized,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(8.dp))
@@ -98,18 +100,20 @@ fun SignInScreen(state: SignInState, onSignIn: () -> Unit) {
                     }
                 }
 
-                Spacer(Modifier.height(20.dp))
+                // Below the button only when there's something to say: why it's off, or what went wrong.
                 val note = when {
                     !state.available -> stringResource(R.string.sign_in_unavailable)
-                    state.error != null -> state.error
-                    else -> stringResource(R.string.sign_in_explainer)
+                    else -> state.error
                 }
-                Text(
-                    note,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
+                if (note != null) {
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        note,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (state.error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
         }
     }

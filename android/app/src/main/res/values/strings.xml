@@ -3,10 +3,9 @@
     <string name="app_name">Kimyou</string>
 
     <!-- Sign in -->
-    <string name="sign_in_tagline">Your OGS games, at your fingertips.</string>
+    <string name="sign_in_tagline">A modern OGS client</string>
     <string name="sign_in_button">Sign in with OGS</string>
     <string name="sign_in_working">Signing in…</string>
-    <string name="sign_in_explainer">You sign in on online-go.com, and Kimyou never sees your password.</string>
     <string name="sign_in_unavailable">This build has no OGS client ID, so it can\'t sign in. Set kimyou.ogsClientId (see README.md).</string>
 
     <!-- Games -->
