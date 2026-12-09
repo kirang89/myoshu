@@ -4,7 +4,7 @@ Kimyou is an Android app for playing my games on [OGS](https://online-go.com), w
 
 ## Features
 
-- Sign in with OGS (for now from the computer, with `just login`; see [OGS sign-in](#ogs-sign-in)). Kimyou never sees the password. The session renews itself and lasts until I sign out.
+- Sign in with OGS in a browser tab over the app. Kimyou never sees the password. The session renews itself and lasts until I sign out.
 - List my active OGS games, with the ones waiting on me first. Pull down to check again.
 - Start a correspondence game: accept someone's open challenge (only ones I can accept, filtered by board size and ranked), or post my own. Mine wait on the games list until someone accepts, and can be withdrawn.
 - Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
@@ -38,7 +38,7 @@ Run `just dev` and open <http://localhost:5173/>. If the Settings page appears, 
 
 ### OGS sign-in
 
-Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and redirect URI `http://127.0.0.1:8765/callback`. Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
+Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and two redirect URIs, one per line: `https://kimyou.kirang.in/oauth` (the app's) and `http://127.0.0.1:8765/callback` (`just login`'s). Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
 
 ```properties
 kimyou.ogsClientId=<client ID>
@@ -46,7 +46,11 @@ kimyou.ogsClientId=<client ID>
 
 A public client's ID isn't a secret, but it is per developer, so it isn't committed.
 
-For now, a debug build signs in from the computer: with the phone or emulator connected and the app installed, `just login` opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb. The app renews them from then on. The in-app sign-in (an Auth Tab) is written but turned off: OGS accepts only `https` redirects, or `http` to the same computer, so it needs an App Link first.
+The app signs in in an Auth Tab (a browser tab over the app), with PKCE. OGS redirects only to `https`, so the redirect is an Android App Link: `kimyou.kirang.in` is served by `oauth/`, a small Node server on Fly (`just deploy-oauth`), whose `/.well-known/assetlinks.json` says which signing keys' apps may open it. It lists the debug key of the computer the app was first built on. A build signed with another key (another computer's debug key, or a release key) needs that key's SHA-256 fingerprint added there (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`) and the server deployed again; otherwise the browser can't confirm the redirect is the app's and the sign-in fails. `adb shell pm get-app-links in.kirang.kimyou` shows whether Android has verified it.
+
+In browsers without Auth Tab, the redirect opens the app as an App Link, and if Android hasn't verified the link, the page at `/oauth` passes the code on to the app's own scheme, `in.kirang.kimyou:/oauth`.
+
+`just login` signs a debug build in from the computer instead, without touching the phone: with the phone or emulator connected and the app installed, it opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb.
 
 ## Usage
 
@@ -73,7 +77,7 @@ just device fake       # the emulator's app now talks to it, signed in as the te
 just device real       # back to online-go.com
 ```
 
-The fake answers every call the app makes, REST and the live socket, in OGS's own formats. It takes as long to answer as OGS does (about half a second a call, measured; `just fake-ogs 8090 0` turns that off, `2` doubles it). Opponents answer a move after a few seconds, and a posted challenge is accepted after 15. It keeps its own sign-in, so your real account stays signed in for when you switch back. Its log flags any request it doesn't answer as `UNMIRRORED`; `core/test/fake-ogs-server.test.ts` runs the core against it.
+The fake answers every call the app makes, REST and the live socket, in OGS's own formats. It takes as long to answer as OGS does (about half a second a call, measured; `just fake-ogs 8090 0` turns that off, `2` doubles it). Opponents answer a move after a few seconds, and a posted challenge is accepted after 15. It keeps its own sign-in, so your real account stays signed in for when you switch back. Signing out and in again goes through its own authorize page, which approves at once, so the in-app sign-in can be tried without OGS. Its log flags any request it doesn't answer as `UNMIRRORED`; `core/test/fake-ogs-server.test.ts` runs the core against it.
 
 ### On a phone
 
@@ -82,15 +86,13 @@ The fake answers every call the app makes, REST and the live socket, in OGS's ow
 3. Check `adb devices` lists the phone as `device` (not `unauthorized`), then install and sign in:
 
    ```sh
-   just install
-   just login
+   just install    # then tap Sign in with OGS, or run just login
    ```
 
    With an emulator running as well, adb needs to know which device to use. Pass the phone's serial from `adb devices`:
 
    ```sh
    ANDROID_SERIAL=<serial> just install
-   ANDROID_SERIAL=<serial> just login
    ```
 
 After that the phone can be unplugged; the app stays signed in. To update it, plug in and run `just install` again. Android 11 and later can also do this over Wi-Fi: Developer options → Wireless debugging, then `adb pair` and `adb connect` with the addresses it shows.
@@ -158,6 +160,8 @@ The Android packages each hide one thing, and depend one way, towards `account` 
 - **app** ties them together: the activity, the back stack (Navigation 3), and keeping the core, the turn check and the screens in step with who is signed in.
 
 `just dev` runs the same core with a plain web UI (`webview/src/dev/`), for working on the core in a desktop browser.
+
+`oauth/` is not part of the app: it's the server at `kimyou.kirang.in` that OGS's sign-in redirects to (see [OGS sign-in](#ogs-sign-in)).
 
 The boundaries are checked: the core's `tsconfig.json` has no DOM types, and import rules in `oxlint.config.mts` keep Goban inside `rules.ts` and OGS's socket inside `connection.ts`, make the WebView code import the core only through `@core`, and keep the board apart from the native host and the dev UI.
 

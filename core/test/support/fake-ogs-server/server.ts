@@ -5,6 +5,7 @@
 // copy the shapes of OGS's real ones (as of December 2026), with the fields the app reads and the
 // ones around them. A request it doesn't know is logged as UNMIRRORED and answered 404, so a call
 // the app starts making shows up here.
+import { createHash, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -36,6 +37,9 @@ export interface FakeOgs {
 /** Tokens the fake hands out and takes. Any token starting with this is the signed-in tester's. */
 export const FAKE_TOKEN_PREFIX = 'fake-';
 
+/** The redirects registered with Kimyou's OAuth application on OGS: the app's, and just login's. */
+export const REDIRECT_URIS: ReadonlyArray<string> = ['https://kimyou.kirang.in/oauth', 'http://127.0.0.1:8765/callback'];
+
 export interface FakeOgsOptions extends WorldOptions {
   port?: number;
   host?: string;
@@ -66,6 +70,8 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
     }
   };
   let issued = 0;
+  /** Codes handed out by /oauth2/authorize/, until they're exchanged for tokens. */
+  const codes = new Map<string, { challenge: string; redirect: string }>();
 
   // ── REST ──
 
@@ -94,6 +100,26 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
     const known = route(method, path);
     note(`${method} ${path}${url.search}${delay > 0 ? `  +${delay} ms` : ''}${known ? '' : '  UNMIRRORED'}`);
 
+    if (method === 'GET' && path === '/oauth2/authorize/') {
+      // OGS asks the person to authorize Kimyou; the fake's tester always does, at once.
+      const query = url.searchParams;
+      const redirect = query.get('redirect_uri') ?? '';
+      const challenge = query.get('code_challenge');
+      const state = query.get('state');
+      if (!REDIRECT_URIS.includes(redirect) || query.get('response_type') !== 'code' || query.get('code_challenge_method') !== 'S256' || !challenge || state === null) {
+        // OGS shows an error page rather than redirecting to an address it doesn't know.
+        send(response, 400, { error: 'invalid_request' });
+        return;
+      }
+      const code = `${FAKE_TOKEN_PREFIX}code-${randomUUID()}`;
+      codes.set(code, { challenge, redirect });
+      const target = new URL(redirect);
+      target.searchParams.set('code', code);
+      target.searchParams.set('state', state);
+      response.writeHead(302, { Location: target.toString() });
+      response.end();
+      return;
+    }
     if (method === 'POST' && path === '/oauth2/token/') {
       const form = new URLSearchParams(await body(request));
       const grant = form.get('grant_type');
@@ -101,6 +127,16 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
       if (grant === 'refresh_token' && !refresh.startsWith(FAKE_TOKEN_PREFIX)) {
         send(response, 400, { error: 'invalid_grant', error_description: 'Invalid refresh token' });
         return;
+      }
+      if (grant === 'authorization_code') {
+        const code = form.get('code') ?? '';
+        const granted = codes.get(code);
+        codes.delete(code);
+        const verified = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url') === granted?.challenge;
+        if (!granted || !verified || form.get('redirect_uri') !== granted.redirect) {
+          send(response, 400, { error: 'invalid_grant', error_description: 'Invalid code, verifier or redirect' });
+          return;
+        }
       }
       issued += 1;
       send(response, 200, {
@@ -517,6 +553,7 @@ interface SocketData {
 function route(method: string, path: string): boolean {
   const routes: ReadonlyArray<readonly [string, RegExp]> = [
     ['POST', /^\/oauth2\/(token|revoke_token)\/$/],
+    ['GET', /^\/oauth2\/authorize\/$/],
     ['GET', /^\/api\/v1\/ui\/(config|overview)$/],
     ['GET', /^\/api\/v1\/players\/\d+(\/games\/?)?$/],
     ['GET', /^\/termination-api\/player\/\d+\/v5-rating-history$/],

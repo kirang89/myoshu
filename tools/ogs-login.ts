@@ -1,6 +1,6 @@
 // Signs in to OGS in this computer's browser and hands the tokens to the debug app over adb:
-// `just login`. A stopgap until the in-app sign-in has a redirect OGS accepts (it takes only https,
-// or http on this computer, which a phone can't receive).
+// `just login`. The app can sign itself in (an Auth Tab, redirecting to kimyou.kirang.in); this
+// does it from the computer, without touching the phone, through a redirect to this computer.
 //
 // Usage: node tools/ogs-login.ts <client id> <adb>
 

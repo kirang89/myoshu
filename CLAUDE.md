@@ -85,4 +85,4 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 
 - Commit to `main`, one change per commit; the message says what changed and why, in plain imperative English (see `git log`).
 - Only square 9×9, 13×13 and 19×19 games are playable (the sizes Goban draws); others list but open with an explanatory message.
-- The OGS client ID is per developer and lives in `~/.gradle/gradle.properties` as `kimyou.ogsClientId`, not in the repo. In-app sign-in (Auth Tab) is written but disabled pending an App Link; debug builds sign in with `just login`.
+- The OGS client ID is per developer and lives in `~/.gradle/gradle.properties` as `kimyou.ogsClientId`, not in the repo. The app signs in in an Auth Tab; OGS redirects to `https://kimyou.kirang.in/oauth`, an App Link served by `oauth/` (a Node server on Fly, not part of the app; `just deploy-oauth`). Its `assetlinks.json` lists the signing keys allowed to take the redirect, so a new signing key must be added there. `just login` still signs a debug build in from the computer.

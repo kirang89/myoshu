@@ -46,12 +46,8 @@ class Account private constructor(context: Context) {
     /** Who is signed in, or null. */
     val user: StateFlow<SignedInUser?> = signedIn.asStateFlow()
 
-    /**
-     * Whether the in-app sign-in works. Not yet: OGS accepts only https redirects (or http to the
-     * same computer), so Kimyou's needs an App Link first. Until then, debug builds get their
-     * tokens from `just login` on a computer (signInWithTokens).
-     */
-    val canSignIn: Boolean get() = false
+    /** Whether this build can sign in: it needs an OGS client ID (kimyou.ogsClientId, see README.md). */
+    val canSignIn: Boolean get() = BuildConfig.OGS_CLIENT_ID.isNotEmpty()
 
     /** Starts a sign-in: the page to open in the browser. finishSignIn takes what it redirects to. */
     fun beginSignIn(): Uri {
@@ -60,14 +56,14 @@ class Account private constructor(context: Context) {
         return oauth.authorizeUrl(Pkce.challengeOf(pending.verifier), pending.state)
     }
 
-    /** Takes OGS's redirect (null if the browser was closed) and, if it carries a code, signs in. */
-    suspend fun finishSignIn(redirect: Uri?): SignInOutcome = withContext(Dispatchers.IO) {
+    /** Takes OGS's redirect and, if it carries a code, signs in. */
+    suspend fun finishSignIn(redirect: Uri): SignInOutcome = withContext(Dispatchers.IO) {
         val pending = store.pendingSignIn
         store.pendingSignIn = null
-        val code = redirect?.getQueryParameter("code")
-        val error = redirect?.getQueryParameter("error")
+        val code = redirect.getQueryParameter("code")
+        val error = redirect.getQueryParameter("error")
         when {
-            redirect == null || error == "access_denied" -> SignInOutcome.Cancelled
+            error == "access_denied" -> SignInOutcome.Cancelled
 
             pending == null || redirect.getQueryParameter(
                 "state"

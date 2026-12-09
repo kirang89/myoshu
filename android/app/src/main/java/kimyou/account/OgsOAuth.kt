@@ -22,6 +22,7 @@ internal class OgsOAuth(private val clientId: String, private val server: String
         .appendQueryParameter("response_type", "code")
         .appendQueryParameter("client_id", clientId)
         .appendQueryParameter("redirect_uri", REDIRECT_URI)
+        .appendQueryParameter("scope", "read write")
         .appendQueryParameter("code_challenge", challenge)
         .appendQueryParameter("code_challenge_method", "S256")
         .appendQueryParameter("state", state)
@@ -81,11 +82,24 @@ internal class OgsOAuth(private val clientId: String, private val server: String
     private fun encode(value: String): String = URLEncoder.encode(value, "UTF-8")
 
     companion object {
-        /** The scheme OGS redirects to after sign-in; also the app id, so no other app claims it. */
-        const val REDIRECT_SCHEME = "in.kirang.kimyou"
+        /**
+         * Where OGS sends the browser after sign-in, registered with the OAuth application on OGS (it
+         * must match exactly). OGS takes only https, so it's an App Link: the site (oauth/ in the
+         * repo) says the app may open it, and the Auth Tab hands the redirect straight back.
+         */
+        const val REDIRECT_HOST = "kimyou.kirang.in"
+        const val REDIRECT_PATH = "/oauth"
+        const val REDIRECT_URI = "https://$REDIRECT_HOST$REDIRECT_PATH"
 
-        /** Registered with the OAuth application on OGS; it must match exactly. */
-        const val REDIRECT_URI = "$REDIRECT_SCHEME:/oauth"
+        /**
+         * The app's own scheme, also its id so no other app claims it. The page at REDIRECT_URI
+         * passes the redirect on to in.kirang.kimyou:/oauth when the app didn't catch it first.
+         */
+        const val APP_SCHEME = "in.kirang.kimyou"
+
+        /** Whether a link the app was opened with is OGS's sign-in redirect, direct or passed on by the page. */
+        fun isRedirect(scheme: String?, host: String?, path: String?): Boolean = path == REDIRECT_PATH &&
+            ((scheme == "https" && host == REDIRECT_HOST) || scheme == APP_SCHEME)
 
         private const val TIMEOUT_MS = 20_000
     }

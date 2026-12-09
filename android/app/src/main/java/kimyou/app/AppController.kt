@@ -46,6 +46,9 @@ sealed interface Screen {
  * and this keeps the core's connection, the background turn check, the notifications and the back
  * stack in line with it. Screens get their state from here and send their actions here.
  */
+// Each function is one thing a screen or the activity tells it; splitting them up would only move
+// the wiring elsewhere.
+@Suppress("TooManyFunctions")
 class AppController(private val context: Context, private val scope: CoroutineScope) {
     val account = Account.get(context)
     val settings = AppSettings(context)
@@ -100,13 +103,22 @@ class AppController(private val context: Context, private val scope: CoroutineSc
         return account.beginSignIn()
     }
 
-    /** The redirect from OGS, or null if the person closed the browser. */
-    fun finishSignIn(redirect: Uri?) {
+    /**
+     * The redirect from OGS. Closing the browser does nothing: the sign-in stays open, because
+     * without Auth Tab the browser closes just before the redirect arrives as a link.
+     */
+    fun finishSignIn(redirect: Uri) {
         scope.launch {
             signIn = signIn.copy(working = true, error = null)
             val outcome = account.finishSignIn(redirect)
             signIn = signIn.copy(working = false, error = (outcome as? SignInOutcome.Failed)?.reason)
         }
+    }
+
+    /** The browser couldn't confirm that the redirect's site belongs to the app (its App Link). */
+    fun signInUnverified() {
+        signIn =
+            signIn.copy(working = false, error = "Couldn't check the sign-in with kimyou.kirang.in. Check the connection and try again.")
     }
 
     /** Debug builds: tokens from `just login` (see MainActivity). */

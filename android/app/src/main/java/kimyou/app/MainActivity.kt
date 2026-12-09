@@ -41,7 +41,14 @@ class MainActivity : ComponentActivity() {
 
     // Registered before the activity starts, as the Activity Result API requires.
     private val authTab = AuthTabIntent.registerActivityResultLauncher(this) { result ->
-        app.finishSignIn(result.resultUri.takeIf { result.resultCode == AuthTabIntent.RESULT_OK })
+        when (result.resultCode) {
+            AuthTabIntent.RESULT_OK -> result.resultUri?.let(app::finishSignIn)
+
+            AuthTabIntent.RESULT_VERIFICATION_FAILED, AuthTabIntent.RESULT_VERIFICATION_TIMED_OUT -> app.signInUnverified()
+
+            // Closed, or a browser without Auth Tab, whose redirect comes as a link (handle).
+            else -> Unit
+        }
     }
 
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -94,7 +101,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * A notification tapped, the sign-in redirect from a browser without Auth Tab, or (debug)
+     * A notification tapped, the sign-in redirect from a browser without Auth Tab (as an App Link,
+     * or passed on to the app's scheme by the redirect page), or (debug)
      * `just login` and `just device look`.
      */
     private fun handle(intent: Intent?) {
@@ -110,7 +118,7 @@ class MainActivity : ComponentActivity() {
             return
         }
         val data = intent?.data
-        if (data?.scheme == OgsOAuth.REDIRECT_SCHEME) {
+        if (data != null && OgsOAuth.isRedirect(data.scheme, data.host, data.path)) {
             app.finishSignIn(data)
             return
         }
@@ -152,7 +160,7 @@ class MainActivity : ComponentActivity() {
 
     private val platform = object : PlatformActions {
         override fun signIn() {
-            AuthTabIntent.Builder().build().launch(authTab, app.beginSignIn(), OgsOAuth.REDIRECT_SCHEME)
+            AuthTabIntent.Builder().build().launch(authTab, app.beginSignIn(), OgsOAuth.REDIRECT_HOST, OgsOAuth.REDIRECT_PATH)
         }
 
         override fun askForNotifications() {

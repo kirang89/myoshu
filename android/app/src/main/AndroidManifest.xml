@@ -41,8 +41,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- OGS's sign-in redirect, for browsers without Auth Tab (which fall back to a Custom
-                 Tab, so the redirect arrives as an intent). Must match OgsOAuth.REDIRECT_SCHEME. -->
+            <!-- OGS's sign-in redirect (OgsOAuth.REDIRECT_URI), for browsers without Auth Tab, which
+                 fall back to a Custom Tab, so the redirect arrives as a link. It's an App Link, which
+                 Android verifies against kimyou.kirang.in/.well-known/assetlinks.json (oauth/). -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="kimyou.kirang.in" android:path="/oauth" />
+            </intent-filter>
+            <!-- The same redirect, passed on by the page at REDIRECT_URI when the link didn't open the
+                 app. Must match OgsOAuth.APP_SCHEME. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />

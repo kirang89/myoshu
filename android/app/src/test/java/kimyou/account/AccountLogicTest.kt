@@ -25,6 +25,17 @@ class AccountLogicTest {
     }
 
     @Test
+    fun `the sign-in redirect is recognised as the App Link or passed on to the app's scheme`() {
+        assertTrue(OgsOAuth.isRedirect("https", "kimyou.kirang.in", "/oauth"))
+        assertTrue(OgsOAuth.isRedirect("in.kirang.kimyou", null, "/oauth"))
+        assertFalse(OgsOAuth.isRedirect("http", "kimyou.kirang.in", "/oauth"))
+        assertFalse(OgsOAuth.isRedirect("https", "evil.example", "/oauth"))
+        assertFalse(OgsOAuth.isRedirect("https", "kimyou.kirang.in", "/other"))
+        assertFalse(OgsOAuth.isRedirect(null, null, null))
+        assertEquals("https://kimyou.kirang.in/oauth", OgsOAuth.REDIRECT_URI)
+    }
+
+    @Test
     fun `tokens are renewed once half their life has gone`() {
         val day = 24 * 60 * 60 * 1000L
         val tokens = Tokens("a", "r", issuedAt = 0, expiresAt = 30 * day)

@@ -222,6 +222,48 @@ test("with OGS's latency, answers take as long as OGS's, and socket messages kee
   }
 });
 
+test('signing in: authorize redirects back with a code, which only the PKCE verifier exchanges', async () => {
+  const verifier = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk';
+  const authorize = (redirect: string) =>
+    fetch(
+      `${ogs.url}/oauth2/authorize/?${new URLSearchParams({
+        response_type: 'code',
+        client_id: 'kimyou',
+        redirect_uri: redirect,
+        scope: 'read write',
+        code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
+        code_challenge_method: 'S256',
+        state: 'xyz',
+      }).toString()}`,
+      { redirect: 'manual' },
+    );
+  assert.equal((await authorize('https://evil.example/oauth')).status, 400);
+
+  const answer = await authorize('https://kimyou.kirang.in/oauth');
+  assert.equal(answer.status, 302);
+  const back = new URL(answer.headers.get('location') ?? '');
+  assert.equal(`${back.origin}${back.pathname}`, 'https://kimyou.kirang.in/oauth');
+  assert.equal(back.searchParams.get('state'), 'xyz');
+  const code = back.searchParams.get('code') ?? '';
+
+  const exchange = (codeVerifier: string) =>
+    fetch(`${ogs.url}/oauth2/token/`, {
+      method: 'POST',
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: 'https://kimyou.kirang.in/oauth', client_id: 'kimyou' }),
+    });
+  // Any attempt spends the code, so a wrong verifier leaves it unusable.
+  assert.equal((await exchange('wrong')).status, 400);
+  assert.equal((await exchange(verifier)).status, 400);
+
+  const again = new URL((await authorize('https://kimyou.kirang.in/oauth')).headers.get('location') ?? '');
+  const tokens = await fetch(`${ogs.url}/oauth2/token/`, {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: again.searchParams.get('code') ?? '', code_verifier: verifier, redirect_uri: 'https://kimyou.kirang.in/oauth', client_id: 'kimyou' }),
+  });
+  assert.equal(tokens.status, 200);
+  assert.match(((await tokens.json()) as { access_token: string }).access_token, /^fake-/);
+});
+
 test('the fake answered every call the core made', () => {
   assert.deepEqual(
     ogs.log.filter(line => line.includes('UNMIRRORED')),
