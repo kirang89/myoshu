@@ -48,6 +48,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -134,7 +136,10 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     // The title comes with the game; while it loads, the skeleton says what's happening.
     val titleAlpha = if (unavailable != null) 1f else reveal
 
+    // The bar fills once the game scrolls under it, on screens too short to show it all.
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = {
@@ -159,7 +164,8 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
                     } else {
                         OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
                     }
-                }
+                },
+                scrollBehavior = scroll
             )
         }
     ) { padding ->

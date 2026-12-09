@@ -2,6 +2,7 @@ package kimyou.profile
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,11 +37,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -105,6 +108,17 @@ interface ProfileActions {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String, actions: ProfileActions) {
+    // The bar fills once the cards scroll under it, a step above them (they're surfaceContainer),
+    // so the two surfaces stay apart where they overlap. It follows the scroll position rather than
+    // a scroll behaviour: the pull-to-refresh in between takes some of the scrolling a behaviour
+    // counts, so it could miss the cards coming back to the top and leave the bar filled.
+    val content = rememberScrollState()
+    val scrolled by remember { derivedStateOf { content.value > 0 } }
+    val barColor by animateColorAsState(
+        if (scrolled) MaterialTheme.colorScheme.surfaceContainerHigh else TopAppBarDefaults.topAppBarColors().containerColor,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "bar"
+    )
     Scaffold(
         topBar = {
             TopAppBar(
@@ -114,7 +128,8 @@ fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String,
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                     }
                 },
-                actions = { ProfileMenu(version, actions) }
+                actions = { ProfileMenu(version, actions) },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
             )
         }
     ) { padding ->
@@ -156,7 +171,7 @@ fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String,
                 Modifier
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(content)
                     .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

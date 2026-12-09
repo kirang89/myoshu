@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,9 +86,13 @@ fun CreateChallengeScreen(view: CreateChallengeView?, actions: CreateChallengeAc
     LaunchedEffect(posted) {
         if (posted) actions.posted()
     }
+    // The bar fills once the form scrolls under it.
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         // Above the keyboard while typing the name, Post included.
-        modifier = Modifier.imePadding(),
+        modifier = Modifier
+            .imePadding()
+            .nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.create_challenge)) },
@@ -94,7 +100,8 @@ fun CreateChallengeScreen(view: CreateChallengeView?, actions: CreateChallengeAc
                     IconButton(onClick = actions::close) {
                         Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close))
                     }
-                }
+                },
+                scrollBehavior = scroll
             )
         },
         bottomBar = { if (view != null) PostBar(view, actions) }
@@ -169,7 +176,8 @@ private fun Form(view: CreateChallengeView, actions: CreateChallengeActions) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PostBar(view: CreateChallengeView, actions: CreateChallengeActions) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    // A bottom bar's container, as Material's BottomAppBar uses: the form scrolls behind it.
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             Modifier
                 .fillMaxWidth()
