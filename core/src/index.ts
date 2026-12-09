@@ -3,7 +3,7 @@
 export { createAccount } from './account.ts';
 export type { Account } from './account.ts';
 export type { Platform } from './platform.ts';
-export { SignInError } from './ogs/connection.ts';
+export { OGS_SERVER, SignInError } from './ogs/connection.ts';
 export { openGamesScreen } from './screens/games-screen.ts';
 export type { GamesScreen } from './screens/games-screen.ts';
 export { openGameScreen } from './screens/game-screen.ts';

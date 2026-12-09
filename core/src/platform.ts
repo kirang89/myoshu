@@ -12,6 +12,12 @@ export interface Platform {
   deviceId(): string;
   appVersion(): string;
   /**
+   * Where OGS is: https://online-go.com (OGS_SERVER), or another server that speaks its API, such
+   * as the fake one development builds can be pointed at (tools/fake-ogs.ts). The socket is at the
+   * same address.
+   */
+  ogsServer(): string;
+  /**
    * Text the core keeps between runs, such as the profile it last fetched, so a screen can show
    * it at once and check OGS behind it. Null for a key never saved. Losing it costs only a
    * request: it's a cache, not a record.

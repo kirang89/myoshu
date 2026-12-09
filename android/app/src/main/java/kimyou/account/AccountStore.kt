@@ -2,13 +2,14 @@ package kimyou.account
 
 import android.content.Context
 import androidx.core.content.edit
+import kimyou.ogs.OgsServer
 
 /**
  * What the app keeps about the account, in private app storage (backups are off, so it stays on
  * the device): the tokens, who they belong to, and a sign-in in progress.
  */
 internal class AccountStore(context: Context) {
-    private val prefs = context.getSharedPreferences("account", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(OgsServer.prefsFor(context, "account"), Context.MODE_PRIVATE)
 
     var tokens: Tokens?
         get() {

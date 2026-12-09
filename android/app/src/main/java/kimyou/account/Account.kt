@@ -5,6 +5,7 @@ import android.net.Uri
 import java.io.IOException
 import kimyou.BuildConfig
 import kimyou.ogs.OgsApi
+import kimyou.ogs.OgsServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,7 +39,7 @@ sealed interface SignInOutcome {
  */
 class Account private constructor(context: Context) {
     private val store = AccountStore(context)
-    private val oauth = OgsOAuth(BuildConfig.OGS_CLIENT_ID)
+    private val oauth = OgsOAuth(BuildConfig.OGS_CLIENT_ID, OgsServer.url(context))
     private val renewal = Mutex()
     private val signedIn = MutableStateFlow(store.user.takeIf { store.tokens != null })
 

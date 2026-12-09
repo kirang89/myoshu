@@ -22,7 +22,6 @@ data class OgsUser(val id: Long, val username: String)
  * (core/src/ogs/), so the protocol lives in one place.
  */
 object OgsApi {
-    private const val BASE = "https://online-go.com/api/v1"
     private const val TIMEOUT_MS = 20_000
 
     @Throws(IOException::class)
@@ -37,7 +36,7 @@ object OgsApi {
 
     /** The answer, or null when OGS refused the token. */
     private fun get(path: String, token: String): JSONObject? {
-        val connection = URL("$BASE$path").openConnection() as HttpURLConnection
+        val connection = URL("${OgsServer.current}/api/v1$path").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = TIMEOUT_MS
             connection.readTimeout = TIMEOUT_MS

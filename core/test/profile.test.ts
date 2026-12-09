@@ -345,8 +345,8 @@ function anotherGame(server: ReturnType<typeof fakeServer>): void {
   const tsv = captured('gaman', 'rating-history.tsv');
   const [header = '', ...rows] = tsv.split('\n');
   const row = [daysAgo(0), 99_000_001, 0, 0, '1580.00', '250.00', '0.06', 2, '1500.00', '64.00', 1, 'null', 0, '6.5 points'].join('\t');
-  server.serve(profileUrls.ratingHistory(ID), [header, row, ...rows].join('\n'));
-  server.serve(profileUrls.finishedTally(ID), gamesPage(2, 99_000_001));
+  server.serve(profileUrls().ratingHistory(ID), [header, row, ...rows].join('\n'));
+  server.serve(profileUrls().finishedTally(ID), gamesPage(2, 99_000_001));
 }
 
 function finished(id: number): GameSummary {
@@ -602,9 +602,9 @@ test('warming fetches my profile in the background, after the games list has had
 
 test('a history that stops short asks OGS how many rated games there are', async () => {
   const server = gamansServer();
-  server.serve(profileUrls.ratingHistory(ID), historyTsv(MIXED, false));
-  server.serve(profileUrls.finishedTally(ID), gamesPage(9, 5));
-  server.serve(profileUrls.finishedTally(ID, true), gamesPage(8, 5));
+  server.serve(profileUrls().ratingHistory(ID), historyTsv(MIXED, false));
+  server.serve(profileUrls().finishedTally(ID), gamesPage(9, 5));
+  server.serve(profileUrls().finishedTally(ID, true), gamesPage(8, 5));
   const profiles = createProfiles(server.account, memoryPlatform(), fakeTime());
   const states: Array<ProfileState> = [];
   profiles.follow(ID, state => states.push(state));

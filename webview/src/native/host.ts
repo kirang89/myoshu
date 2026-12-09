@@ -49,6 +49,8 @@ export interface NativeBridge {
   tokenRefused(): void;
   deviceId(): string;
   appVersion(): string;
+  /** Where OGS is: online-go.com, or the fake OGS a debug build was pointed at. */
+  ogsServer(): string;
   /** The page is ready for commands. */
   ready(): void;
   /** The board's shape, width over height, so the WebView can fit it with no margin. */
@@ -173,6 +175,7 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     tokenRefused: () => bridge.tokenRefused(),
     deviceId: () => bridge.deviceId(),
     appVersion: () => bridge.appVersion(),
+    ogsServer: () => bridge.ogsServer(),
     // The page's own storage lasts as long as the app's data, as the challenge form's memory does.
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),

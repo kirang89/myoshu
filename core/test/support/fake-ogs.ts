@@ -11,7 +11,7 @@ import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
 import type { Color, FinishedGame, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
-import { OgsRequestError, profileReads } from '../../src/ogs/connection.ts';
+import { OGS_SERVER, OgsRequestError, profileReads } from '../../src/ogs/connection.ts';
 import type { Platform } from '../../src/platform.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../../src/ogs/connection.ts';
 
@@ -160,7 +160,7 @@ export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored'> & {
 
 /** A whole Platform over memoryStorage. */
 export function memoryPlatform(): Platform & { readonly saved: Map<string, string> } {
-  return { ...memoryStorage(), readToken: () => 'token', tokenRefused() {}, deviceId: () => 'device', appVersion: () => 'test' };
+  return { ...memoryStorage(), readToken: () => 'token', tokenRefused() {}, deviceId: () => 'device', appVersion: () => 'test', ogsServer: () => OGS_SERVER };
 }
 
 /** Lets pending promise callbacks (the screen's sign-in) run. */

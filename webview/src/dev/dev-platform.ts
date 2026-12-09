@@ -1,9 +1,12 @@
 // The core's Platform in a desktop browser: the token is pasted in the settings page and kept in
 // localStorage. Only for development; the Android app signs in natively.
+import { OGS_SERVER } from '@core';
 import type { Platform } from '@core';
 
 const TOKEN_KEY = 'kimyou.token';
 const DEVICE_KEY = 'kimyou.device-id';
+/** Open the dev UI with ?ogs=http://localhost:8090 to use the fake OGS (just fake-ogs) instead of OGS. */
+const SERVER = new URLSearchParams(location.search).get('ogs') ?? OGS_SERVER;
 
 export interface DevPlatform extends Platform {
   saveToken(token: string): void;
@@ -23,6 +26,7 @@ export function devPlatform(): DevPlatform {
       return id;
     },
     appVersion: () => 'dev',
+    ogsServer: () => SERVER,
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),
   };

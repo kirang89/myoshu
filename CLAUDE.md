@@ -46,7 +46,7 @@ Property-test failures print the seed and path that reproduce them.
 
 **Enforced boundaries** (`oxlint.config.mts`, `core/tsconfig.json`): the core has no DOM types and never imports `webview/`; Goban's game functions are imported only in `core/src/game/rules.ts`; OGS's socket (`goban-engine`) only in `core/src/ogs/connection.ts`; WebView code imports the core only via `@core` (`core/src/index.ts`); `board/` imports neither `native/` nor `dev/`; `native/` never loads `dev/`. Respect these rather than disabling the rule; where a lint rule is broken on purpose, an `oxlint-disable-next-line` comment says why.
 
-**Tests.** Core tests use `node:test` against a fake OGS server (`core/test/support/fake-ogs.ts`). Property tests (`core/props/`) play random sessions against a fake server that validates every move with Goban, checking that views follow the rules and the client never sends anything the server would refuse; a guard test fails if random sessions stop reaching scoring. Android unit tests run on the JVM, no device needed.
+**Tests.** Core tests use `node:test` against a fake OGS connection (`core/test/support/fake-ogs.ts`); `core/test/fake-ogs-server.test.ts` runs the real connection over the network against the fake OGS server (`core/test/support/fake-ogs-server/`, which `just fake-ogs` also serves to the app). The OGS address comes from `Platform.ogsServer()`, and on Android from `ogs/OgsServer.kt` (debug builds can switch it; the fake gets its own `*-fake` prefs). Property tests (`core/props/`) play random sessions against a fake server that validates every move with Goban, checking that views follow the rules and the client never sends anything the server would refuse; a guard test fails if random sessions stop reaching scoring. Android unit tests run on the JVM, no device needed.
 
 ## Device testing
 
@@ -64,8 +64,10 @@ just device shot /tmp/x.png 1080x760+0+1300   # screenshot, cropped (WxH+X+Y) to
 just device eval 'document.documentElement.style.colorScheme'   # JS in the board's WebView
 ```
 
+- To play freely, use the fake OGS: `just fake-ogs` (run it in the background), then `just device fake`; `just device real` goes back to online-go.com afterwards. On the fake, Submit, Pass, Resign, Play and posting are all safe; the real account stays signed in separately. When the app makes a new OGS call, mirror it in `core/test/support/fake-ogs-server/` (the fake logs unmirrored calls, and `core/test/fake-ogs-server.test.ts` fails on them).
+
 - adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.kimyou/kimyou.app.MainActivity`; the emulator is `emulator-5554` (1080×2400; `just emulator` starts it). With a phone connected too, adb, Gradle and `just device` need `ANDROID_SERIAL=<serial>`.
-- The signed-in account plays real games: never press Submit, Pass or Resign, accept a challenge (Play) or post one. Tapping a point and then Cancel is safe, and so is browsing New game and the form.
+- On online-go.com the signed-in account plays real games: never press Submit, Pass or Resign, accept a challenge (Play) or post one. Tapping a point and then Cancel is safe, and so is browsing New game and the form.
 - If testing changes the look, put it back afterwards: `just device look dark realistic` (what the user uses).
 - Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` uses `sips`).
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createAccount } from '../src/account.ts';
-import { SignInError } from '../src/ogs/connection.ts';
+import { OGS_SERVER, SignInError } from '../src/ogs/connection.ts';
 import type { Platform } from '../src/platform.ts';
 
 function platform(token: string): Platform & { refusals: number } {
@@ -13,6 +13,7 @@ function platform(token: string): Platform & { refusals: number } {
     },
     deviceId: () => 'device',
     appVersion: () => 'test',
+    ogsServer: () => OGS_SERVER,
     loadStored: () => null,
     saveStored: () => {},
   };

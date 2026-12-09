@@ -10,11 +10,15 @@
 #   open-game [n]             open the nth game on the list (default 1) and wait for its board
 #   look <theme|board>...     set the theme (system|light|dark) and/or board (classic|realistic) without Settings
 #   games <busy|mid|quiet|live>  show a made-up games list of that size, or the real one again
+#   fake [port]               point the app at the fake OGS on this computer (start it first: just fake-ogs)
+#   real                      point the app back at online-go.com
 #   shot [file] [WxH+X+Y]     screenshot to a PNG (default /tmp/kimyou-shot.png), optionally cropped
 #   eval <js>                 evaluate JavaScript in the WebView and print the result as JSON
 #
 # ANDROID_SERIAL picks the device when more than one is connected. Never use this to press
-# Submit, Pass or Resign: the signed-in account plays real games.
+# Submit, Pass or Resign while on online-go.com: the signed-in account plays real games. On the
+# fake OGS (fake) anything goes: its games, moves and challenges are made up.
+
 
 set -euo pipefail
 
@@ -121,6 +125,25 @@ games() {
   "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.games "$1" >/dev/null 2>&1
 }
 
+# Points the app at the fake OGS (tools/fake-ogs.ts) and signs in to it as its tester. The fake
+# has its own sign-in and remembered state, so the real account is untouched; `real` goes back.
+fake() {
+  local port="${1:-8090}"
+  curl -sf "http://localhost:$port/api/v1/ui/config" >/dev/null || die "no fake OGS on port $port: start it with just fake-ogs"
+  # The device's localhost:port is this computer's.
+  "$ADB" reverse "tcp:$port" "tcp:$port" >/dev/null
+  "$ADB" shell am force-stop "$PACKAGE"
+  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.server "http://localhost:$port" \
+    --es kimyou.debug.access fake-access-0 --es kimyou.debug.refresh fake-refresh-0 --el kimyou.debug.expires_in 2592000 >/dev/null
+  wait_for "Your games" 30
+}
+
+real() {
+  "$ADB" shell am force-stop "$PACKAGE"
+  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.server ogs >/dev/null
+  wait_for "Your games" 30
+}
+
 shot() {
   local file="${1:-/tmp/kimyou-shot.png}" crop="${2:-}"
   "$ADB" exec-out screencap -p >"$file"
@@ -152,7 +175,9 @@ case "$command" in
   open-game) open_game "$@" ;;
   look) look "$@" ;;
   games) games "$@" ;;
+  fake) fake "$@" ;;
+  real) real ;;
   shot) shot "$@" ;;
   eval) webview_eval "$@" ;;
-  *) sed -n '2,18s/^# \{0,1\}//p' "$0"; [[ -z "$command" ]] || exit 2 ;;
+  *) sed -n '2,21s/^# \{0,1\}//p' "$0"; [[ -z "$command" ]] || exit 2 ;;
 esac

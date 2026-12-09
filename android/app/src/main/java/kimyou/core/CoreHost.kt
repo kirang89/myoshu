@@ -19,6 +19,7 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import java.util.UUID
 import kimyou.BuildConfig
+import kimyou.ogs.OgsServer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -242,6 +243,9 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
         @JavascriptInterface
         fun appVersion(): String = BuildConfig.VERSION_NAME
+
+        @JavascriptInterface
+        fun ogsServer(): String = OgsServer.url(context)
 
         @JavascriptInterface
         fun ready() {

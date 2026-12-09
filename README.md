@@ -58,9 +58,22 @@ just login      # sign the installed debug app in to OGS, through this computer'
 just avd        # create an emulator, then `just emulator` to start it
 just logs       # the app's logs, including the WebView's console
 just device     # drive the debug app from the terminal: read the screen, tap, open a game, set the look
+just fake-ogs   # a fake OGS on this computer, for `just device fake` (see below)
 ```
 
 In a debug build, `chrome://inspect` on the desktop can debug the WebView.
+
+### With a fake OGS
+
+To try the app with made-up data and nothing at stake, run a fake OGS on this computer and point the debug app at it:
+
+```sh
+just fake-ogs          # in its own terminal: a tester with games in play, 160 finished games and open challenges
+just device fake       # the emulator's app now talks to it, signed in as the tester
+just device real       # back to online-go.com
+```
+
+The fake answers every call the app makes, REST and the live socket, in OGS's own formats. It takes as long to answer as OGS does (about half a second a call, measured; `just fake-ogs 8090 0` turns that off, `2` doubles it). Opponents answer a move after a few seconds, and a posted challenge is accepted after 15. It keeps its own sign-in, so your real account stays signed in for when you switch back. Its log flags any request it doesn't answer as `UNMIRRORED`; `core/test/fake-ogs-server.test.ts` runs the core against it.
 
 ### On a phone
 

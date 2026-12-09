@@ -28,6 +28,7 @@ import kimyou.design.KimyouTheme
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.games.GamesFixtures
+import kimyou.ogs.OgsServer
 import kimyou.turns.TurnNotifications
 
 /**
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Before anything reads the server: AppController's account, the core, the turn check.
+        if (BuildConfig.DEBUG && switchServer(intent)) return
         app = AppController(applicationContext, lifecycleScope)
         app.notifications.createChannel()
 
@@ -75,6 +78,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (BuildConfig.DEBUG && switchServer(intent)) return
         handle(intent)
     }
 
@@ -85,7 +89,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        app.destroy()
+        if (::app.isInitialized) app.destroy()
         super.onDestroy()
     }
 
@@ -111,6 +115,24 @@ class MainActivity : ComponentActivity() {
             return
         }
         intent?.getLongExtra(TurnNotifications.EXTRA_GAME_ID, 0L)?.takeIf { it != 0L }?.let(app::openGame)
+    }
+
+    /**
+     * Debug builds: points the app at another OGS (`just device fake`: the fake OGS on the
+     * computer; `just device real`: OGS again). The app restarts, so its account, the core and
+     * the turn check all start over on the new server. True if it's restarting.
+     */
+    private fun switchServer(intent: Intent?): Boolean {
+        val url = intent?.getStringExtra(DEBUG_SERVER)
+        intent?.removeExtra(DEBUG_SERVER)
+        val restart = url != null && OgsServer.choose(applicationContext, url)
+        if (restart) {
+            // The rest of the intent (the fake's sign-in tokens) goes to the restarted app.
+            val again = Intent(intent).setClass(this, MainActivity::class.java)
+            startActivity(again.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            Runtime.getRuntime().exit(0)
+        }
+        return restart
     }
 
     /**
@@ -146,7 +168,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun openGameOnOgs(gameId: Long) {
-            startActivity(Intent(Intent.ACTION_VIEW, "https://online-go.com/game/$gameId".toUri()))
+            startActivity(Intent(Intent.ACTION_VIEW, "${OgsServer.current}/game/$gameId".toUri()))
         }
     }
 
@@ -155,6 +177,9 @@ class MainActivity : ComponentActivity() {
         const val DEBUG_ACCESS = "kimyou.debug.access"
         const val DEBUG_REFRESH = "kimyou.debug.refresh"
         const val DEBUG_EXPIRES_IN = "kimyou.debug.expires_in"
+
+        // Sent by tools/device.sh (`just device fake` and `real`); only debug builds read it.
+        const val DEBUG_SERVER = "kimyou.debug.server"
 
         // Sent by tools/device.sh (`just device look` and `games`); only debug builds read them.
         const val DEBUG_THEME = "kimyou.debug.theme"

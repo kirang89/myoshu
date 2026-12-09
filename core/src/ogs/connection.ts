@@ -28,8 +28,8 @@ import {
 import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WirePlayer, WireSeekEntry } from './wire-format.ts';
 
 const { GobanSocket } = gobanEngine;
-const SERVER = 'https://online-go.com';
-const SOCKET_URL = 'wss://online-go.com';
+/** OGS itself. A Platform can name another server that speaks its API (a fake one, for development). */
+export const OGS_SERVER = 'https://online-go.com';
 
 export type SignInProblem = 'no-token' | 'token-refused' | 'server-error';
 
@@ -122,7 +122,8 @@ export async function signIn(platform: Platform): Promise<Session> {
   if (!token) {
     throw new SignInError('no-token', 'Not signed in to OGS.');
   }
-  const rest = restClient(token);
+  const server = platform.ogsServer();
+  const rest = restClient(token, server);
   const config = await rest<{ user?: { id: number; username: string; ranking?: number; anonymous?: boolean; icon?: string }; user_jwt?: string }>('ui/config');
   // OGS answers an unknown token as it would a guest, rather than refusing it.
   if (!config.user || config.user.anonymous || !config.user_jwt) {
@@ -135,7 +136,7 @@ export async function signIn(platform: Platform): Promise<Session> {
     rank: config.user.ranking ?? 18,
     avatar: avatarAt(config.user.icon, AVATAR_PX),
   };
-  return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt), profileReads(tokenFetch(token))) };
+  return { me, connection: new Connection(rest, openSocket(platform, config.user_jwt, server), profileReads(tokenFetch(token), server)) };
 }
 
 /** Large enough for an avatar of up to 48 dp on a dense phone screen. */
@@ -160,7 +161,7 @@ type RestClient = <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?:
  * refuses is about the change (OgsRequestError), unless OGS refused the token itself (401):
  * OGS answers 403 to changes it doesn't allow, such as accepting a challenge out of rank.
  */
-function restClient(token: string): RestClient {
+function restClient(token: string, server: string): RestClient {
   return async <T>(path: string, change?: { method: 'POST' | 'DELETE'; body?: unknown }): Promise<T> => {
     const headers = new Headers({ Authorization: `Bearer ${token}`, Accept: 'application/json' });
     const request: RequestInit = { method: change?.method ?? 'GET', headers };
@@ -170,7 +171,7 @@ function restClient(token: string): RestClient {
     }
     let response: Response;
     try {
-      response = await fetch(`${SERVER}/api/v1/${path}`, request);
+      response = await fetch(`${server}/api/v1/${path}`, request);
     } catch {
       throw change ? new OgsRequestError("Can't reach OGS. Check the connection.") : new SignInError('server-error', "Can't reach OGS. Check the connection.");
     }
@@ -188,17 +189,17 @@ function restClient(token: string): RestClient {
   };
 }
 
-/** Where a player's profile comes from on OGS. Test fixtures are captured from, and served at, these same URLs. */
-export const profileUrls = {
+/** Where a player's profile comes from on OGS (or [server]). Test fixtures are captured from, and served at, these same URLs. */
+export const profileUrls = (server: string = OGS_SERVER) => ({
   // /players/:id has all the profile needs; /players/:id/full adds groups, trophies and active
   // games, twenty times the size.
-  player: (playerId: number): string => `${SERVER}/api/v1/players/${playerId}`,
+  player: (playerId: number): string => `${server}/api/v1/players/${playerId}`,
   /** Tab-separated text, not JSON. */
-  ratingHistory: (playerId: number): string => `${SERVER}/termination-api/player/${playerId}/v5-rating-history?speed=overall&size=0`,
+  ratingHistory: (playerId: number): string => `${server}/termination-api/player/${playerId}/v5-rating-history?speed=overall&size=0`,
   /** One game per page: what's read is the count, and the newest game. */
   finishedTally: (playerId: number, ranked?: boolean): string =>
-    `${SERVER}/api/v1/players/${playerId}/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1${ranked === undefined ? '' : `&ranked=${ranked}`}`,
-};
+    `${server}/api/v1/players/${playerId}/games/?ended__isnull=false&annulled=false&ordering=-ended&page_size=1${ranked === undefined ? '' : `&ranked=${ranked}`}`,
+});
 
 /** Fetches a URL; `withToken` says whether to send the token. */
 export type ProfileFetch = (url: string, withToken: boolean) => Promise<Response>;
@@ -212,8 +213,8 @@ export type ProfileReads = Pick<OgsConnection, 'player' | 'ratingHistory' | 'fin
  * an Authorization header would need a preflight it doesn't answer. (The Android app's WebView
  * fills in the missing header; see CoreHost.kt.) Failures are SignInErrors, as for any read.
  */
-export function profileReads(get: ProfileFetch): ProfileReads {
-  const urls = profileUrls;
+export function profileReads(get: ProfileFetch, server: string = OGS_SERVER): ProfileReads {
+  const urls = profileUrls(server);
   async function read(url: string, withToken: boolean): Promise<string> {
     let response: Response;
     try {
@@ -272,9 +273,9 @@ export function refusalText(body: string): string {
   return first(parsed);
 }
 
-function openSocket(platform: Platform, jwt: string): OgsSocket {
+function openSocket(platform: Platform, jwt: string, server: string): OgsSocket {
   // GobanSocket turns http(s) into ws(s) itself.
-  const socket = new GobanSocket(SOCKET_URL);
+  const socket = new GobanSocket(server);
   const login = {
     jwt,
     device_id: platform.deviceId(),

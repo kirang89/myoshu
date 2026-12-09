@@ -23,12 +23,12 @@ mkdirSync(dir, { recursive: true });
 
 // Every URL the profile asks, plus /full (what OGS's own profile page reads) and the unrated count, for reference.
 const urls = {
-  'player.json': profileUrls.player(id),
-  'player-full.json': `${profileUrls.player(id)}/full`,
-  'rating-history.tsv': profileUrls.ratingHistory(id),
-  'finished.json': profileUrls.finishedTally(id),
-  'finished-ranked.json': profileUrls.finishedTally(id, true),
-  'finished-unranked.json': profileUrls.finishedTally(id, false),
+  'player.json': profileUrls().player(id),
+  'player-full.json': `${profileUrls().player(id)}/full`,
+  'rating-history.tsv': profileUrls().ratingHistory(id),
+  'finished.json': profileUrls().finishedTally(id),
+  'finished-ranked.json': profileUrls().finishedTally(id, true),
+  'finished-unranked.json': profileUrls().finishedTally(id, false),
 };
 const responses: Record<string, { file: string; status: number; contentType: string }> = {};
 for (const [file, url] of Object.entries(urls)) {

@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import kimyou.R
+import kimyou.ogs.OgsServer
 
 /**
  * "Your move" notifications, one per game, and the set of games that have one up (kept so the
@@ -20,7 +21,7 @@ import kimyou.R
  * carries [EXTRA_GAME_ID], so this package needn't know the app's activity.
  */
 class TurnNotifications(private val context: Context) {
-    private val prefs = context.getSharedPreferences("turns", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(OgsServer.prefsFor(context, "turns"), Context.MODE_PRIVATE)
 
     var shownFor: Set<Long>
         get() = prefs.getStringSet(SHOWN, emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()

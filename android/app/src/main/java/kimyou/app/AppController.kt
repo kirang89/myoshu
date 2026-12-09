@@ -14,6 +14,7 @@ import kimyou.core.AccountLine
 import kimyou.core.CoreHost
 import kimyou.core.CoreSession
 import kimyou.core.GamesView
+import kimyou.ogs.OgsServer
 import kimyou.settings.AppSettings
 import kimyou.signin.SignInState
 import kimyou.turns.TurnCheckWorker
@@ -58,7 +59,7 @@ class AppController(private val context: Context, private val scope: CoroutineSc
         }
     )
 
-    private val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences(OgsServer.prefsFor(context, "app"), Context.MODE_PRIVATE)
     private var applied: SignedInUser? = null
 
     val backStack = mutableStateListOf<Screen>(if (account.user.value == null) Screen.SignIn else Screen.Games)

@@ -6,6 +6,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import kimyou.ogs.OgsServer
 import org.json.JSONObject
 
 /** OGS turned down a grant: the code, verifier or refresh token is no good, so the person signs in again. */
@@ -15,9 +16,9 @@ internal class GrantRefusedException(message: String) : Exception(message)
  * OGS's OAuth endpoints, for a public client: authorization code with PKCE, refresh, revoke.
  * Network failures throw IOException; a refused grant throws GrantRefusedException.
  */
-internal class OgsOAuth(private val clientId: String) {
+internal class OgsOAuth(private val clientId: String, private val server: String = OgsServer.OGS) {
 
-    fun authorizeUrl(challenge: String, state: String): Uri = "$BASE/oauth2/authorize/".toUri().buildUpon()
+    fun authorizeUrl(challenge: String, state: String): Uri = "$server/oauth2/authorize/".toUri().buildUpon()
         .appendQueryParameter("response_type", "code")
         .appendQueryParameter("client_id", clientId)
         .appendQueryParameter("redirect_uri", REDIRECT_URI)
@@ -59,7 +60,7 @@ internal class OgsOAuth(private val clientId: String) {
     }
 
     private fun post(path: String, vararg form: Pair<String, String>): Pair<Int, String> {
-        val connection = URL("$BASE$path").openConnection() as HttpURLConnection
+        val connection = URL("$server$path").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = TIMEOUT_MS
@@ -86,7 +87,6 @@ internal class OgsOAuth(private val clientId: String) {
         /** Registered with the OAuth application on OGS; it must match exactly. */
         const val REDIRECT_URI = "$REDIRECT_SCHEME:/oauth"
 
-        private const val BASE = "https://online-go.com"
         private const val TIMEOUT_MS = 20_000
     }
 }

@@ -65,6 +65,10 @@ check-quiet:
         exit 1
     fi
 
+# Run the fake OGS on this computer (made-up player, games and challenges; Ctrl-C stops it), then `just device fake` points the app at it. It answers as slowly as OGS; latency=0 is instant, 2 twice as slow.
+fake-ogs port="8090" latency="1":
+    node tools/fake-ogs.ts {{port}} --latency={{latency}}
+
 # Capture a player's real profile answers from OGS for the core's fake server (read-only GETs, no token): just profile-fixtures gaman
 profile-fixtures username="gaman":
     node tools/capture-profile-fixtures.ts {{username}}
