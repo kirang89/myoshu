@@ -1,7 +1,8 @@
 // One game as a screen. It owns the rules of interaction: a tap previews a stone only on my turn
 // and only where it's legal, Submit sends the previewed stone, a tap while scoring marks a whole
 // group, and the board shows the server's record plus at most one previewed stone, or an earlier
-// position when the person steps back through the game.
+// position when the person steps back through the game. The record is saved as it comes, so the
+// game shows at once next time, and offline; until OGS sends it again, it can only be looked through.
 import type { Account } from '../account.ts';
 import { clockText } from '../game/clock.ts';
 import type { GameClock } from '../game/clock.ts';
@@ -9,6 +10,7 @@ import { colorOfPlayer, moveNumber, recordUpTo, samePoint } from '../game/game-r
 import type { Color, GameRecord, Player, Point } from '../game/game-record.ts';
 import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../game/rules.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
+import { offlineNote } from './offline.ts';
 import { dateText, isCancelled, resultLine } from './results.ts';
 import type { ActionButton, BoardView, GameIntent, GameResultLine, GameView, PlayerLine, Screen } from './views.ts';
 
@@ -54,9 +56,22 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   let shownMove: number | null = null;
   /** The record up to shownMove, kept so the clock's ticks don't replay it. */
   let shown: { record: GameRecord; move: number; upTo: GameRecord } | null = null;
+  /** The record shown was saved earlier, not sent by OGS in this run. */
+  let fromSaved = false;
+  let savedAt: number | null = null;
+  let connecting = false;
   /** Something to say that overrides the usual line: a refusal, "Sending…". Cleared by the next record. */
   let notice = 'Connecting…';
   let closed = false;
+
+  const kept = account.saved()?.readGame(gameId);
+  if (kept && !problemWith(kept.value.record)) {
+    record = kept.value.record;
+    clock = kept.value.clock;
+    fromSaved = true;
+    savedAt = kept.savedAt;
+    notice = '';
+  }
 
   const now = (): number => options.now?.() ?? connection?.serverNow() ?? Date.now();
 
@@ -79,6 +94,19 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     return shownMove !== null;
   }
 
+  /** The record is OGS's own, just sent, and moves can go to it: else the game can only be looked through. */
+  function isLive(): boolean {
+    return channel !== null && !fromSaved && account.online();
+  }
+
+  /** Keeps the game as last seen, for next time and offline. */
+  function save(): void {
+    if (record && !fromSaved) {
+      account.saved()?.writeGame({ record, clock });
+      savedAt = Date.now();
+    }
+  }
+
   /** The record as the board shows it: the whole game, or the game up to the shown move. */
   function shownRecord(current: GameRecord): GameRecord {
     if (shownMove === null) {
@@ -96,6 +124,8 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         preview = null;
         notice = problemWith(update.record);
         record = notice ? null : update.record;
+        fromSaved = false;
+        save();
         break;
       case 'unsupported':
         record = null;
@@ -103,6 +133,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         break;
       case 'clock':
         clock = update.clock;
+        save();
         break;
       case 'refused':
         preview = null;
@@ -113,12 +144,16 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   }
 
   function dispatch(intent: GameIntent): void {
-    if (!record || !channel) {
+    if (!record) {
       return;
     }
     const mine = myColor();
     if (intent.type === 'show-move') {
       showMove(record, intent.move);
+    } else if (!isLive() || !channel) {
+      if (intent.type === 'tap' && record.phase !== 'finished' && mine) {
+        notice = account.online() ? 'You can play once OGS answers.' : 'You can play once you’re back online.';
+      }
     } else if (intent.type === 'tap') {
       if (record.phase === 'finished') {
         // A finished game is for looking back through; the board takes no moves.
@@ -199,6 +234,9 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       record: record ? shownRecord(record) : null,
       navigation: record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record), slider: finished } : null,
       message: notice || defaultMessage(),
+      // A finished game is all there: nothing to say about where it came from.
+      offline:
+        record?.phase === 'finished' ? '' : offlineNote(account, { live: channel !== null && !fromSaved, loading: connecting, savedAt }, Date.now()),
       actions: actionsFor(mine),
       result: resultOf(mine),
     };
@@ -252,7 +290,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   }
 
   function actionsFor(mine: Color | null): ReadonlyArray<ActionButton> {
-    if (!record || !mine) {
+    if (!record || !mine || !isLive()) {
       return [];
     }
     if (record.phase === 'playing') {
@@ -264,22 +302,46 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     return record.phase === 'scoring' ? [BUTTONS.acceptScore, BUTTONS.resumePlay] : [];
   }
 
-  account
-    .session()
-    .then(opened => {
-      if (closed) {
-        return;
-      }
-      connection = opened.connection;
-      me = opened.me;
-      notice = 'Loading the game…';
-      channel = opened.connection.openGame(gameId, receive);
-      emit();
-    })
-    .catch((error: unknown) => {
-      notice = error instanceof Error ? error.message : String(error);
-      emit();
-    });
+  function connect(): void {
+    connecting = true;
+    account
+      .session()
+      .then(opened => {
+        if (closed) {
+          return;
+        }
+        connection = opened.connection;
+        me = opened.me;
+        connecting = false;
+        if (!record) {
+          notice = 'Loading the game…';
+        }
+        channel = opened.connection.openGame(gameId, receive);
+        emit();
+      })
+      .catch((error: unknown) => {
+        connecting = false;
+        // With the game saved, the offline line says it's not current; else, say why it's missing.
+        notice = record ? '' : error instanceof Error ? error.message : String(error);
+        emit();
+      });
+  }
+
+  // Who I am is known before signing in, so a saved game shows whose it is at once.
+  me = account.lastMe();
+  connect();
+
+  // The network back: connect if that failed before (an open channel reconnects by itself); going:
+  // the game can only be looked through.
+  const stopNetwork = account.watchNetwork(online => {
+    if (online && !channel && !connecting) {
+      connect();
+    }
+    if (!online) {
+      preview = null;
+    }
+    emit();
+  });
 
   const tick = options.clockTick ?? 1000;
   const ticker = tick > 0 ? setInterval(() => clock?.running && emit(), tick) : undefined;
@@ -296,6 +358,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       clearInterval(ticker);
       listeners.clear();
       channel?.close();
+      stopNetwork();
     },
   };
 }

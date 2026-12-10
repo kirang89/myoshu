@@ -94,6 +94,7 @@ import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.FADE_IN_MS
 import kimyou.design.FADE_OUT_MS
+import kimyou.design.OfflineLine
 import kimyou.design.REVEAL_MS
 import kimyou.design.SKELETON_SHARE
 import kimyou.design.Stone
@@ -141,32 +142,35 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        title(gameId, view),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.graphicsLayer { alpha = titleAlpha }
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-                actions = {
-                    if (view?.result != null) {
-                        // A finished game has nothing else for the menu, so its one item is a button.
-                        IconButton(onClick = actions::openOnOgs) {
-                            Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(R.string.open_on_ogs))
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            title(gameId, view),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { alpha = titleAlpha }
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = actions::back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                         }
-                    } else {
-                        OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
-                    }
-                },
-                scrollBehavior = scroll
-            )
+                    },
+                    actions = {
+                        if (view?.result != null) {
+                            // A finished game has nothing else for the menu, so its one item is a button.
+                            IconButton(onClick = actions::openOnOgs) {
+                                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(R.string.open_on_ogs))
+                            }
+                        } else {
+                            OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
+                        }
+                    },
+                    scrollBehavior = scroll
+                )
+                OfflineLine(view?.offline.orEmpty())
+            }
         }
     ) { padding ->
         Box(

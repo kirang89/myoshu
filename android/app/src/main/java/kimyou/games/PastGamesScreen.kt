@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import kimyou.R
 import kimyou.core.PastGamesIntent
 import kimyou.core.PastGamesView
+import kimyou.design.OfflineLine
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonChips
 import kimyou.design.SkeletonFade
@@ -72,15 +73,18 @@ fun PastGamesScreen(view: PastGamesView?, actions: PastGamesActions) {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.past_games_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-                scrollBehavior = scroll
-            )
+            Column {
+                MediumFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.past_games_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = actions::back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    scrollBehavior = scroll
+                )
+                OfflineLine(view?.offline.orEmpty())
+            }
         }
     ) { padding ->
         val pull = rememberPullToRefreshState()

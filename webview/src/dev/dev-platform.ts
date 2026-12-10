@@ -29,5 +29,6 @@ export function devPlatform(): DevPlatform {
     ogsServer: () => SERVER,
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),
+    removeStored: key => localStorage.removeItem(key),
   };
 }

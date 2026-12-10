@@ -124,6 +124,7 @@ test('the screen loads the games and says when there are none', async () => {
   assert.deepEqual(view, {
     loading: false,
     message: 'No active games.',
+    offline: '',
     games: [],
     waiting: [],
     finished: [],

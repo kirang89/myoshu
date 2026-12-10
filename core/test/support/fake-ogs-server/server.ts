@@ -184,6 +184,16 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
       }
       return;
     }
+    if (method === 'GET' && (match = /^\/api\/v1\/games\/(\d+)$/.exec(path))) {
+      // OGS's game detail carries the gamedata the socket would send.
+      const game = world.games.get(Number(match[1]));
+      if (game) {
+        send(response, 200, { id: game.id, gamedata: gameData(game) });
+      } else {
+        send(response, 404, { detail: 'Not found.' });
+      }
+      return;
+    }
     if (method === 'GET' && (match = /^\/api\/v1\/players\/(\d+)\/games\/?$/.exec(path))) {
       send(response, 200, gamesPage(Number(match[1]), url));
       return;
@@ -556,6 +566,7 @@ function route(method: string, path: string): boolean {
     ['GET', /^\/oauth2\/authorize\/$/],
     ['GET', /^\/api\/v1\/ui\/(config|overview)$/],
     ['GET', /^\/api\/v1\/players\/\d+(\/games\/?)?$/],
+    ['GET', /^\/api\/v1\/games\/\d+$/],
     ['GET', /^\/termination-api\/player\/\d+\/v5-rating-history$/],
     ['POST', /^\/api\/v1\/challenges(\/\d+\/accept)?$/],
     ['DELETE', /^\/api\/v1\/challenges\/\d+$/],

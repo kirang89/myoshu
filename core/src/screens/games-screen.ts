@@ -1,12 +1,15 @@
 // My active games as a screen: loaded from OGS, kept current by the socket, the ones waiting on
-// me first; my open challenges, waiting for an opponent; and my last few finished games.
+// me first; my open challenges, waiting for an opponent; and my last few finished games. What it
+// last loaded is saved, so it shows at once, and offline, while OGS is asked behind it.
 import type { Account } from '../account.ts';
 import type { OpenChallenge } from '../game/challenge.ts';
-import type { GameSummary, Player } from '../game/game-record.ts';
-import type { Session } from '../ogs/connection.ts';
+import type { FinishedGame, GameSummary, Player } from '../game/game-record.ts';
+import type { Me, Session } from '../ogs/connection.ts';
 import { waitingChallenge } from './challenge-entries.ts';
+import { RECENT_SAVED, saveFinishedRecords } from './finished-records.ts';
+import { offlineNote } from './offline.ts';
 import { finishedEntry } from './results.ts';
-import type { FinishedGameEntry, GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
+import type { GameListEntry, GamesIntent, GamesView, Screen } from './views.ts';
 
 export type GamesScreen = Screen<GamesView, GamesIntent>;
 
@@ -18,20 +21,52 @@ export interface GamesScreenOptions {
   readonly now?: () => number;
 }
 
+/** What the list saves of what it loaded. */
+interface SavedList {
+  readonly active: ReadonlyArray<GameSummary>;
+  /** My most recently finished games, newest first: RECENT_SAVED of them. */
+  readonly finished: ReadonlyArray<FinishedGame>;
+  readonly finishedTotal: number;
+  /** My open challenges. */
+  readonly waiting: ReadonlyArray<OpenChallenge>;
+}
+
+const SAVED_LIST = 'games';
+
 export function openGamesScreen(account: Account, options: GamesScreenOptions = {}): GamesScreen {
   const listeners = new Set<(view: GamesView) => void>();
   const games = new Map<number, GameSummary>();
+  const now = (): number => options.now?.() ?? Date.now();
   let session: Session | null = null;
+  /** Who the list is for: the signed-in player, or until then whoever signed in last. */
+  let me: Me | null = account.lastMe();
   let challenges: ReadonlyArray<OpenChallenge> = [];
-  let finished: ReadonlyArray<FinishedGameEntry> = [];
+  let finished: ReadonlyArray<FinishedGame> = [];
   let finishedTotal = 0;
   /** Challenges withdrawn here, hidden before OGS confirms. */
   const withdrawn = new Set<number>();
+  /** Nothing to show yet, and OGS is being asked. */
   let loading = true;
+  /** OGS is being asked, whether or not something is shown meanwhile. */
+  let fetching = false;
+  /** What's shown came from OGS in this run. */
+  let live = false;
+  let savedAt: number | null = null;
   let problem = '';
   let stopWatching: (() => void) | null = null;
   let stopWatchingChallenges: (() => void) | null = null;
   let closed = false;
+
+  const kept = me ? account.saved()?.read<SavedList>(SAVED_LIST) : null;
+  if (kept) {
+    for (const game of kept.value.active) {
+      games.set(game.id, game);
+    }
+    ({ finished, finishedTotal } = kept.value);
+    challenges = kept.value.waiting;
+    savedAt = kept.savedAt;
+    loading = false;
+  }
 
   function emit(): void {
     const view = viewOf();
@@ -40,40 +75,74 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
     }
   }
 
-  function viewOf(): GamesView {
-    const me = session?.me;
-    const entries = me ? listEntries([...games.values()], me, options.now?.() ?? Date.now()) : [];
+  function mine(list: ReadonlyArray<OpenChallenge>): Array<OpenChallenge> {
     const myId = me?.id;
-    const waiting = challenges
-      .filter(c => c.creator.id === myId && !withdrawn.has(c.id))
-      .toSorted((a, b) => b.id - a.id)
-      .map(waitingChallenge);
-    const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
-    const account = me ? { name: me.name, avatar: me.avatar } : null;
-    return { loading, message, games: entries, waiting, finished, finishedTotal, account };
+    return list.filter(c => c.creator.id === myId);
   }
 
-  async function load(): Promise<void> {
-    loading = true;
+  function viewOf(): GamesView {
+    const time = now();
+    const who = me;
+    const entries = who ? listEntries([...games.values()], who, time) : [];
+    const waiting = mine(challenges)
+      .filter(c => !withdrawn.has(c.id))
+      .toSorted((a, b) => b.id - a.id)
+      .map(waitingChallenge);
+    const recent = who ? finished.slice(0, RECENT_FINISHED).flatMap(game => finishedEntry(game, who, time) ?? []) : [];
+    const message = problem || (loading ? 'Loading…' : entries.length === 0 && waiting.length === 0 ? 'No active games.' : '');
+    const line = who ? { name: who.name, avatar: who.avatar } : null;
+    return {
+      loading,
+      message,
+      offline: offlineNote(account, { live, loading: fetching, savedAt }, time),
+      games: entries,
+      waiting,
+      finished: recent,
+      finishedTotal: Math.max(finishedTotal, recent.length),
+      account: line,
+    };
+  }
+
+  /** Saves what's shown, if it came from OGS. */
+  function save(): void {
+    const saved = account.saved();
+    if (!live || !saved) {
+      return;
+    }
+    saved.write(SAVED_LIST, { active: [...games.values()], finished, finishedTotal, waiting: mine(challenges) } satisfies SavedList);
+    savedAt = now();
+  }
+
+  /** Asks OGS. Quietly, the list shown stays without a spinner while it does (opening, the network coming back). */
+  async function load({ quiet = false } = {}): Promise<void> {
+    fetching = true;
+    loading = !quiet || (games.size === 0 && savedAt === null);
     problem = '';
     emit();
     try {
       const signedIn = await account.session();
       const { connection } = signedIn;
-      const [active, recent] = await Promise.all([connection.activeGames(), recentFinished(signedIn)]);
+      const [active, page] = await Promise.all([connection.activeGames(), connection.finishedGames(signedIn.me.id, 1, RECENT_SAVED)]);
       if (closed) {
         return;
       }
       session = signedIn;
-      ({ finished, finishedTotal } = recent);
+      me = signedIn.me;
+      live = true;
+      finished = page.games;
+      finishedTotal = page.total ?? 0;
       games.clear();
-      stopWatchingChallenges ??= connection.watchOpenChallenges(list => {
-        challenges = list;
-        emit();
-      });
       for (const game of active) {
         games.set(game.id, game);
       }
+      stopWatchingChallenges ??= connection.watchOpenChallenges(list => {
+        const before = JSON.stringify(mine(challenges));
+        challenges = list;
+        if (JSON.stringify(mine(list)) !== before) {
+          save();
+        }
+        emit();
+      });
       stopWatching ??= connection.watchActiveGames(game => {
         if (game.phase === 'finished') {
           games.delete(game.id);
@@ -81,20 +150,34 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
         } else {
           games.set(game.id, game);
         }
+        save();
         emit();
       });
+      save();
+      void saveRecords(signedIn);
     } catch (error) {
-      problem = error instanceof Error ? error.message : String(error);
+      if (closed) {
+        return;
+      }
+      live = false;
+      // With something saved to show, the offline line says it's not current; else, say why.
+      problem = savedAt === null ? (error instanceof Error ? error.message : String(error)) : '';
     }
     loading = false;
+    fetching = false;
     emit();
   }
 
-  async function recentFinished(signedIn: Session): Promise<{ finished: ReadonlyArray<FinishedGameEntry>; finishedTotal: number }> {
-    const page = await signedIn.connection.finishedGames(signedIn.me.id, 1, RECENT_FINISHED);
-    const now = options.now?.() ?? Date.now();
-    const recent = page.games.flatMap(game => finishedEntry(game, signedIn.me, now) ?? []);
-    return { finished: recent, finishedTotal: Math.max(page.total ?? 0, recent.length) };
+  let savingRecords = false;
+  /** Saves the latest finished games' records, so they can be looked back at offline. */
+  async function saveRecords(signedIn: Session): Promise<void> {
+    const saved = account.saved();
+    if (savingRecords || !saved) {
+      return;
+    }
+    savingRecords = true;
+    await saveFinishedRecords(signedIn.connection, saved, finished);
+    savingRecords = false;
   }
 
   /** A game just ended: it joins the finished games. A failure leaves them as they were. */
@@ -103,12 +186,16 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
       return;
     }
     try {
-      ({ finished, finishedTotal } = await recentFinished(session));
+      const page = await session.connection.finishedGames(session.me.id, 1, RECENT_SAVED);
+      finished = page.games;
+      finishedTotal = page.total ?? 0;
     } catch {
       return;
     }
     if (!closed) {
+      save();
       emit();
+      void saveRecords(session);
     }
   }
 
@@ -130,7 +217,16 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
     }
   }
 
-  void load();
+  // The network back: ask OGS again, quietly; going: the offline line shows.
+  const stopNetwork = account.watchNetwork(online => {
+    if (online && !fetching) {
+      void load({ quiet: true });
+    } else {
+      emit();
+    }
+  });
+
+  void load({ quiet: true });
 
   return {
     subscribe(listener) {
@@ -150,6 +246,7 @@ export function openGamesScreen(account: Account, options: GamesScreenOptions = 
       listeners.clear();
       stopWatching?.();
       stopWatchingChallenges?.();
+      stopNetwork();
     },
   };
 }

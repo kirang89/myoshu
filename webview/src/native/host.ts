@@ -86,6 +86,8 @@ export interface HostCommands {
   closeProfile(): void;
   profileIntent(intentJson: string): void;
   restyle(lookJson: string): void;
+  /** The device's network went, or came back: screens show what they saved, or ask OGS again. */
+  network(online: boolean): void;
   /** The token changed (signed in or out): the next connection uses the new one. */
   reconnect(): void;
 }
@@ -179,6 +181,7 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     // The page's own storage lasts as long as the app's data, as the challenge form's memory does.
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),
+    removeStored: key => localStorage.removeItem(key),
   };
   const account = createAccount(platform);
   let profiles: Profiles = createProfiles(account, platform);
@@ -314,6 +317,9 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
       frame(look.style, framed.size);
       game?.board.restyle(look);
     },
+    network(online) {
+      account.setOnline(online);
+    },
     reconnect() {
       closeGames();
       closeGame();
@@ -342,6 +348,7 @@ function forNative(view: GameView): Omit<GameView, 'record' | 'board'> & { loade
     myColor: view.myColor,
     navigation: view.navigation,
     message: view.message,
+    offline: view.offline,
     actions: view.actions,
     result: view.result,
     loaded: view.board !== null,

@@ -29,6 +29,10 @@ export function startDevApp(root: HTMLElement): void {
   proxyTerminationApi();
   const platform = devPlatform();
   const account = createAccount(platform);
+  // The browser says when the network goes and comes back, as Android tells the native host.
+  account.setOnline(navigator.onLine);
+  addEventListener('online', () => account.setOnline(true));
+  addEventListener('offline', () => account.setOnline(false));
   let teardown: (() => void) | null = null;
 
   function showPage(): void {

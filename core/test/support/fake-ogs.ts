@@ -5,13 +5,14 @@
 import { readFileSync } from 'node:fs';
 import { markGroup, newGame, pass, play, resumePlay } from '@kiranpg/goban';
 import type { Game } from '@kiranpg/goban';
+import { createAccount } from '../../src/account.ts';
 import type { Account } from '../../src/account.ts';
 import { AUTOMATIC_HANDICAP } from '../../src/game/challenge.ts';
 import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
 import type { Color, FinishedGame, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
-import { OGS_SERVER, OgsRequestError, profileReads } from '../../src/ogs/connection.ts';
+import { OGS_SERVER, OgsRequestError, profileReads, SignInError } from '../../src/ogs/connection.ts';
 import type { Platform } from '../../src/platform.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../../src/ogs/connection.ts';
 
@@ -153,9 +154,9 @@ export function historyTsv(rows: ReadonlyArray<HistoryRow>, complete = true): st
 }
 
 /** Storage that lasts as long as the object: a host's, for tests. */
-export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored'> & { readonly saved: Map<string, string> } {
+export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored' | 'removeStored'> & { readonly saved: Map<string, string> } {
   const saved = new Map<string, string>();
-  return { saved, loadStored: key => saved.get(key) ?? null, saveStored: (key, text) => saved.set(key, text) };
+  return { saved, loadStored: key => saved.get(key) ?? null, saveStored: (key, text) => saved.set(key, text), removeStored: key => saved.delete(key) };
 }
 
 /** A whole Platform over memoryStorage. */
@@ -202,6 +203,17 @@ export interface FakeServer {
   readonly profileRequests: Array<string>;
   /** Tells whoever watches my games that this one changed, as the socket's active_game would. */
   announceGame(game: GameSummary): void;
+  /** The host's storage, where the account keeps what it saves. */
+  readonly platform: Platform & { readonly saved: Map<string, string> };
+  /** While false, OGS can't be reached: signing in fails, as it would with no network. */
+  setReachable(reachable: boolean): void;
+  /** Games whose records were fetched over REST (gameRecord), in order. */
+  readonly recordRequests: Array<number>;
+}
+
+/** What signing in or asking OGS fails with when it can't be reached. */
+function unreachable(): Error {
+  return new SignInError('server-error', "Can't reach OGS. Check the connection.");
 }
 
 /** A server with one game in it, where I play `myColor`. */
@@ -216,6 +228,14 @@ export function fakeServer(
     me?: Player;
     /** OGS's answers to the profile's requests, by URL: gaman's, as captured, unless said. */
     answers?: ReadonlyMap<string, Answer>;
+    /** Records of other games than the open one, for gameRecord; the open one's is always there. */
+    records?: ReadonlyArray<GameRecord>;
+    /** The host's storage: a fresh one unless said, as for an app started again over the same data. */
+    platform?: Platform & { readonly saved: Map<string, string> };
+    /** Whether OGS can be reached at first. */
+    reachable?: boolean;
+    /** Now, in ms, for what the account saves. */
+    now?: () => number;
   } = {},
 ): FakeServer {
   let record = start;
@@ -242,6 +262,9 @@ export function fakeServer(
     return new Response(answer.body, { status: answer.status, headers: { 'Content-Type': answer.contentType } });
   };
   const profile = profileReads(fetchFromOgs);
+  const platform = options.platform ?? memoryPlatform();
+  let reachable = options.reachable ?? true;
+  const recordRequests: Array<number> = [];
 
   const setOpenChallenges = (next: ReadonlyArray<OpenChallenge>): void => {
     challenges = next;
@@ -342,9 +365,18 @@ export function fakeServer(
   };
 
   const connection: OgsConnection = {
-    activeGames: () => Promise.resolve(options.games ?? []),
+    async activeGames() {
+      await Promise.resolve();
+      if (!reachable) {
+        throw unreachable();
+      }
+      return options.games ?? [];
+    },
     async finishedGames(_playerId, page, pageSize) {
       await Promise.resolve();
+      if (!reachable) {
+        throw unreachable();
+      }
       const all = options.finished ?? [];
       const from = (page - 1) * pageSize;
       return { games: all.slice(from, from + pageSize), more: from + pageSize < all.length, total: all.length };
@@ -352,6 +384,18 @@ export function fakeServer(
     player: playerId => profile.player(playerId),
     ratingHistory: playerId => profile.ratingHistory(playerId),
     finishedTally: (playerId, ranked) => profile.finishedTally(playerId, ranked),
+    async gameRecord(gameId) {
+      await Promise.resolve();
+      recordRequests.push(gameId);
+      if (!reachable) {
+        throw unreachable();
+      }
+      const found = gameId === record.id ? record : options.records?.find(r => r.id === gameId);
+      if (!found) {
+        throw new SignInError('server-error', `OGS answered 404 for games/${gameId}.`);
+      }
+      return found;
+    },
     watchActiveGames(watcher) {
       gameWatchers.add(watcher);
       return () => gameWatchers.delete(watcher);
@@ -398,12 +442,26 @@ export function fakeServer(
     close() {},
   };
 
-  return {
-    account: {
-      hasToken: () => true,
-      session: () => Promise.resolve({ me: { ...(options.me ?? ME), rank: MY_RANK, avatar: options.avatar ?? null }, connection }),
-      reconnect: () => {},
+  const me = { ...(options.me ?? ME), rank: MY_RANK, avatar: options.avatar ?? null };
+  const account = createAccount(
+    platform,
+    async () => {
+      await Promise.resolve();
+      if (!reachable) {
+        throw unreachable();
+      }
+      return { me, connection };
     },
+    options.now,
+  );
+
+  return {
+    account,
+    platform,
+    setReachable(next) {
+      reachable = next;
+    },
+    recordRequests,
     record: () => record,
     refused,
     opponentMoves(preferred) {

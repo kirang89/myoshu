@@ -56,6 +56,7 @@ import kimyou.core.OpenChallengeEntry
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.EitherStone
+import kimyou.design.OfflineLine
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonChips
 import kimyou.design.SkeletonFade
@@ -101,15 +102,18 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
     )
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.new_game_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
-            )
+            Column {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.new_game_title)) },
+                    navigationIcon = {
+                        IconButton(onClick = actions::back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
+                )
+                OfflineLine(view?.offline.orEmpty())
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

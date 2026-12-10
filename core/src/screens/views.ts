@@ -21,6 +21,8 @@ export interface GamesView {
   readonly loading: boolean;
   /** Something to tell the person, such as an error or "No active games". */
   readonly message: string;
+  /** Over saved data rather than live: "Offline · updated 10:42" for a line under the top bar; '' while live. */
+  readonly offline: string;
   /** Games waiting on me first, the one with the least time left at the top. */
   readonly games: ReadonlyArray<GameListEntry>;
   /** My open challenges, waiting for someone to accept them; newest first. */
@@ -94,6 +96,8 @@ export interface PastGamesView {
   readonly loading: boolean;
   /** An error, or what to say when the list is empty. */
   readonly message: string;
+  /** Over saved data rather than live: "Offline · updated 10:42" for a line under the top bar; '' while live. */
+  readonly offline: string;
   /** All, Won, Lost: exactly one is on. */
   readonly filters: ReadonlyArray<FilterChip>;
   /** The games shown, grouped by the month they ended in. */
@@ -131,7 +135,9 @@ export interface GameView {
   /** Which move the board shows. Null when board is. */
   readonly navigation: MoveNavigation | null;
   readonly message: string;
-  /** The buttons to show, in order. */
+  /** Over saved data rather than live: "Offline · updated 10:42" for a line under the top bar; '' while live. */
+  readonly offline: string;
+  /** The buttons to show, in order. None while offline: the game can only be looked through. */
   readonly actions: ReadonlyArray<ActionButton>;
   /** Once the game is over: how it ended, for a banner under the navigation. */
   readonly result: GameResultLine | null;
@@ -202,6 +208,8 @@ export interface NewGameView {
   readonly loading: boolean;
   /** Something to tell the person: no challenges, or why accepting failed. */
   readonly message: string;
+  /** Over saved data rather than live: "Offline · updated 10:42" for a line under the top bar; '' while live. */
+  readonly offline: string;
   /** Chips that narrow the list, in order. */
   readonly filters: ReadonlyArray<FilterChip>;
   /** Challenges I can accept and the filters allow, newest first. */
@@ -309,6 +317,8 @@ export interface ProfileView {
   readonly loading: boolean;
   /** What went wrong, when there's nothing to show; '' otherwise. A failed check behind a shown profile says nothing. */
   readonly message: string;
+  /** Over saved data rather than live: "Offline · updated 10:42" for a line under the top bar; '' while live. */
+  readonly offline: string;
   readonly header: ProfileHeader | null;
   readonly rating: RatingCard | null;
   /** Null when the player has no finished games. */

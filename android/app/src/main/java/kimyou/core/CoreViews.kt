@@ -14,6 +14,8 @@ enum class StoneColor { BLACK, WHITE }
 data class GamesView(
     val loading: Boolean,
     val message: String,
+    /** Over saved data rather than live: "Offline · updated 10:42", for a line under the top bar; "" while live. */
+    val offline: String = "",
     val games: List<GameListEntry>,
     val waiting: List<WaitingChallenge> = emptyList(),
     val finished: List<FinishedGameEntry> = emptyList(),
@@ -60,6 +62,8 @@ data class FinishedGameEntry(
 data class PastGamesView(
     val loading: Boolean,
     val message: String,
+    /** Over saved data rather than live: "Offline · updated 10:42", for a line under the top bar; "" while live. */
+    val offline: String = "",
     val filters: List<FilterChip>,
     val months: List<PastGamesMonth>,
     /** Older games are still to load: send [PastGamesIntent.LoadMore] when the end of the list shows. */
@@ -108,6 +112,8 @@ data class GameView(
     val loaded: Boolean,
     val navigation: MoveNavigation?,
     val message: String,
+    /** Over saved data rather than live: "Offline · updated 10:42", for a line under the top bar; "" while live. */
+    val offline: String = "",
     val actions: List<ActionButton>,
     /** Once the game is over: how it ended. */
     val result: GameResultLine? = null
@@ -165,6 +171,8 @@ sealed interface GameIntent {
 data class NewGameView(
     val loading: Boolean,
     val message: String,
+    /** Over saved data rather than live: "Offline · updated 10:42", for a line under the top bar; "" while live. */
+    val offline: String = "",
     val filters: List<FilterChip>,
     val challenges: List<OpenChallengeEntry>,
     /** The challenge being accepted while OGS answers. */
@@ -252,6 +260,7 @@ internal object CoreJson {
     fun gamesView(json: JSONObject) = GamesView(
         loading = json.optBoolean("loading"),
         message = json.optString("message"),
+        offline = json.optString("offline"),
         games = json.optJSONArray("games").objects().mapNotNull(::gameListEntry),
         waiting = json.optJSONArray("waiting").objects().map {
             WaitingChallenge(
@@ -273,6 +282,7 @@ internal object CoreJson {
     fun newGameView(json: JSONObject) = NewGameView(
         loading = json.optBoolean("loading"),
         message = json.optString("message"),
+        offline = json.optString("offline"),
         filters = json.optJSONArray("filters").objects().map { FilterChip(it.optString("id"), it.optString("label"), it.optBoolean("on")) },
         challenges = json.optJSONArray("challenges").objects().map {
             OpenChallengeEntry(
@@ -352,6 +362,7 @@ internal object CoreJson {
                 MoveNavigation(it.optInt("shown"), it.optInt("latest"), it.optBoolean("slider"))
             },
             message = json.optString("message"),
+            offline = json.optString("offline"),
             actions = json.optJSONArray("actions").objects().mapNotNull(::actionButton),
             result = json.optJSONObject("result")?.let {
                 GameResultLine(it.optString("text"), Outcome.of(it.optString("outcome")), it.optString("date"))
@@ -419,6 +430,7 @@ internal object PastGamesJson {
     fun pastGamesView(json: JSONObject) = PastGamesView(
         loading = json.optBoolean("loading"),
         message = json.optString("message"),
+        offline = json.optString("offline"),
         filters = json.optJSONArray("filters").objects().map { FilterChip(it.optString("id"), it.optString("label"), it.optBoolean("on")) },
         months = json.optJSONArray("months").objects().map { month ->
             PastGamesMonth(month.optString("title"), month.optJSONArray("games").objects().mapNotNull(::finishedGameEntry))
@@ -460,6 +472,8 @@ data class ProfileView(
     val loading: Boolean,
     /** What went wrong, when there's nothing to show. */
     val message: String,
+    /** Over saved data rather than live: "Offline · updated 10:42", for a line under the top bar; "" while live. */
+    val offline: String = "",
     val header: ProfileHeader?,
     val rating: RatingCard?,
     val results: ResultsCard?,
@@ -555,6 +569,7 @@ internal object ProfileJson {
     fun profileView(json: JSONObject) = ProfileView(
         loading = json.optBoolean("loading"),
         message = json.optString("message"),
+        offline = json.optString("offline"),
         header = json.optJSONObject("header")?.let {
             ProfileHeader(it.optString("name"), it.optString("flag"), if (it.isNull("avatar")) null else it.optString("avatar"))
         },

@@ -20,6 +20,7 @@ import type { Account } from '../account.ts';
 import type { GameSummary } from '../game/game-record.ts';
 import type { OgsConnection } from '../ogs/connection.ts';
 import type { Platform } from '../platform.ts';
+import { offlineNote } from './offline.ts';
 import { summarize } from './profile-summary.ts';
 import type { ProfileSummary } from './profile-summary.ts';
 import type { ProfileIntent, ProfileView, Screen } from './views.ts';
@@ -48,6 +49,10 @@ export interface ProfileState {
   readonly loading: boolean;
   /** Why the last fetch failed, when there's no summary to show; '' otherwise. */
   readonly problem: string;
+  /** When the summary shown was last found current; null with no summary. */
+  readonly checkedAt: number | null;
+  /** The last check failed (OGS unreachable): the summary shown may be out of date. */
+  readonly checkFailed: boolean;
 }
 
 export interface Profiles {
@@ -153,7 +158,13 @@ export function createProfiles(account: Account, platform: Platform, options: Pr
   }
 
   function stateOf(entry: Entry): ProfileState {
-    return { summary: entry.summary, loading: entry.loading, problem: entry.summary ? '' : entry.problem };
+    return {
+      summary: entry.summary,
+      loading: entry.loading,
+      problem: entry.summary ? '' : entry.problem,
+      checkedAt: entry.summary ? entry.checkedAt : null,
+      checkFailed: entry.problem !== '',
+    };
   }
 
   function emit(entry: Entry): void {
@@ -311,7 +322,7 @@ const RANGE_IDS = new Set(['1m', '3m', '1y', 'all']);
 /** My profile, from the store. */
 export function openProfileScreen(account: Account, profiles: Profiles): ProfileScreen {
   const listeners = new Set<(view: ProfileView) => void>();
-  let state: ProfileState = { summary: null, loading: true, problem: '' };
+  let state: ProfileState = { summary: null, loading: true, problem: '', checkedAt: null, checkFailed: false };
   let me: { id: number; name: string; avatar: string | null } | null = null;
   let chosen: string | null = null;
   let stop: (() => void) | null = null;
@@ -326,10 +337,12 @@ export function openProfileScreen(account: Account, profiles: Profiles): Profile
 
   function viewOf(): ProfileView {
     const summary = state.summary;
+    const offline = offlineNote(account, { live: !state.checkFailed, loading: state.loading, savedAt: state.checkedAt }, Date.now());
     if (!summary) {
       return {
         loading: state.loading,
         message: state.problem,
+        offline,
         // Who I am is known before the profile is: the header shows at once.
         header: me ? { name: me.name, flag: '', avatar: me.avatar } : null,
         rating: null,
@@ -342,6 +355,7 @@ export function openProfileScreen(account: Account, profiles: Profiles): Profile
     return {
       loading: state.loading,
       message: '',
+      offline,
       header: summary.header,
       rating: {
         title: summary.ratingTitle,
@@ -356,26 +370,47 @@ export function openProfileScreen(account: Account, profiles: Profiles): Profile
     };
   }
 
+  function follow(who: { id: number; name: string; avatar: string | null }): void {
+    me = { id: who.id, name: who.name, avatar: who.avatar };
+    stop = profiles.follow(me.id, next => {
+      state = next;
+      emit();
+    });
+  }
+
   function start(): void {
-    state = { summary: null, loading: true, problem: '' };
+    // Whoever signed in last is who this is: their saved profile shows at once, even offline.
+    const known = account.lastMe();
+    if (known) {
+      follow(known);
+      return;
+    }
+    state = { summary: null, loading: true, problem: '', checkedAt: null, checkFailed: false };
     emit();
     account
       .session()
       .then(session => {
-        if (closed) {
-          return;
+        if (!closed) {
+          follow(session.me);
         }
-        me = { id: session.me.id, name: session.me.name, avatar: session.me.avatar };
-        stop = profiles.follow(me.id, next => {
-          state = next;
-          emit();
-        });
       })
       .catch((error: unknown) => {
-        state = { summary: null, loading: false, problem: error instanceof Error ? error.message : String(error) };
+        state = { summary: null, loading: false, problem: error instanceof Error ? error.message : String(error), checkedAt: null, checkFailed: true };
         emit();
       });
   }
+
+  // The network back: check again if the last check failed; going: the offline line shows.
+  const stopNetwork = account.watchNetwork(online => {
+    if (online && state.checkFailed && !state.loading) {
+      if (me) {
+        profiles.refresh(me.id);
+      } else {
+        start();
+      }
+    }
+    emit();
+  });
 
   start();
 
@@ -402,6 +437,7 @@ export function openProfileScreen(account: Account, profiles: Profiles): Profile
       closed = true;
       listeners.clear();
       stop?.();
+      stopNetwork();
     },
   };
 }

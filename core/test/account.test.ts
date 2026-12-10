@@ -16,6 +16,7 @@ function platform(token: string): Platform & { refusals: number } {
     ogsServer: () => OGS_SERVER,
     loadStored: () => null,
     saveStored: () => {},
+    removeStored: () => {},
   };
 }
 

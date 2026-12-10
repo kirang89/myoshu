@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -42,6 +44,9 @@ interface CoreSession {
  *
  * It hides the page's lifecycle too: commands sent before the page is ready wait for it, and if
  * Android kills the WebView's renderer, a new WebView takes over with the same screens open.
+ *
+ * It tells the core when the network goes and comes back, so screens show what they saved and
+ * ask OGS again as soon as they can.
  */
 class CoreHost(private val context: Context, private val session: CoreSession) {
     private val main = Handler(Looper.getMainLooper())
@@ -61,6 +66,21 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     private var gameOpen: Pair<Long, BoardLook>? = null
 
     private val webView = MutableStateFlow(newWebView())
+
+    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
+
+    // Main thread only. The core assumes a network until told otherwise.
+    private var online = connectivity.activeNetwork != null
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = networkChanged(true)
+
+        override fun onLost(network: Network) = networkChanged(false)
+    }
+
+    init {
+        if (!online) command("network(false)")
+        connectivity.registerDefaultNetworkCallback(network, main)
+    }
 
     val games: StateFlow<GamesView?> = gamesView.asStateFlow()
     val game: StateFlow<GameView?> = gameView.asStateFlow()
@@ -136,7 +156,14 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
     }
 
     fun destroy() {
+        connectivity.unregisterNetworkCallback(network)
         webView.value.destroy()
+    }
+
+    private fun networkChanged(available: Boolean) {
+        if (available == online) return
+        online = available
+        command("network($available)")
     }
 
     private fun command(call: String) {
@@ -157,6 +184,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         waiting.clear()
         webView.value = newWebView()
         dead.destroy()
+        if (!online) command("network(false)")
         if (gamesOpen) openGames()
         gameOpen?.let { (gameId, look) -> openGame(gameId, look) }
         screens.filter { it.isOpen }.forEach { it.open() }

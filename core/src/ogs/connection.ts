@@ -97,6 +97,8 @@ export interface OgsConnection {
   finishedTally(playerId: number, ranked?: boolean): Promise<FinishedTally>;
   /** A player's finished games, newest first, a page at a time; pages count from 1. */
   finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage>;
+  /** A game's whole record over the REST API, without the socket: to save a finished game for looking back at offline. */
+  gameRecord(gameId: number): Promise<GameRecord>;
   /** Changes to my games as they happen. Returns a function that stops listening. */
   watchActiveGames(listener: (game: GameSummary) => void): () => void;
   openGame(gameId: number, listener: (update: GameUpdate) => void): GameChannel;
@@ -326,6 +328,14 @@ class Connection implements OgsConnection {
   async finishedGames(playerId: number, page: number, pageSize: number): Promise<FinishedGamesPage> {
     const query = `ended__isnull=false&ordering=-ended&page_size=${pageSize}&page=${page}`;
     return finishedPageFrom(await this.rest<WireGamesPage>(`players/${playerId}/games/?${query}`));
+  }
+
+  async gameRecord(gameId: number): Promise<GameRecord> {
+    const game = await this.rest<{ gamedata?: WireGameData }>(`games/${gameId}`);
+    if (!game.gamedata) {
+      throw new SignInError('server-error', `OGS sent game ${gameId} without its moves.`);
+    }
+    return recordFromGameData(game.gamedata);
   }
 
   watchActiveGames(listener: (game: GameSummary) => void): () => void {

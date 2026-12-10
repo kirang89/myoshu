@@ -26,6 +26,7 @@ before(async () => {
     ogsServer: () => ogs.url,
     loadStored: () => null,
     saveStored: () => {},
+    removeStored: () => {},
   };
   session = await signIn(platform);
 });

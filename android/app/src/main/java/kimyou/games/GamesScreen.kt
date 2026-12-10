@@ -69,6 +69,7 @@ import kimyou.core.WaitingChallenge
 import kimyou.design.Avatar
 import kimyou.design.BoardThumbnail
 import kimyou.design.ConfirmDialog
+import kimyou.design.OfflineLine
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonFade
 import kimyou.design.SkeletonRow
@@ -111,11 +112,14 @@ fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Bo
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.games_title)) },
-                actions = { ProfileButton(account, actions) },
-                scrollBehavior = scroll
-            )
+            Column {
+                MediumFlexibleTopAppBar(
+                    title = { Text(stringResource(R.string.games_title)) },
+                    actions = { ProfileButton(account, actions) },
+                    scrollBehavior = scroll
+                )
+                OfflineLine(view?.offline.orEmpty())
+            }
         },
         floatingActionButton = {
             if (view != null) {

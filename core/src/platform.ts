@@ -24,4 +24,5 @@ export interface Platform {
    */
   loadStored(key: string): string | null;
   saveStored(key: string, text: string): void;
+  removeStored(key: string): void;
 }

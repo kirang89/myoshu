@@ -81,6 +81,7 @@ import kimyou.core.Trend
 import kimyou.design.AboutDialog
 import kimyou.design.Avatar
 import kimyou.design.ConfirmDialog
+import kimyou.design.OfflineLine
 import kimyou.design.Skeleton
 import kimyou.design.SkeletonBar
 import kimyou.design.SkeletonBlock
@@ -121,16 +122,19 @@ fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String,
     )
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
-                actions = { ProfileMenu(version, actions) },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
-            )
+            Column {
+                TopAppBar(
+                    title = {},
+                    navigationIcon = {
+                        IconButton(onClick = actions::back) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    actions = { ProfileMenu(version, actions) },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
+                )
+                OfflineLine(view?.offline.orEmpty())
+            }
         }
     ) { padding ->
         val pull = rememberPullToRefreshState()
