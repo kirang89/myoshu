@@ -530,11 +530,10 @@ private fun RepeatingIconButton(icon: Int, label: String, enabled: Boolean, repe
     val step by rememberUpdatedState(onStep)
     val stillEnabled by rememberUpdatedState(enabled)
     val tint = LocalContentColor.current.let { if (enabled) it else it.copy(alpha = DISABLED_ALPHA) }
+    // A 48dp target around the 40dp button, as Material's own icon buttons have.
     Box(
         Modifier
-            .size(IconButtonDefaults.smallContainerSize())
-            .clip(CircleShape)
-            .indication(interaction, ripple())
+            .size(TARGET)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -544,14 +543,16 @@ private fun RepeatingIconButton(icon: Int, label: String, enabled: Boolean, repe
                     true
                 }
             }
-            .pointerInput(enabled) {
-                if (!enabled) return@pointerInput
+            // Keyed on nothing: reaching the end of the line mid-hold disables the button, and
+            // restarting the gesture then would leave its press showing.
+            .pointerInput(Unit) {
                 coroutineScope {
                     awaitEachGesture {
                         val down = awaitFirstDown()
+                        if (!stillEnabled) return@awaitEachGesture
                         val press = PressInteraction.Press(down.position)
                         interaction.tryEmit(press)
-                        step()
+                        var ended: PressInteraction = PressInteraction.Cancel(press)
                         val repeating = launch {
                             delay(HOLD_MS)
                             while (isActive && stillEnabled) {
@@ -559,17 +560,31 @@ private fun RepeatingIconButton(icon: Int, label: String, enabled: Boolean, repe
                                 delay(repeatMs)
                             }
                         }
-                        val up = waitForUpOrCancellation()
-                        repeating.cancel()
-                        interaction.tryEmit(if (up != null) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                        try {
+                            step()
+                            if (waitForUpOrCancellation() != null) ended = PressInteraction.Release(press)
+                        } finally {
+                            repeating.cancel()
+                            interaction.tryEmit(ended)
+                        }
                     }
                 }
             },
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint)
+        Box(
+            Modifier
+                .size(IconButtonDefaults.smallContainerSize())
+                .clip(CircleShape)
+                .indication(interaction, ripple()),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint)
+        }
     }
 }
+
+private val TARGET = 48.dp
 
 private const val DISABLED_ALPHA = 0.38f
 
