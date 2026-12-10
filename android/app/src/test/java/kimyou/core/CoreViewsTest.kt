@@ -303,4 +303,106 @@ class CoreViewsTest {
         assertEquals("3m", range.getString("range"))
         assertEquals("""{"type":"refresh"}""", ProfileJson.intent(ProfileIntent.Refresh).toString())
     }
+
+    @Test
+    fun `reads a review in full, with the names views ts gives it`() {
+        val view = CoreJson.gameView(JSONObject(FULL_REVIEW))
+        assertEquals(BoardPlace(0.25f, 0.75f), view.markingAt)
+        assertEquals(
+            ReviewView(
+                label = "40 + 2",
+                sublabel = "variation",
+                spoken = "Variation from move 40, move 2",
+                canGoBack = true,
+                canGoForward = false,
+                lines = LineSwitcher(
+                    "Move 40",
+                    listOf(LineChoice("A", "J1", StoneColor.WHITE, true), LineChoice("B", "C3", StoneColor.BLACK, false))
+                ),
+                variation = VariationChip("From move 40", "Back to move 40"),
+                hint = "",
+                canUndo = true,
+                hasTree = true,
+                note = NoteView(
+                    "slack",
+                    RatingChoice("bad", "?", "Bad"),
+                    "Note on variation 40 + 2",
+                    "Add a note or rating",
+                    "What happened here?"
+                ),
+                ratings = listOf(RatingChoice("good", "!", "Good")),
+                markers = listOf(SliderMarker(40, "1 variation", "Move 40: 1 variation", true)),
+                chatMoves = listOf(3, 40),
+                marking = MarkingView(
+                    BoardPoint(2, 6),
+                    listOf(MarkOption(MarkKind.TRIANGLE, "Triangle", true), MarkOption(MarkKind.LETTER, "Letter", false)),
+                    canRemove = true
+                ),
+                tree = TreeView(
+                    "Game tree",
+                    "1 variation · you’re at 40 + 2",
+                    rows = 43,
+                    columns = 2,
+                    nodes = listOf(
+                        TreeNode(0, 0, 0, null, null, "", "Start", true, false, "", false, false, true),
+                        TreeNode(99, 42, 1, 98, StoneColor.WHITE, "2", "40 + 2", false, true, "?", true, true, true)
+                    )
+                ),
+                notice = "",
+                noticeId = 3,
+                download = ReviewDownload(true, "1 variation, 1 note, 1 mark", "7-40-a-b-review.sgf")
+            ),
+            view.review
+        )
+        val live = CoreJson.gameView(JSONObject("""{"gameId": 1, "review": null, "markingAt": null}"""))
+        assertNull(live.review)
+        assertNull(live.markingAt)
+    }
+
+    @Test
+    fun `sends every review intent as views ts names it`() {
+        val sent = listOf(
+            ReviewIntent.Mark(BoardPoint(2, 6), MarkKind.CIRCLE) to """{"type":"mark","point":{"x":2,"y":6},"kind":"circle"}""",
+            ReviewIntent.Mark(BoardPoint(0, 1), null) to """{"type":"mark","point":{"x":0,"y":1},"kind":null}""",
+            ReviewIntent.CloseMarks to """{"type":"close-marks"}""",
+            ReviewIntent.Step(-10) to """{"type":"step","by":-10}""",
+            ReviewIntent.ShowNode(99) to """{"type":"show-node","node":99}""",
+            ReviewIntent.SwitchLine(1) to """{"type":"switch-line","line":1}""",
+            ReviewIntent.LeaveVariation to """{"type":"leave-variation"}""",
+            ReviewIntent.SaveNote("slack", "bad") to """{"type":"save-note","text":"slack","rating":"bad"}""",
+            ReviewIntent.SaveNote("", null) to """{"type":"save-note","text":"","rating":null}""",
+            ReviewIntent.DeleteNode(99) to """{"type":"delete-node","node":99}""",
+            ReviewIntent.Undo to """{"type":"undo"}""",
+            ReviewIntent.OpenTree to """{"type":"open-tree"}""",
+            ReviewIntent.CloseTree to """{"type":"close-tree"}"""
+        )
+        for ((intent, json) in sent) assertJson(json, CoreJson.intent(intent))
+    }
 }
+
+/** A game view with every part of a review, as the core sends it (views.ts). */
+private val FULL_REVIEW = """
+    {"gameId": 7, "markingAt": {"x": 0.25, "y": 0.75},
+     "review": {"label": "40 + 2", "sublabel": "variation", "spoken": "Variation from move 40, move 2",
+       "canGoBack": true, "canGoForward": false,
+       "lines": {"from": "Move 40", "lines": [{"letter": "A", "label": "J1", "color": "white", "selected": true},
+                                              {"letter": "B", "label": "C3", "color": "black", "selected": false}]},
+       "variation": {"text": "From move 40", "spoken": "Back to move 40"},
+       "hint": "", "canUndo": true, "hasTree": true,
+       "note": {"text": "slack", "rating": {"rating": "bad", "glyph": "?", "label": "Bad"},
+                "title": "Note on variation 40 + 2", "add": "Add a note or rating", "placeholder": "What happened here?"},
+       "ratings": [{"rating": "good", "glyph": "!", "label": "Good"}],
+       "markers": [{"move": 40, "summary": "1 variation", "tooltip": "Move 40: 1 variation", "shown": true}],
+       "chatMoves": [3, 40],
+       "marking": {"point": {"x": 2, "y": 6}, "options": [{"kind": "triangle", "label": "Triangle", "on": true},
+                                                           {"kind": "letter", "label": "Letter", "on": false}],
+                   "canRemove": true},
+       "tree": {"title": "Game tree", "subtitle": "1 variation · you’re at 40 + 2", "rows": 43, "columns": 2,
+                "nodes": [{"id": 0, "row": 0, "column": 0, "parent": null, "color": null, "number": "", "label": "Start",
+                           "trunk": true, "hasNote": false, "rating": "", "hasMarks": false, "current": false, "onPath": true},
+                          {"id": 99, "row": 42, "column": 1, "parent": 98, "color": "white", "number": "2", "label": "40 + 2",
+                           "trunk": false, "hasNote": true, "rating": "?", "hasMarks": true, "current": true, "onPath": true}]},
+       "notice": "", "noticeId": 3,
+       "download": {"enabled": true, "summary": "1 variation, 1 note, 1 mark", "fileName": "7-40-a-b-review.sgf"}}}
+    
+""".trimIndent()
