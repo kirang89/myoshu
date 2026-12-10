@@ -30,5 +30,15 @@ export function devPlatform(): DevPlatform {
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),
     removeStored: key => localStorage.removeItem(key),
+    // A desktop browser has nothing more durable to hand; records just get keys of their own.
+    loadRecord: key => localStorage.getItem(`kimyou.record|${key}`),
+    saveRecord(key, text) {
+      try {
+        localStorage.setItem(`kimyou.record|${key}`, text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
   };
 }

@@ -67,6 +67,14 @@ export interface NativeBridge {
   showProfile(viewJson: string): void;
 }
 
+/** window.KimyouRecords: the core's records (Platform.loadRecord), kept by Kotlin in the app's files. */
+export interface NativeRecords {
+  /** The record saved under the key; null (or undefined, as some WebViews give a null string) if there's none. */
+  loadRecord(key: string): string | null | undefined;
+  /** Writes a record, on disk before it returns; false if it couldn't. */
+  saveRecord(key: string, text: string): boolean;
+}
+
 /** What Kotlin can ask of the page. Arguments that aren't numbers arrive as JSON text. */
 export interface HostCommands {
   openGames(): void;
@@ -99,6 +107,7 @@ export interface HostCommands {
 declare global {
   interface Window {
     KimyouNative?: NativeBridge;
+    KimyouRecords?: NativeRecords;
     kimyou?: HostCommands;
   }
 }
@@ -156,7 +165,7 @@ function run<V, I>(screen: Screen<V, I>, show: (json: string) => void): Running<
   };
 }
 
-export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElement): void {
+export function startNativeHost(bridge: NativeBridge, records: NativeRecords, boardContainer: HTMLElement): void {
   const platform: Platform = {
     readToken: () => bridge.getToken(),
     tokenRefused: () => bridge.tokenRefused(),
@@ -167,6 +176,10 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     loadStored: key => localStorage.getItem(key),
     saveStored: (key, text) => localStorage.setItem(key, text),
     removeStored: key => localStorage.removeItem(key),
+    // Records go to Kotlin, which writes them to a file before answering. Chromium writes
+    // localStorage to disk a few seconds later, so the app being stopped soon after loses it.
+    loadRecord: key => records.loadRecord(key) ?? null,
+    saveRecord: (key, text) => records.saveRecord(key, text),
   };
   const account = createAccount(platform);
   let profiles: Profiles = createProfiles(account, platform);

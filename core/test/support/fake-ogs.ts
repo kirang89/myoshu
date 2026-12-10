@@ -154,14 +154,29 @@ export function historyTsv(rows: ReadonlyArray<HistoryRow>, complete = true): st
   return [header, ...lines, ...start].join('\n') + '\n';
 }
 
-/** Storage that lasts as long as the object: a host's, for tests. */
-export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored' | 'removeStored'> & { readonly saved: Map<string, string> } {
+/** Storage that lasts as long as the object: a host's, for tests. Records are kept apart, in `records`. */
+export function memoryStorage(): Pick<Platform, 'loadStored' | 'saveStored' | 'removeStored' | 'loadRecord' | 'saveRecord'> & {
+  readonly saved: Map<string, string>;
+  readonly records: Map<string, string>;
+} {
   const saved = new Map<string, string>();
-  return { saved, loadStored: key => saved.get(key) ?? null, saveStored: (key, text) => saved.set(key, text), removeStored: key => saved.delete(key) };
+  const records = new Map<string, string>();
+  return {
+    saved,
+    records,
+    loadStored: key => saved.get(key) ?? null,
+    saveStored: (key, text) => saved.set(key, text),
+    removeStored: key => saved.delete(key),
+    loadRecord: key => records.get(key) ?? null,
+    saveRecord: (key, text) => {
+      records.set(key, text);
+      return true;
+    },
+  };
 }
 
 /** A whole Platform over memoryStorage. */
-export function memoryPlatform(): Platform & { readonly saved: Map<string, string> } {
+export function memoryPlatform(): Platform & { readonly saved: Map<string, string>; readonly records: Map<string, string> } {
   return { ...memoryStorage(), readToken: () => 'token', tokenRefused() {}, deviceId: () => 'device', appVersion: () => 'test', ogsServer: () => OGS_SERVER };
 }
 

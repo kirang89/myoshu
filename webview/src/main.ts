@@ -12,7 +12,11 @@ const container = root;
 
 if (window.KimyouNative) {
   document.documentElement.dataset.host = 'native';
-  startNativeHost(window.KimyouNative, container);
+  const records = window.KimyouRecords;
+  if (!records) {
+    throw new Error('The app gives the page window.KimyouRecords alongside window.KimyouNative.');
+  }
+  startNativeHost(window.KimyouNative, records, container);
 } else {
   const { startDevApp } = await import('./dev/app.ts');
   startDevApp(container);

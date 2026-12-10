@@ -29,6 +29,8 @@ before(async () => {
     loadStored: () => null,
     saveStored: () => {},
     removeStored: () => {},
+    loadRecord: () => null,
+    saveRecord: () => true,
   };
   session = await signIn(platform);
 });

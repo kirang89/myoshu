@@ -19,6 +19,7 @@ import android.webkit.WebView
 import androidx.core.content.edit
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import java.io.File
 import java.util.UUID
 import kimyou.BuildConfig
 import kimyou.ogs.OgsServer
@@ -52,6 +53,9 @@ interface CoreSession {
  * ask OGS again as soon as they can.
  */
 class CoreHost(private val context: Context, private val session: CoreSession) {
+    /** The core's records, such as reviews: files in the app's own storage, kept until its data is cleared. */
+    private val records = RecordStore(File(context.filesDir, "records"))
+
     private val main = Handler(Looper.getMainLooper())
     private val assets = WebViewAssetLoader.Builder()
         .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(context))
@@ -231,6 +235,7 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         isHapticFeedbackEnabled = false
         webViewClient = AssetsOnlyClient()
         addJavascriptInterface(Bridge(), "KimyouNative")
+        addJavascriptInterface(RecordsBridge(records), "KimyouRecords")
         // chrome://inspect can debug the page in debug builds.
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         loadUrl(PAGE_URL)
@@ -373,4 +378,16 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         /** A string as a JavaScript string literal (JSON's string syntax is JavaScript's). */
         fun quote(text: String): String = JSONObject.quote(text)
     }
+}
+
+/**
+ * window.KimyouRecords: the core's records (Platform.loadRecord and saveRecord), called on the
+ * WebView's background thread. A write is on disk before it answers.
+ */
+private class RecordsBridge(private val records: RecordStore) {
+    @JavascriptInterface
+    fun loadRecord(key: String): String? = records.load(key)
+
+    @JavascriptInterface
+    fun saveRecord(key: String, text: String): Boolean = records.save(key, text)
 }

@@ -304,9 +304,75 @@ test('a review survives signing out and back in', async () => {
   platform.readToken = token;
 
   const again = await openReview(platform);
+  assert.equal(again.server.account.saved()?.read('anything'), null, 'signing out did clear what was saved');
   again.send({ type: 'show-move', move: 1 });
   assert.equal(again.review().note.text, 'kept');
   again.screen.close();
+});
+
+test('a review is saved sparsely, as a record, and one saved before records existed still opens', async () => {
+  const { screen, send, platform } = await openReview();
+  send({ type: 'show-move', move: 3 });
+  send({ type: 'save-note', text: 'here', rating: null });
+  send({ type: 'tap', point: at(8, 8) });
+  screen.close();
+  const [key, text] = [...platform.records.entries()].find(([k]) => k.startsWith('review|')) ?? assert.fail('saved as a record');
+  assert.equal(key, `review|${platform.ogsServer()}|1|100`);
+  const saved = JSON.parse(text) as { version: number; game: string; nodes: Array<{ id: number }> };
+  assert.equal(saved.version, 2);
+  assert.equal(saved.game.split(',').length, 12);
+  assert.deepEqual(saved.nodes.map(n => n.id).toSorted((a, b) => a - b), [3, 13], 'only the noted move and the tried one');
+  assert.equal([...platform.saved.keys()].some(k => k.includes('review')), false, 'not in the cache’s storage');
+
+  // A review from before: every node, in the cache's storage, under the old key.
+  const old = memoryPlatform();
+  const nodes = Array.from({ length: 13 }, (_, depth) => ({
+    id: depth,
+    parent: depth === 0 ? null : depth - 1,
+    move: depth === 0 ? null : MOVES[depth - 1],
+    children: depth < 12 ? [depth + 1] : [],
+    depth,
+    trunk: true,
+    note: depth === 5 ? 'old note' : '',
+    rating: null,
+    marks: [],
+  }));
+  old.saved.set(`kimyou.review.1|${old.ogsServer()}|1|100`, JSON.stringify({ latest: 12, nextId: 13, nodes }));
+  const opened = await openReview(old);
+  opened.send({ type: 'show-move', move: 5 });
+  assert.equal(opened.review().note.text, 'old note');
+  opened.screen.close();
+});
+
+test('a saved review that no longer fits the game is set aside, not saved over', async () => {
+  const platform = memoryPlatform();
+  const first = await openReview(platform);
+  first.send({ type: 'show-move', move: 3 });
+  first.send({ type: 'save-note', text: 'my work', rating: null });
+  first.screen.close();
+  const key = `review|${platform.ogsServer()}|1|100`;
+  const before = platform.records.get(key) ?? assert.fail('saved');
+
+  // OGS now sends the game with a 13th move (or the save no longer reads back the same).
+  const longer = recordOf([...MOVES, { color: 'black', point: at(8, 0) }], { phase: 'finished', result: { winner: 'black', reason: 'Resignation', ended: ENDED } });
+  const second = await openReview(platform, longer);
+  assert.equal(second.review().hasTree, false);
+  second.send({ type: 'save-note', text: 'new', rating: null });
+  second.screen.close();
+  assert.equal(platform.records.get(`${key}|aside.1`), before, 'the old review is kept aside');
+  assert.notEqual(platform.records.get(key), before);
+});
+
+test('a review that can’t be saved says so', async () => {
+  const platform = memoryPlatform();
+  platform.saveRecord = () => false;
+  const { screen, review, send } = await openReview(platform);
+  const id = review().noticeId;
+  send({ type: 'save-note', text: 'lost?', rating: null });
+  assert.equal(review().notice, 'Couldn’t save the review on this phone.');
+  assert.equal(review().noticeId, id + 1);
+  assert.equal(review().note.text, 'lost?', 'the review itself goes on');
+  screen.close();
 });
 
 test('the review as SGF: the game, its chat, variations, notes, ratings and marks', async () => {

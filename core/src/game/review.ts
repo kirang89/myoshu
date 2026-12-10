@@ -55,7 +55,10 @@ export interface Review {
 
 /** A review with nothing added: the game's moves as the trunk. */
 export function reviewOf(record: GameRecord): Review {
-  const moves = record.moves.slice(record.setupMoves);
+  return reviewOfMoves(record.moves.slice(record.setupMoves));
+}
+
+function reviewOfMoves(moves: ReadonlyArray<Move>): Review {
   const nodes = new Map<number, ReviewNode>();
   for (let depth = 0; depth <= moves.length; depth += 1) {
     nodes.set(depth, {
@@ -342,26 +345,83 @@ export function treeColumns(review: Review): ReadonlyMap<number, number> {
 
 // ─── Saving ──────────────────────────────────────────────────────────────────────────────────────
 
-/** A review as saved: its nodes as a list. */
-export interface SavedReview {
+/**
+ * A review as saved. Since version 2 it's sparse: the game's moves as text ("Bdd" a move, "W" a
+ * pass, comma separated), and only the nodes the review added or changed: tried moves, and the
+ * game's moves with a note, rating, marks or a variation after them. Version 1 saved every node.
+ */
+export type SavedReview = SavedReviewV1 | SavedReviewV2;
+
+interface SavedReviewV1 {
+  readonly version?: undefined;
   readonly latest: number;
   readonly nextId: number;
   readonly nodes: ReadonlyArray<ReviewNode>;
 }
 
-export function savedReview(review: Review): SavedReview {
-  return { latest: review.latest, nextId: review.nextId, nodes: [...review.nodes.values()] };
+interface SavedReviewV2 {
+  readonly version: 2;
+  readonly game: string;
+  readonly nextId: number;
+  readonly nodes: ReadonlyArray<ReviewNode>;
+}
+
+export function savedReview(review: Review): SavedReviewV2 {
+  const nodes = [...review.nodes.values()];
+  const game = nodes
+    .filter(node => node.trunk && node.move)
+    .toSorted((a, b) => a.depth - b.depth)
+    .map(node => (node.move ? moveText(node.move) : ''))
+    .join(',');
+  const changed = nodes.filter(node => !node.trunk || node.note || node.rating || node.marks.length > 0 || node.children.length > (node.depth < review.latest ? 1 : 0));
+  return { version: 2, game, nextId: review.nextId, nodes: changed };
 }
 
 /** A saved review back, or null if it isn't one (a damaged save). */
 export function reviewFromSaved(saved: SavedReview): Review | null {
   const list: ReadonlyArray<ReviewNode> | null = Array.isArray(saved.nodes) ? saved.nodes : null;
-  if (!list || typeof saved.latest !== 'number' || typeof saved.nextId !== 'number') {
+  if (!list || typeof saved.nextId !== 'number') {
     return null;
   }
-  const nodes = new Map(list.map(node => [node.id, node]));
-  const sound = list.every(node => node.children.every(id => nodes.get(id)?.parent === node.id) && (node.parent === null || nodes.has(node.parent)));
-  return sound && nodes.has(0) ? { nodes, latest: saved.latest, nextId: saved.nextId } : null;
+  let base: Review;
+  if (saved.version === 2) {
+    const moves = typeof saved.game === 'string' && saved.game ? saved.game.split(',').map(moveFromText) : [];
+    if (moves.some(move => move === null)) {
+      return null;
+    }
+    base = reviewOfMoves(moves.filter(move => move !== null));
+  } else if (typeof saved.latest === 'number') {
+    base = { nodes: new Map(), latest: saved.latest, nextId: saved.nextId };
+  } else {
+    return null;
+  }
+  const nodes = new Map(base.nodes);
+  for (const node of list) {
+    nodes.set(node.id, node);
+  }
+  const all = [...nodes.values()];
+  const sound = all.every(node => node.children.every(id => nodes.get(id)?.parent === node.id) && (node.parent === null || nodes.get(node.parent)?.children.includes(node.id)));
+  return sound && nodes.has(0) ? { nodes, latest: base.latest, nextId: saved.nextId } : null;
+}
+
+const COORDS = 'abcdefghijklmnopqrs';
+
+function moveText(move: Move): string {
+  const color = move.color === 'black' ? 'B' : 'W';
+  return move.point ? `${color}${COORDS[move.point.x]}${COORDS[move.point.y]}` : color;
+}
+
+function moveFromText(text: string): Move | null {
+  const color = text[0] === 'B' ? 'black' : text[0] === 'W' ? 'white' : null;
+  if (!color || (text.length !== 1 && text.length !== 3)) {
+    return null;
+  }
+  if (text.length === 1) {
+    return { color, point: null };
+  }
+  const x = COORDS.indexOf(text[1] ?? '');
+  const y = COORDS.indexOf(text[2] ?? '');
+  return x < 0 || y < 0 ? null : { color, point: { x, y } };
 }
 
 function replaced(review: Review, node: ReviewNode): Review {

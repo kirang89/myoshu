@@ -17,6 +17,8 @@ function platform(token: string): Platform & { refusals: number } {
     loadStored: () => null,
     saveStored: () => {},
     removeStored: () => {},
+    loadRecord: () => null,
+    saveRecord: () => true,
   };
 }
 

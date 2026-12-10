@@ -79,8 +79,7 @@ const MAX_UNDO = 200;
 
 export function openReview(start: GameRecord, store: ReviewStore | null): ReviewSession {
   let record = start;
-  const saved = store?.load(record.id);
-  let review: Review = saved && fitsRecord(saved, record) ? saved : reviewOf(record);
+  let review: Review = store?.open(record) ?? reviewOf(record);
   let current: ReviewNode = nodeOf(review, review.latest);
   let undo: Array<{ readonly review: Review; readonly current: number }> = [];
   let marking: Point | null = null;
@@ -132,7 +131,14 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
     undo = [...undo.slice(-(MAX_UNDO - 1)), { review, current: current.id }];
     review = next;
     current = nodeOf(review, nextCurrent.id);
-    store?.save(record.id, review);
+    persist();
+  }
+
+  /** Saves the review after a change; it's the person's work, so failing says so. */
+  function persist(): void {
+    if (store && !store.save(record.id, review)) {
+      say('Couldn’t save the review on this phone.');
+    }
   }
 
   function show(node: ReviewNode | null): void {
@@ -235,7 +241,7 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
           review = last.review;
           current = review.nodes.get(last.current) ?? nodeOf(review, 0);
           marking = null;
-          store?.save(record.id, review);
+          persist();
         }
         return true;
       }
