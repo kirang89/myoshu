@@ -415,14 +415,9 @@ private fun MarkerSlider(review: ReviewView, navigation: MoveNavigation, send: (
                 )
                 ChatDots(review.chatMoves, navigation, Modifier.matchParentSize())
                 if (dragged || pressed) {
-                    val summary = review.markers.firstOrNull { it.move == navigation.shown }?.summary
-                    val text = if (summary ==
-                        null
-                    ) {
-                        navigation.shown.toString()
-                    } else {
-                        stringResource(R.string.slider_bubble, navigation.shown, summary)
-                    }
+                    // The dot's own words ("Move 40: 2 variations, a note"), or just the move.
+                    val text = review.markers.firstOrNull { it.move == navigation.shown }?.tooltip
+                        ?: navigation.shown.toString()
                     Bubble(text, navigation.shown / latest, width, Modifier.offset(y = -BUBBLE_RISE))
                 }
             }

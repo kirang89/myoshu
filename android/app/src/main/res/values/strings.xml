@@ -52,7 +52,6 @@
     <string name="undo">Undo</string>
     <string name="won">Won</string>
     <string name="game_subtitle">%1$s · %2$s</string>
-    <string name="slider_bubble">%1$d · %2$s</string>
     <string name="lines_from">Lines from %1$s</string>
     <string name="line_choice">%1$s: %2$s</string>
     <string name="edit_note">Your note. Edit</string>
