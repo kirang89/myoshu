@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import { goToMove, openSgf } from '@kiranpg/goban';
 import type { Game } from '@kiranpg/goban';
 import type { Move } from '../src/game/game-record.ts';
+import { reviewOf } from '../src/game/review.ts';
+import { reviewSgf } from '../src/game/sgf.ts';
 import { openGameScreen } from '../src/screens/game-screen.ts';
 import type { GameIntent, GameView, ReviewView } from '../src/screens/views.ts';
 import { fakeServer, memoryPlatform, recordOf, settle } from './support/fake-ogs.ts';
@@ -457,6 +459,22 @@ test('moves tried after the game’s last move are a variation, not more of the 
   assert.match(sgf, /;W\[fg\]\n\(;B\[ii\]\n;W\[hh\]\)\)\n$/);
   assert.ok(openSgf(sgf).ok);
   screen.close();
+});
+
+/** The RE the review's SGF writes for a game won this way, or undefined if none. */
+function resultIn(winner: 'black' | 'white', reason: string): string | undefined {
+  const record = recordOf(MOVES, { phase: 'finished', result: { winner, reason, ended: ENDED } });
+  return /RE\[([^\]]*)\]/.exec(reviewSgf(record, reviewOf(record), [], 'https://online-go.com'))?.[1];
+}
+
+test('the SGF’s result: forfeits as F, and none for a cancelled game', () => {
+  assert.equal(resultIn('black', 'Resignation'), 'B+R');
+  assert.equal(resultIn('white', 'Timeout'), 'W+T');
+  assert.equal(resultIn('white', '6.5 points'), 'W+6.5');
+  assert.equal(resultIn('black', 'Disqualification'), 'B+F');
+  assert.equal(resultIn('white', 'Abandonment'), 'W+F');
+  assert.equal(resultIn('black', 'Moderator Decision'), 'B+');
+  assert.equal(resultIn('black', 'Cancellation'), undefined);
 });
 
 test('a game still in play has no review', async () => {

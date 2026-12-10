@@ -77,14 +77,26 @@ function headers(record: GameRecord, server: string): string {
 }
 
 /** RE, as OGS writes it: B+R, W+T, B+3.5; nothing for a game with no winner. */
+/**
+ * RE, as FF4 writes it: B+R, W+T, B+6.5, B+F for a forfeit (disqualified, or abandoned), B+ when
+ * the reason is something else. None for a game cancelled near its start (screens/results.ts says
+ * why), which OGS names a winner for but counts for no one.
+ */
 function resultOf(record: GameRecord): string {
   const result = record.result;
-  if (!result?.winner) {
+  if (!result?.winner || /^cancel/i.test(result.reason.trim())) {
     return '';
   }
-  const how = result.reason === 'Resignation' ? 'R' : result.reason === 'Timeout' ? 'T' : /^[\d.]+/.exec(result.reason)?.[0];
+  const how = FF4_REASONS.get(result.reason.trim().toLowerCase()) ?? /^[\d.]+/.exec(result.reason)?.[0];
   return `RE[${result.winner === 'black' ? 'B' : 'W'}+${how ?? ''}]`;
 }
+
+const FF4_REASONS = new Map([
+  ['resignation', 'R'],
+  ['timeout', 'T'],
+  ['disqualification', 'F'],
+  ['abandonment', 'F'],
+]);
 
 function stones(property: string, moves: ReadonlyArray<Move>): string {
   const points = moves.flatMap(move => (move.point ? [`[${pointText(move.point)}]`] : []));
