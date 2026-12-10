@@ -89,10 +89,31 @@ export function childrenOf(review: Review, node: ReviewNode): ReadonlyArray<Revi
   return node.children.map(id => nodeOf(review, id));
 }
 
-/** The first child: where › goes. */
+/**
+ * Where › goes: in the game, the game's next move (none after its last, even when moves were tried
+ * there); in a variation, its first child.
+ */
 export function nextOf(review: Review, node: ReviewNode): ReviewNode | null {
   const first = node.children[0];
-  return first === undefined ? null : nodeOf(review, first);
+  if (first === undefined) {
+    return null;
+  }
+  const child = nodeOf(review, first);
+  return node.trunk && !child.trunk ? null : child;
+}
+
+/**
+ * The moves after the node that start variations: in the game, every child but the game's own next
+ * move; in a variation, every child but its first, which carries the variation on.
+ */
+export function variationsFrom(review: Review, node: ReviewNode): ReadonlyArray<ReviewNode> {
+  const next = nextOf(review, node);
+  return childrenOf(review, node).filter(child => child.id !== next?.id);
+}
+
+/** Whether lines leave the node: more than one child, or in the game, any move tried after it. */
+export function branches(review: Review, node: ReviewNode): boolean {
+  return variationsFrom(review, node).length > 0;
 }
 
 /** From the start to the node, both included. */
@@ -132,14 +153,14 @@ export function lineEnd(review: Review, node: ReviewNode): ReviewNode {
  * variation) the nearest move above that does. Null in the game away from a branch.
  */
 export function forkOf(review: Review, node: ReviewNode): ReviewNode | null {
-  if (node.children.length > 1) {
+  if (branches(review, node)) {
     return node;
   }
   if (node.trunk) {
     return null;
   }
   for (let at = parentOf(review, node); at; at = parentOf(review, at)) {
-    if (at.children.length > 1) {
+    if (branches(review, at)) {
       return at;
     }
   }
@@ -194,13 +215,13 @@ export function childPlaying(review: Review, node: ReviewNode, move: Move): Revi
   );
 }
 
-/** Adds a move after the node, as its last child: a new variation, or a move further along one. */
 /** A review with a move added, and the move's node. */
 export interface Added {
   readonly review: Review;
   readonly node: ReviewNode;
 }
 
+/** Adds a move after the node, as its last child: a new variation, or a move further along one. */
 export function withMove(review: Review, parent: ReviewNode, move: Move): Added {
   const node: ReviewNode = { id: review.nextId, parent: parent.id, move, children: [], depth: parent.depth + 1, trunk: false, note: '', rating: null, marks: [] };
   const nodes = new Map(review.nodes);
@@ -248,12 +269,9 @@ export function withoutNode(review: Review, node: ReviewNode): Review {
   return { ...review, nodes };
 }
 
-/** Every variation: each move that isn't its parent's first child, nested ones included. */
+/** Every variation, nested ones included: each move that starts one (see variationsFrom). */
 export function variations(review: Review): ReadonlyArray<ReviewNode> {
-  return [...review.nodes.values()].filter(node => {
-    const parent = parentOf(review, node);
-    return parent !== null && parent.children[0] !== node.id;
-  });
+  return [...review.nodes.values()].flatMap(node => variationsFrom(review, node));
 }
 
 /** What the review holds beyond the game: variations, notes (a rating counts as one) and marks. */
@@ -309,7 +327,7 @@ export function treeColumns(review: Review): ReadonlyMap<number, number> {
     }
     (taken[column] ??= []).push([start.depth - 1, line.at(-1)?.depth ?? start.depth]);
     for (const node of line) {
-      for (const child of childrenOf(review, node).slice(1)) {
+      for (const child of variationsFrom(review, node)) {
         let to = column + 1;
         while (!free(to, child.depth - 1, deepest(child))) {
           to += 1;

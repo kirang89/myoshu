@@ -3,7 +3,7 @@
 // notes (C), ratings (TE, BM, IT, DO) and marks (TR, SQ, CR, MA, LB).
 import type { ChatMessage } from './chat.ts';
 import type { GameRecord, Move, Point } from './game-record.ts';
-import { childrenOf, nodeOf } from './review.ts';
+import { nextOf, nodeOf, variationsFrom } from './review.ts';
 import type { Rating, Review, ReviewNode } from './review.ts';
 
 const RATING_PROPERTIES: Readonly<Record<Rating, string>> = { good: 'TE[1]', bad: 'BM[1]', interesting: 'IT[]', doubtful: 'DO[]' };
@@ -21,17 +21,20 @@ export function reviewSgf(record: GameRecord, review: Review, chat: ReadonlyArra
     said.set(message.move, [...(said.get(message.move) ?? []), `${name}: ${message.text}`]);
   }
   const out: Array<string> = [`(;${headers(record, server)}${nodeProperties(nodeOf(review, 0), said)}`];
-  // Depth first, the first child's line inline and the others as variations, as SGF nests them.
+  // Depth first, as SGF nests them: a lone next move inline, else each line as a variation, the
+  // line › follows first. A move tried after the game's last move is a variation too, though SGF
+  // readers take the first variation as the main line, so they show it carrying the game on.
   const walk = (start: ReviewNode): void => {
     let node = start;
     for (;;) {
-      const children = childrenOf(review, node);
-      if (children.length === 1 && children[0]) {
-        node = children[0];
+      const next = nextOf(review, node);
+      const others = variationsFrom(review, node);
+      if (next && others.length === 0) {
+        node = next;
         out.push(`\n;${nodeProperties(node, said)}`);
         continue;
       }
-      for (const child of children) {
+      for (const child of next ? [next, ...others] : others) {
         out.push(`\n(;${nodeProperties(child, said)}`);
         walk(child);
         out.push(')');

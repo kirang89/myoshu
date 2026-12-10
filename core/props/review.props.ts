@@ -79,12 +79,18 @@ function checkView(view: GameView): void {
   }
   // A pass has no point, so a branch can show a single letter.
   assert.equal(new Set(board.next.map(n => n.letter)).size, board.next.length);
+  // The ringed letter is the line › takes: the first, except after the game's last move, where › stops.
+  assert.ok(board.next.filter(n => n.main).length <= 1);
   for (const next of board.next) {
-    assert.equal(next.main, next.letter === 'A', 'A is the line › takes');
+    assert.ok(!next.main || next.letter === 'A', 'A is the line › takes');
+  }
+  if (review.sublabel !== 'variation' && navigation.shown === navigation.latest) {
+    assert.equal(review.canGoForward, false, '› stops at the end of the game');
+    assert.ok(board.next.every(n => !n.main));
   }
   if (review.lines) {
-    assert.equal(review.lines.lines.filter(l => l.selected).length, 1, 'one line selected');
-    assert.ok(review.lines.lines.length >= 2);
+    assert.ok(review.lines.lines.filter(l => l.selected).length <= 1, 'one line selected, or none at the end of the game');
+    assert.ok(review.lines.lines.length >= 1);
   }
   assert.equal(review.variation !== null && review.lines !== null, false, 'the switcher or the chip, not both');
   if (review.hint) {
@@ -117,9 +123,7 @@ function checkTree(tree: TreeView, review: ReviewView, latest: number): void {
     const parent = byId.get(node.parent) ?? assert.fail('a parent in the tree');
     assert.equal(node.row, parent.row + 1);
     assert.ok(node.column >= parent.column, 'variations go to the right');
-    if (node.trunk) {
-      assert.equal(node.column, 0, 'the game runs down the first column');
-    }
+    assert.equal(node.column === 0, node.trunk, 'the game runs down the first column, and only the game');
     if (node.onPath) {
       assert.ok(parent.onPath, 'the path runs from the start');
     }
@@ -142,15 +146,29 @@ async function reviewSession(game: { size: number; moves: GameRecord['moves'] },
     return { screen, view: () => latest ?? assert.fail('no view') };
   };
   let opened = await open();
+  // The review's SGF before each change, to check undo puts back exactly what was there.
+  let history: Array<string | null> = [];
   for (const step of steps) {
+    const before = opened.screen.reviewSgf();
     if (step.kind === 'intent') {
+      const inGame = opened.view().review?.sublabel !== 'variation';
       opened.screen.dispatch(step.intent);
+      if (step.intent.type === 'step' && step.intent.by > 0 && inGame) {
+        assert.notEqual(opened.view().review?.sublabel, 'variation', 'stepping on from the game stays in the game');
+      }
+      if (step.intent.type === 'undo') {
+        const previous = history.pop();
+        assert.equal(opened.screen.reviewSgf(), previous === undefined ? before : previous, 'undo puts the review back as it was');
+        continue;
+      }
     } else if (step.kind === 'reopen') {
       const before = opened.screen.reviewSgf();
       opened.screen.close();
       opened = await open();
       assert.equal(opened.screen.reviewSgf(), before, 'the review is saved as it was');
       assert.equal(opened.view().review?.label, `Move ${game.moves.length}`, 'it opens at the final position');
+      history = [];
+      continue;
     } else {
       // Delete one of the tried moves, if there are any.
       opened.screen.dispatch({ type: 'open-tree' });
@@ -160,6 +178,10 @@ async function reviewSession(game: { size: number; moves: GameRecord['moves'] },
         opened.screen.dispatch({ type: 'delete-node', node: node.id });
       }
     }
+    const after = opened.screen.reviewSgf();
+    if (after !== before) {
+      history.push(before);
+    }
   }
   // The SGF holds every move of the tree, and Goban can read it.
   opened.screen.dispatch({ type: 'open-tree' });
@@ -168,6 +190,12 @@ async function reviewSession(game: { size: number; moves: GameRecord['moves'] },
   const read = openSgf(sgf);
   assert.ok(read.ok, read.ok ? '' : read.error.message);
   assert.equal(read.game.moves.length, tree.nodes.length, 'every move of the review is in the SGF');
+  // And every note, rating and mark, one SGF node per line.
+  const lines = sgf.split('\n');
+  const count = (pattern: RegExp): number => lines.filter(line => pattern.test(line)).length;
+  assert.equal(count(/(?<![A-Z])C\[/), tree.nodes.filter(n => n.hasNote).length, 'notes');
+  assert.equal(count(/TE\[1\]|BM\[1\]|IT\[\]|DO\[\]/), tree.nodes.filter(n => n.rating).length, 'ratings');
+  assert.equal(count(/(?:TR|SQ|CR|MA|LB)\[/), tree.nodes.filter(n => n.hasMarks).length, 'marks');
   opened.screen.close();
   return tree;
 }

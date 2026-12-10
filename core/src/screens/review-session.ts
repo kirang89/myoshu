@@ -6,6 +6,7 @@ import type { ChatMessage } from '../game/chat.ts';
 import { recordUpTo, samePoint } from '../game/game-record.ts';
 import type { Color, GameRecord, Point } from '../game/game-record.ts';
 import {
+  branches,
   branchPoint,
   childPlaying,
   colorAfter,
@@ -14,6 +15,7 @@ import {
   isEmptyReview,
   lineEnd,
   lineIndex,
+  nextOf,
   MARK_KINDS,
   nodeOf,
   parentOf,
@@ -25,6 +27,7 @@ import {
   stepped,
   treeColumns,
   variations,
+  variationsFrom,
   withMark,
   withMove,
   withNote,
@@ -266,7 +269,9 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
     if (!fork) {
       return null;
     }
-    const selected = current.id === fork.id ? 0 : lineIndex(review, fork, current);
+    // At the fork itself, the line › takes, if any: after the game's last move, none is.
+    const next = nextOf(review, fork);
+    const selected = current.id === fork.id ? (next ? fork.children.indexOf(next.id) : -1) : lineIndex(review, fork, current);
     return {
       from: labelOf(fork),
       lines: fork.children.map((id, i) => {
@@ -285,7 +290,8 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
     const here = branchPoint(review, current).depth;
     const markers: Array<SliderMarker> = [];
     for (let move = 0; move <= review.latest; move += 1) {
-      const summary = summaryAt(trunkAt(move));
+      const node = trunkAt(move);
+      const summary = summaryAt(node, variationsFrom(review, node).length);
       if (summary) {
         markers.push({ move, summary, tooltip: `${move === 0 ? 'Start' : `Move ${move}`}: ${summary}`, shown: move === here });
       }
@@ -341,7 +347,7 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
       sublabel: inVariation ? 'variation' : `of ${review.latest}`,
       spoken: inVariation ? `Variation from move ${from.depth}, move ${current.depth - from.depth}` : `Move ${current.depth} of ${review.latest}`,
       canGoBack: current.parent !== null,
-      canGoForward: current.children.length > 0,
+      canGoForward: nextOf(review, current) !== null,
       lines,
       variation,
       hint: !lines && !variation && empty ? 'Tap a point to try a move · hold to mark' : '',
@@ -393,11 +399,12 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
       }
     }
     const next: Array<NextMove> = [];
-    if (current.children.length > 1) {
+    const main = nextOf(review, current);
+    if (branches(review, current)) {
       current.children.forEach((id, i) => {
         const move = nodeOf(review, id).move;
         if (move?.point) {
-          next.push({ x: move.point.x, y: move.point.y, color: move.color, letter: letterOf(i), main: i === 0 });
+          next.push({ x: move.point.x, y: move.point.y, color: move.color, letter: letterOf(i), main: id === main?.id });
         }
       });
     }
@@ -425,11 +432,10 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
 }
 
 /** What's on a move of the game, in words: "2 variations, a note". A variation's own notes and marks are inside it. */
-function summaryAt(node: ReviewNode): string {
+function summaryAt(node: ReviewNode, variationCount: number): string {
   const parts: Array<string> = [];
-  const branches = node.children.length - 1;
-  if (branches > 0) {
-    parts.push(plural(branches, 'variation'));
+  if (variationCount > 0) {
+    parts.push(plural(variationCount, 'variation'));
   }
   if (node.rating) {
     parts.push(RATING_CHOICES[node.rating].label.toLowerCase());

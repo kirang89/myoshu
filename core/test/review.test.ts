@@ -353,6 +353,45 @@ test('the review as SGF: the game, its chat, variations, notes, ratings and mark
   screen.close();
 });
 
+test('moves tried after the game’s last move are a variation, not more of the game', async () => {
+  const { screen, review, view, send } = await openReview();
+  send({ type: 'tap', point: at(8, 8) });
+  send({ type: 'tap', point: at(7, 7) });
+  assert.equal(review().label, '12 + 2');
+  assert.equal(review().hasTree, true);
+  assert.deepEqual(review().download, { enabled: true, summary: '1 variation, 0 notes, 0 marks', fileName: '100-12-them-me-review.sgf' });
+  assert.deepEqual(
+    review().markers.map(m => [m.move, m.summary]),
+    [[12, '1 variation']],
+  );
+
+  send({ type: 'show-move', move: 12 });
+  assert.equal(review().label, 'Move 12');
+  assert.equal(review().canGoForward, false, '› stays at the end of the game');
+  send({ type: 'step', by: 1 });
+  assert.equal(review().label, 'Move 12');
+  assert.deepEqual(
+    review().lines?.lines.map(line => [line.letter, line.label, line.selected]),
+    [['A', 'J1', false]],
+    'the tried line is offered, and isn’t called the game',
+  );
+  assert.deepEqual(view().board?.next, [{ x: 8, y: 8, color: 'black', letter: 'A', main: false }]);
+
+  send({ type: 'open-tree' });
+  const tree = review().tree ?? assert.fail('the tree is open');
+  const tried = tree.nodes.filter(node => !node.trunk);
+  assert.equal(tried.length, 2);
+  assert.ok(tried.every(node => node.column > 0), 'beside the game, not under it');
+  assert.match(tree.subtitle, /^1 variation/);
+
+  // In the SGF it's a variation of its own after the game's last move. (SGF readers take a
+  // file's first variation as its main line, so Goban shows it carrying the game on.)
+  const sgf = screen.reviewSgf() ?? assert.fail('an SGF');
+  assert.match(sgf, /;W\[fg\]\n\(;B\[ii\]\n;W\[hh\]\)\)\n$/);
+  assert.ok(openSgf(sgf).ok);
+  screen.close();
+});
+
 test('a game still in play has no review', async () => {
   const server = fakeServer(recordOf(MOVES));
   const screen = openGameScreen(server.account, 100, { clockTick: 0, now: () => 0 });

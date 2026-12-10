@@ -57,6 +57,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -208,9 +210,18 @@ private fun LineSwitcherRow(switcher: LineSwitcher, send: (GameIntent) -> Unit) 
             ToggleButton(
                 checked = line.selected,
                 onCheckedChange = { send(ReviewIntent.SwitchLine(index)) },
-                shapes = when (index) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                shapes = when {
+                    // After the game's last move, a single tried line.
+                    last == 0 -> ToggleButtonShapes(
+                        ToggleButtonDefaults.shape,
+                        ToggleButtonDefaults.pressedShape,
+                        ToggleButtonDefaults.checkedShape
+                    )
+
+                    index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+
+                    index == last -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 },
                 modifier = Modifier
