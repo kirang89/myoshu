@@ -22,10 +22,13 @@ import androidx.webkit.WebViewClientCompat
 import java.util.UUID
 import kimyou.BuildConfig
 import kimyou.ogs.OgsServer
+import kotlin.coroutines.resume
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import org.json.JSONObject
+import org.json.JSONTokener
 
 /** What the core needs from the app: the signed-in session's token. */
 interface CoreSession {
@@ -142,6 +145,20 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
 
     fun send(intent: GameIntent) = command("gameIntent(${quote(CoreJson.intent(intent).toString())})")
 
+    /** The open game's review as an SGF file, which the core builds; null when there's none, or the page isn't ready. */
+    suspend fun reviewSgf(): String? = suspendCancellableCoroutine { done ->
+        main.post {
+            if (!ready) {
+                done.resume(null)
+            } else {
+                // The result arrives as JSON: a string, or null.
+                webView.value.evaluateJavascript("window.kimyou.reviewSgf()") { result ->
+                    done.resume(runCatching { JSONTokener(result).nextValue() as? String }.getOrNull())
+                }
+            }
+        }
+    }
+
     fun restyle(look: BoardLook) {
         gameOpen = gameOpen?.copy(second = look)
         command("restyle(${quote(CoreJson.look(look).toString())})")
@@ -208,6 +225,10 @@ class CoreHost(private val context: Context, private val session: CoreSession) {
         settings.allowContentAccess = false
         // The stone sound plays for the opponent's moves too, which no tap starts.
         settings.mediaPlaybackRequiresUserGesture = false
+        // A long press on the board marks a point (the page sees it as a hold); the WebView's own
+        // long press, which would select or vibrate, stays out of it.
+        setOnLongClickListener { true }
+        isHapticFeedbackEnabled = false
         webViewClient = AssetsOnlyClient()
         addJavascriptInterface(Bridge(), "KimyouNative")
         // chrome://inspect can debug the page in debug builds.

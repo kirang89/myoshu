@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +63,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -98,6 +100,7 @@ import kimyou.core.GameResultLine
 import kimyou.core.GameView
 import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
+import kimyou.core.ReviewView
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
 import kimyou.design.FADE_IN_MS
@@ -157,6 +160,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
 
     val snackbar = remember { SnackbarHostState() }
     val downloadSgf = rememberSgfDownload(actions, snackbar)
+    ReviewNotices(loaded?.review, snackbar)
 
     // The bar fills once the game scrolls under it, on screens too short to show it all.
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
@@ -167,14 +171,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
             topBar = {
                 Column(Modifier.onGloballyPositioned { topBarBottom = it.boundsInRoot().bottom }) {
                     TopAppBar(
-                        title = {
-                            Text(
-                                title(gameId, view),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.graphicsLayer { alpha = titleAlpha }
-                            )
-                        },
+                        title = { GameTitle(gameId, view, loaded, Modifier.graphicsLayer { alpha = titleAlpha }) },
                         navigationIcon = {
                             IconButton(onClick = actions::back) {
                                 Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
@@ -261,13 +258,60 @@ private fun Game(
     GameLayout(
         boardAspect,
         modifier,
-        board = { Board(board, it.onGloballyPositioned { placed -> onBoardPlaced(placed.boundsInRoot().bottom) }) },
-        player = { top -> PlayerRow(view, top) }
+        board = {
+            Box(it.onGloballyPositioned { placed -> onBoardPlaced(placed.boundsInRoot().bottom) }) {
+                Board(board, Modifier.fillMaxSize())
+                // Anchored to the board, so the popup can sit over the held point.
+                val marking = view.review?.marking
+                val place = view.markingAt
+                if (marking != null && place != null) MarksPopup(marking, place, actions::send)
+            }
+        },
+        player = { top -> PlayerRow(view, top) },
+        floating = view.review?.let { review -> { ReviewToolbar(review, actions::send) } }
     ) {
-        view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
-        Unfold(view.result) { result -> result?.let { Result(it) } }
+        val review = view.review
+        val navigation = view.navigation
+        if (review != null && navigation != null) {
+            ReviewControls(review, navigation, actions::send)
+        } else {
+            navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
+            Unfold(view.result) { result -> result?.let { Result(it) } }
+        }
         Unfold(view.message) { Message(it) }
         Unfold(view.actions.filter { it.action !in MENU_ACTIONS }) { ActionButtons(it, press) }
+    }
+}
+
+/** "Game with nakade"; in a review, the result under it: "Lost by resignation · 3 Dec". */
+@Composable
+private fun GameTitle(gameId: Long, view: GameView?, loaded: GameView?, modifier: Modifier) {
+    Column(modifier) {
+        Text(title(gameId, view), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        // In a review the result moves up here, out of the way of the board.
+        val result = loaded?.result?.takeIf { loaded.review != null }
+        if (result != null) {
+            Text(
+                stringResource(R.string.game_subtitle, result.text, result.date),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** The review's notices ("Not there: it would have no liberties") are brief: a snackbar each. */
+@Composable
+private fun ReviewNotices(review: ReviewView?, snackbar: SnackbarHostState) {
+    val noticeId = review?.noticeId ?: 0
+    val notice by rememberUpdatedState(review?.notice.orEmpty())
+    LaunchedEffect(noticeId) {
+        if (noticeId > 0 && notice.isNotEmpty()) {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(notice)
+        }
     }
 }
 
@@ -363,6 +407,8 @@ private fun PlayerRow(view: GameView, top: Boolean) {
         bottomColor(view)
     }
     val line = view.player(color)
+    // A review has more under the board, so its rows are a little tighter.
+    val review = view.review != null
     // A light wash, not a solid fill: it marks the turn (or, once the game is over, the winner)
     // without drawing the eye from the board. When the turn passes it draws back into this
     // player's stone as it grows out of the other's, so the turn is seen going across.
@@ -379,11 +425,11 @@ private fun PlayerRow(view: GameView, top: Boolean) {
         contentColor = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(vertical = if (review) 2.dp else 6.dp)
             .drawBehind { drawTurnWash(reach, wash, shape) }
             .semantics(mergeDescendants = true) {}
     ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = if (review) 8.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Stone(black = color == StoneColor.BLACK, size = 24.dp)
             Spacer(Modifier.width(12.dp))
             // The player to move in bold, alongside the wash and "to move".
@@ -404,6 +450,21 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                     Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(12.dp))
                 }
+            }
+            // In a review the result is in the top bar; the winner's row says so too.
+            if (line.winner && review) {
+                Surface(
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                    shape = CircleShape
+                ) {
+                    Row(Modifier.padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(R.drawable.ic_trophy), contentDescription = null, Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.won), style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                Spacer(Modifier.width(12.dp))
             }
             if (line.captures.isNotEmpty()) {
                 Text(line.captures, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

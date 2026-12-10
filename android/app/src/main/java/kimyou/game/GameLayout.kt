@@ -59,6 +59,7 @@ internal fun GameLayout(
     modifier: Modifier,
     board: @Composable (Modifier) -> Unit,
     player: @Composable (top: Boolean) -> Unit,
+    floating: (@Composable () -> Unit)? = null,
     rest: @Composable ColumnScope.() -> Unit
 ) {
     BoxWithConstraints(modifier) {
@@ -73,6 +74,7 @@ internal fun GameLayout(
                     player(true)
                     player(false)
                     rest()
+                    floating?.let { Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) { it() } }
                     Spacer(Modifier.size(16.dp))
                 }
             }
@@ -93,9 +95,15 @@ internal fun GameLayout(
                     Column(inset) {
                         player(false)
                         rest()
-                        Spacer(Modifier.size(16.dp))
+                        // Room to scroll everything out from under the floating toolbar.
+                        Spacer(Modifier.size(if (floating != null) FLOATING_ROOM else 16.dp))
                     }
                 }
+            }
+            // Over the bottom of the screen, as Material 3's floating toolbars are, with the rest
+            // scrolling under it.
+            floating?.let {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = FLOATING_GAP)) { it() }
             }
         }
     }
@@ -157,3 +165,8 @@ private fun PlayerSkeleton(shade: Color) {
 private fun Bar(shade: Color, width: Dp, shape: Shape = MaterialTheme.shapes.small) {
     Box(Modifier.size(width, 16.dp).background(shade, shape))
 }
+
+private val FLOATING_GAP = 16.dp
+
+/** A floating toolbar's height (64dp), with a gap above and below it. */
+private val FLOATING_ROOM = 64.dp + FLOATING_GAP * 2

@@ -118,7 +118,11 @@ data class GameView(
     /** Once the game is over: how it ended. */
     val result: GameResultLine? = null,
     /** The players' chat; null when watching, or before the game has loaded. */
-    val chat: GameChat? = null
+    val chat: GameChat? = null,
+    /** A finished game's review; null while the game is on, or not loaded. */
+    val review: ReviewView? = null,
+    /** Where the point held for marks is in the board's WebView; null when none is. */
+    val markingAt: BoardPlace? = null
 ) {
     fun player(color: StoneColor): PlayerLine = if (color == StoneColor.BLACK) black else white
 }
@@ -402,7 +406,9 @@ internal object CoreJson {
             result = json.optJSONObject("result")?.let {
                 GameResultLine(it.optString("text"), Outcome.of(it.optString("outcome")), it.optString("date"))
             },
-            chat = json.optJSONObject("chat")?.let(::gameChat)
+            chat = json.optJSONObject("chat")?.let(::gameChat),
+            review = json.optJSONObject("review")?.let(ReviewJson::reviewView),
+            markingAt = ReviewJson.place(json.optJSONObject("markingAt"))
         )
     }
 
@@ -432,6 +438,7 @@ internal object CoreJson {
         GameIntent.OpenChat -> JSONObject().put("type", "open-chat")
         GameIntent.CloseChat -> JSONObject().put("type", "close-chat")
         is GameIntent.SendChat -> JSONObject().put("type", "send-chat").put("text", intent.text)
+        is ReviewIntent -> ReviewJson.intent(intent)
     }
 
     private fun gameListEntry(json: JSONObject): GameListEntry? {
@@ -476,13 +483,13 @@ internal object CoreJson {
     }
 }
 
-private fun color(value: String): StoneColor? = when (value) {
+internal fun color(value: String): StoneColor? = when (value) {
     "black" -> StoneColor.BLACK
     "white" -> StoneColor.WHITE
     else -> null
 }
 
-private fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)
+internal fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull(::optJSONObject)
 
 /** The Past games screen's view and intents. */
 internal object PastGamesJson {

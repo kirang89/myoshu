@@ -42,6 +42,21 @@
     <string name="latest_move">Latest move</string>
     <string name="move_position">Move %1$d/%2$d</string>
     <string name="move_position_spoken">Move %1$d of %2$d</string>
+    <!-- A finished game's review. -->
+    <string name="back_ten_moves">Back 10 moves</string>
+    <string name="forward_ten_moves">Forward 10 moves</string>
+    <string name="undo">Undo</string>
+    <string name="won">Won</string>
+    <string name="game_subtitle">%1$s · %2$s</string>
+    <string name="slider_bubble">%1$d · %2$s</string>
+    <string name="lines_from">Lines from %1$s</string>
+    <string name="line_choice">%1$s: %2$s</string>
+    <string name="edit_note">Your note. Edit</string>
+    <string name="note_delete">Delete</string>
+    <string name="note_cancel">Cancel</string>
+    <string name="note_save">Save</string>
+    <string name="marks_label">Marks</string>
+    <string name="remove_mark">Remove mark</string>
     <string name="chat">Chat</string>
     <plurals name="chat_unread">
         <item quantity="one">Chat, %1$d new message</item>

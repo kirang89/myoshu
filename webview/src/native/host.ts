@@ -75,6 +75,8 @@ export interface HostCommands {
   openGame(gameId: number, lookJson: string): void;
   closeGame(): void;
   gameIntent(intentJson: string): void;
+  /** The open game's review as an SGF file, built by the core; null when there's none (a game in play). */
+  reviewSgf(): string | null;
   openNewGame(): void;
   closeNewGame(): void;
   newGameIntent(intentJson: string): void;
@@ -263,6 +265,9 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
     closeGame,
     gameIntent(intentJson) {
       game?.screen.dispatch(JSON.parse(intentJson) as GameIntent);
+    },
+    reviewSgf() {
+      return game?.screen.reviewSgf() ?? null;
     },
     openNewGame() {
       closeNewGame();
