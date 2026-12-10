@@ -1,5 +1,6 @@
 package kimyou.challenges
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -89,6 +91,14 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
         if (started != null) actions.gameStarted(started)
     }
 
+    // The bar fills once the list scrolls under it. It follows the list's position rather than a
+    // scroll behaviour, because challenges come and go on their own, moving the list unscrolled.
+    val scrolled by remember { derivedStateOf { list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0 } }
+    val barColor by animateColorAsState(
+        if (scrolled) MaterialTheme.colorScheme.surfaceContainer else TopAppBarDefaults.topAppBarColors().containerColor,
+        MaterialTheme.motionScheme.defaultEffectsSpec(),
+        label = "bar"
+    )
     Scaffold(
         topBar = {
             TopAppBar(
@@ -97,7 +107,8 @@ fun NewGameScreen(view: NewGameView?, actions: NewGameActions) {
                     IconButton(onClick = actions::back) {
                         Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
             )
         },
         floatingActionButton = {
