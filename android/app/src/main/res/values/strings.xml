@@ -36,6 +36,10 @@
     <string name="sgf_saved">Saved %1$s to Downloads</string>
     <string name="sgf_refused">OGS wouldn’t send this game’s SGF.</string>
     <string name="sgf_failed">Couldn’t download the SGF. Check the connection and try again.</string>
+    <string name="sgf_not_written">Couldn’t save the SGF to Downloads.</string>
+    <string name="sgf_with_review">With your review</string>
+    <string name="sgf_just_game">Just the game</string>
+    <string name="sgf_just_game_detail">As OGS has it</string>
     <string name="first_move">First move</string>
     <string name="previous_move">Previous move</string>
     <string name="next_move">Next move</string>

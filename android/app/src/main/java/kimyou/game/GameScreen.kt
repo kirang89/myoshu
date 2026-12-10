@@ -13,6 +13,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +34,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -51,6 +53,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,6 +70,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -100,6 +104,7 @@ import kimyou.core.GameResultLine
 import kimyou.core.GameView
 import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
+import kimyou.core.ReviewDownload
 import kimyou.core.ReviewIntent
 import kimyou.core.ReviewView
 import kimyou.core.StoneColor
@@ -123,6 +128,9 @@ interface GameActions {
 
     /** Saves the game's SGF, as OGS sends it, to Downloads. */
     suspend fun downloadSgf(): SgfDownload
+
+    /** Saves the review's SGF, which the core writes, to Downloads as [fileName]. */
+    suspend fun downloadReviewSgf(fileName: String): SgfDownload
 
     fun back()
 }
@@ -158,10 +166,11 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     var boardBottom by remember { mutableStateOf<Float?>(null) }
     val chat = loaded?.chat
     BackHandler(enabled = chat?.open == true) { actions.send(GameIntent.CloseChat) }
-    BackHandler(enabled = loaded?.review?.tree != null) { actions.send(ReviewIntent.CloseTree) }
 
     val snackbar = remember { SnackbarHostState() }
     val downloadSgf = rememberSgfDownload(actions, snackbar)
+    // In a review, Download SGF asks first: with the review, or just the game as OGS has it.
+    var choosingSgf by remember { mutableStateOf(false) }
     ReviewNotices(loaded?.review, snackbar)
 
     // The bar fills once the game scrolls under it, on screens too short to show it all.
@@ -186,7 +195,9 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
                                 menuActions,
                                 press,
                                 onOpenOnOgs = actions::openOnOgs,
-                                onDownloadSgf = downloadSgf.takeIf { view?.result != null }
+                                onDownloadSgf = {
+                                    if (loaded?.review != null) choosingSgf = true else downloadSgf(null)
+                                }.takeIf { view?.result != null }
                             )
                         },
                         scrollBehavior = scroll
@@ -231,20 +242,35 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
         // Over the whole screen, not inside the Scaffold's padding: the sheet goes down to the
         // bottom edge, behind the navigation bar.
         chat?.let { ChatSheet(it, boardBottom, topBarBottom, loaded.navigation?.latest, actions::send) }
-        if (loaded?.review != null) TreeSheet(loaded.review.tree, boardBottom, topBarBottom, actions::send)
+        loaded?.review?.let { ReviewTree(it, boardBottom, topBarBottom, actions::send) }
     }
 
-    confirming?.let { button ->
-        val confirm = button.confirm ?: return@let
-        ConfirmDialog(
-            title = confirm.title,
-            text = confirm.text,
-            confirmLabel = confirm.confirmLabel,
-            destructive = button.destructive,
-            onConfirm = { actions.send(GameIntent.Press(button.action)) },
-            onDismiss = { confirming = null }
+    loaded?.review?.download?.takeIf { choosingSgf }?.let { download ->
+        SgfChoice(
+            download,
+            choose = { review ->
+                choosingSgf = false
+                downloadSgf(download.takeIf { review })
+            },
+            dismiss = { choosingSgf = false }
         )
     }
+
+    confirming?.let { button -> ConfirmAction(button, actions, onDismiss = { confirming = null }) }
+}
+
+/** Asks before an action that says to, such as resigning. */
+@Composable
+private fun ConfirmAction(button: ActionButton, actions: GameActions, onDismiss: () -> Unit) {
+    val confirm = button.confirm ?: return
+    ConfirmDialog(
+        title = confirm.title,
+        text = confirm.text,
+        confirmLabel = confirm.confirmLabel,
+        destructive = button.destructive,
+        onConfirm = { actions.send(GameIntent.Press(button.action)) },
+        onDismiss = onDismiss
+    )
 }
 
 /** The loaded game: the board, with the players, navigation and buttons below it or beside it (GameLayout). */
@@ -286,6 +312,13 @@ private fun Game(
         Unfold(view.message) { Message(it) }
         Unfold(view.actions.filter { it.action !in MENU_ACTIONS }) { ActionButtons(it, press) }
     }
+}
+
+/** The review's tree sheet, which back closes. */
+@Composable
+private fun ReviewTree(review: ReviewView, boardBottom: Float?, topBarBottom: Float, send: (GameIntent) -> Unit) {
+    BackHandler(enabled = review.tree != null) { send(ReviewIntent.CloseTree) }
+    TreeSheet(review.tree, boardBottom, topBarBottom, send)
 }
 
 /** "Game with nakade"; in a review, the result under it: "Lost by resignation · 3 Dec". */
@@ -678,20 +711,63 @@ private const val WASH_FADE_REACH = 0.3f
 
 /** Downloads the game's SGF, then says in a snackbar how it went. */
 @Composable
-private fun rememberSgfDownload(actions: GameActions, snackbar: SnackbarHostState): () -> Unit {
+private fun rememberSgfDownload(actions: GameActions, snackbar: SnackbarHostState): (review: ReviewDownload?) -> Unit {
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
-    return {
+    return { review ->
         scope.launch {
-            val message = when (val result = actions.downloadSgf()) {
+            val result = if (review != null) actions.downloadReviewSgf(review.fileName) else actions.downloadSgf()
+            val message = when (result) {
                 is SgfDownload.Saved -> resources.getString(R.string.sgf_saved, result.name)
                 SgfDownload.Refused -> resources.getString(R.string.sgf_refused)
                 SgfDownload.Failed -> resources.getString(R.string.sgf_failed)
+                SgfDownload.NotWritten -> resources.getString(R.string.sgf_not_written)
             }
             snackbar.showSnackbar(message)
         }
     }
 }
+
+/**
+ * Which SGF to download from a review: with the review (its variations, notes, ratings and marks,
+ * written on the phone), or just the game, as OGS has it. With nothing added yet, only the game.
+ */
+@Composable
+private fun SgfChoice(download: ReviewDownload, choose: (review: Boolean) -> Unit, dismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = dismiss,
+        icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+        title = { Text(stringResource(R.string.download_sgf)) },
+        text = {
+            Column {
+                SgfOption(stringResource(R.string.sgf_with_review), download.summary, enabled = download.enabled) { choose(true) }
+                SgfOption(stringResource(R.string.sgf_just_game), stringResource(R.string.sgf_just_game_detail), enabled = true) {
+                    choose(false)
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = dismiss) { Text(stringResource(R.string.note_cancel)) } }
+    )
+}
+
+@Composable
+private fun SgfOption(title: String, detail: String, enabled: Boolean, onClick: () -> Unit) {
+    val alpha = if (enabled) 1f else DISABLED_OPTION_ALPHA
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 12.dp)
+            .graphicsLayer { this.alpha = alpha }
+    ) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private const val DISABLED_OPTION_ALPHA = 0.38f
 
 /** How downloading a game's SGF went. */
 sealed interface SgfDownload {
@@ -703,4 +779,7 @@ sealed interface SgfDownload {
 
     /** OGS couldn't be reached, or the file couldn't be written. */
     data object Failed : SgfDownload
+
+    /** A review's SGF, made on the phone, couldn't be made or written. */
+    data object NotWritten : SgfDownload
 }

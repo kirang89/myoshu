@@ -50,6 +50,9 @@ interface PlatformActions {
     fun openGameOnOgs(gameId: Long)
 
     suspend fun downloadSgf(gameId: Long): SgfDownload
+
+    /** Saves an SGF made on the phone to Downloads. */
+    suspend fun saveSgf(fileName: String, text: String): SgfDownload
 }
 
 /**
@@ -143,6 +146,9 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
             override fun openOnOgs() = platform.openGameOnOgs(gameId)
 
             override suspend fun downloadSgf() = platform.downloadSgf(gameId)
+
+            override suspend fun downloadReviewSgf(fileName: String) =
+                app.core.reviewSgf()?.let { platform.saveSgf(fileName, it) } ?: SgfDownload.NotWritten
 
             override fun back() = app.back()
         }

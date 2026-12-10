@@ -195,6 +195,14 @@ class MainActivity : ComponentActivity() {
                 SgfDownload.Failed
             }
         }
+
+        override suspend fun saveSgf(fileName: String, text: String): SgfDownload = withContext(Dispatchers.IO) {
+            try {
+                SgfDownload.Saved(saveToDownloads(fileName, OgsApi.SGF_TYPE, text))
+            } catch (expected: IOException) {
+                SgfDownload.NotWritten
+            }
+        }
     }
 
     private companion object {
