@@ -80,7 +80,7 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 ## Conventions
 
 - Run `just format-kotlin` before `just lint`, and `just check-quiet` (`just check`, printing only the counts or the failures) before committing. The pre-commit hook runs `just lint` again and prints only failures.
-- `webview/src/native/host.ts` (`FRAME`, `GEOMETRY`) copies board measurements from Goban 0.1.1's renderers to crop Goban's margin. Re-check them after upgrading Goban rather than searching Goban's source again.
+- `webview/src/board/frame.ts` (`FRAME`, `GEOMETRY`) copies board measurements from Goban 0.1.1's renderers, to crop Goban's margin (`native/host.ts`) and to place the review's lettered next moves and long presses on the grid. Re-check them after upgrading Goban rather than searching Goban's source again.
 - Screen text: don't add status messages for what the layout already shows (whose turn, which buttons apply). The board should lead.
 
 - Commit to `main`, one change per commit; the message says what changed and why, in plain imperative English (see `git log`).

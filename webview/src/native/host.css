@@ -26,3 +26,20 @@ html[data-host='native'] #root > * {
 html[data-host='native'] .goban-info {
   display: none;
 }
+
+/* A review's marks are drawn in Goban's review mode, which adds a sidebar of its own tools (marks,
+   the move tree, a comment box) beside or under the board. The native UI has its own: only the
+   board shows. .goban-side and data-mode are Goban's, not public API, so check this after
+   upgrading Goban. */
+html[data-host='native'] .goban-side {
+  display: none;
+}
+
+html[data-host='native'] .goban[data-mode='review'] .goban-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* A long press marks a point (board/goban-board.ts): no callout or selection over it. */
+html[data-host='native'] #root {
+  -webkit-touch-callout: none;
+}

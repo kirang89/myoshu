@@ -210,3 +210,13 @@ h2.muted {
   font-size: 0.95rem;
   margin: 1.5rem 0 0.5rem;
 }
+
+/* A review's marks put Goban's board in review mode, which adds Goban's own review sidebar; the
+   page has its own controls. Goban's classes, not public API. */
+.goban-side {
+  display: none;
+}
+
+.goban[data-mode='review'] .goban-layout {
+  grid-template-columns: minmax(0, 1fr);
+}

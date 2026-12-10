@@ -18,11 +18,13 @@ import type {
   PastGamesIntent,
   PastGamesScreen,
   Platform,
+  Point,
   ProfileIntent,
   Profiles,
   ProfileScreen,
   Screen,
 } from '@core';
+import { FRAME, gridOffset, shownExtent } from '../board/frame.ts';
 import { gobanBoard } from '../board/goban-board.ts';
 import type { BoardLook, GobanBoard } from '../board/goban-board.ts';
 
@@ -100,52 +102,33 @@ declare global {
 }
 
 /**
- * Goban 0.1.1's board frame, in its own units (classic.mjs and plate-layout.mjs; the realistic top
- * view frames the board the same way, its grid's top and bottom lines where classic's are). Goban
- * leaves a margin around the wood for coordinates and the shadow; on a phone the board needs that
- * room more, so the page draws the frame larger than the WebView and the WebView clips the margin.
- * Not Goban's public API: check these after upgrading Goban.
- */
-const FRAME = { width: 1432, height: 1448, gridCenterX: 716, gridCenterY: 714.67 };
-
-/** Where the grid's outer lines and the wood's edges are, in frame units from the grid's centre. */
-interface BoardGeometry {
-  readonly grid: { readonly halfWidth: number; readonly halfHeight: number };
-  readonly wood: { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number };
-}
-
-const GRID_HALF = 604.48; // classic.mjs: 9 grid steps of 67.16
-const GEOMETRY: Record<BoardLook['style'], BoardGeometry> = {
-  // The photographed slab, 56 units inside the frame; its front edge makes the bottom deeper.
-  classic: { grid: { halfWidth: GRID_HALF, halfHeight: GRID_HALF }, wood: { left: 660, right: 660, top: 658.67, bottom: 677.33 } },
-  // A real board's proportions (realistic.mjs, realistic-shaders.mjs): grid steps of 2.2 cm
-  // across and 2.37 cm down, wood 21.2 cm across and 22.75 cm down from the centre.
-  realistic: {
-    grid: { halfWidth: GRID_HALF * (2.2 / 2.37), halfHeight: GRID_HALF },
-    wood: { left: 600.8, right: 600.8, top: 644.7, bottom: 644.7 },
-  },
-};
-
-/**
  * Sizes the board's container so the wood just reaches the WebView's edges, or, where stones on
- * the edge lines reach further (9×9), so they do. Returns the shape that leaves no margin: width
- * over height, for the native UI to give the WebView.
+ * the edge lines reach further (9×9), so they do: Goban leaves a margin around the wood for
+ * coordinates and the shadow, and on a phone the board needs that room more, so the page draws
+ * the frame larger than the WebView and the WebView clips the margin. Returns the shape that
+ * leaves no margin: width over height, for the native UI to give the WebView.
  */
 function frameBoard(container: HTMLElement, style: BoardLook['style'], size: number): number {
-  const { grid, wood } = GEOMETRY[style];
-  // A stone on an edge line reaches half a grid step past it.
-  const stoneX = grid.halfWidth * (1 + 1 / (size - 1));
-  const stoneY = grid.halfHeight * (1 + 1 / (size - 1));
-  const left = Math.max(wood.left, stoneX);
-  const right = Math.max(wood.right, stoneX);
-  const top = Math.max(wood.top, stoneY);
-  const bottom = Math.max(wood.bottom, stoneY);
+  const { left, right, top, bottom } = shownExtent(style, size);
   const unit = 100 / (left + right); // vw per frame unit: the shown width fills the WebView
   container.style.width = `${FRAME.width * unit}vw`;
   container.style.height = `${FRAME.height * unit}vw`;
   container.style.marginLeft = `${-(FRAME.gridCenterX - left) * unit}vw`;
   container.style.marginTop = `${-(FRAME.gridCenterY - top) * unit}vw`;
   return (left + right) / (top + bottom);
+}
+
+/** A place in the WebView, as fractions of its width and height from its top left. */
+interface Place {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Where a point is in the WebView, as fractions of its width and height (frameBoard's crop). */
+function placeInView(style: BoardLook['style'], size: number, point: Point): Place {
+  const { left, right, top, bottom } = shownExtent(style, size);
+  const offset = gridOffset(style, size, point);
+  return { x: (left + offset.x) / (left + right), y: (top + offset.y) / (top + bottom) };
 }
 
 /** The challenge form's last values, in the page's own storage, which lasts as long as the app's data. */
@@ -258,13 +241,15 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
       const screen = openGameScreen(account, gameId);
       const look = boardLook(lookJson);
       frame(look.style, framed.size);
-      const board = gobanBoard(boardContainer, look, `Game ${gameId}`, intent => screen.dispatch(intent));
+      const board = gobanBoard(boardContainer, look, `Game ${gameId}`, intent => screen.dispatch(intent), { framed: true });
       const stop = screen.subscribe(view => {
         if (view.record) {
           frame(framed.style, view.record.size);
         }
         board.show(view);
-        bridge.showGame(JSON.stringify(forNative(view)));
+        const marking = view.review?.marking;
+        const markingAt = marking && view.record ? placeInView(framed.style, view.record.size, marking.point) : null;
+        bridge.showGame(JSON.stringify(forNative(view, markingAt)));
       });
       game = { screen, board, stop };
       // The native screen waits for this to fade the game in, board and all, rather than showing
@@ -339,9 +324,13 @@ export function startNativeHost(bridge: NativeBridge, boardContainer: HTMLElemen
 /**
  * The game view without what only the board needs (the record and the position), which the page
  * draws itself. A record can be thousands of characters, and the view goes out once a second
- * while a clock runs.
+ * while a clock runs. With it, where a held point is in the WebView (fractions of its width and
+ * height), for the marks popup to sit over it.
  */
-function forNative(view: GameView): Omit<GameView, 'record' | 'board'> & { loaded: boolean } {
+function forNative(
+  view: GameView,
+  markingAt: Place | null,
+): Omit<GameView, 'record' | 'board'> & { loaded: boolean; markingAt: Place | null } {
   return {
     gameId: view.gameId,
     players: view.players,
@@ -354,5 +343,6 @@ function forNative(view: GameView): Omit<GameView, 'record' | 'board'> & { loade
     chat: view.chat,
     review: view.review,
     loaded: view.board !== null,
+    markingAt,
   };
 }
