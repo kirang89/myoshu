@@ -100,6 +100,7 @@ import kimyou.core.GameResultLine
 import kimyou.core.GameView
 import kimyou.core.MoveNavigation
 import kimyou.core.PlayerLine
+import kimyou.core.ReviewIntent
 import kimyou.core.ReviewView
 import kimyou.core.StoneColor
 import kimyou.design.ConfirmDialog
@@ -157,6 +158,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     var boardBottom by remember { mutableStateOf<Float?>(null) }
     val chat = loaded?.chat
     BackHandler(enabled = chat?.open == true) { actions.send(GameIntent.CloseChat) }
+    BackHandler(enabled = loaded?.review?.tree != null) { actions.send(ReviewIntent.CloseTree) }
 
     val snackbar = remember { SnackbarHostState() }
     val downloadSgf = rememberSgfDownload(actions, snackbar)
@@ -229,6 +231,7 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
         // Over the whole screen, not inside the Scaffold's padding: the sheet goes down to the
         // bottom edge, behind the navigation bar.
         chat?.let { ChatSheet(it, boardBottom, topBarBottom, loaded.navigation?.latest, actions::send) }
+        if (loaded?.review != null) TreeSheet(loaded.review.tree, boardBottom, topBarBottom, actions::send)
     }
 
     confirming?.let { button ->
@@ -273,7 +276,9 @@ private fun Game(
         val review = view.review
         val navigation = view.navigation
         if (review != null && navigation != null) {
-            ReviewControls(review, navigation, actions::send)
+            ReviewControls(review, navigation, actions::send, hasTrailing = review.hasTree) {
+                if (review.hasTree) TreeButton(open = review.tree != null, actions::send)
+            }
         } else {
             navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }
             Unfold(view.result) { result -> result?.let { Result(it) } }

@@ -57,6 +57,17 @@
     <string name="note_save">Save</string>
     <string name="marks_label">Marks</string>
     <string name="remove_mark">Remove mark</string>
+    <string name="tree">Tree</string>
+    <string name="expand_tree">Expand the tree</string>
+    <string name="shrink_tree">Shrink the tree</string>
+    <string name="close_tree">Close the tree</string>
+    <string name="tree_legend_note">Note</string>
+    <string name="tree_legend_rating">Rating</string>
+    <string name="tree_legend_marks">Marks</string>
+    <string name="tree_legend_tried">Moves you tried</string>
+    <string name="tree_node_note">note</string>
+    <string name="tree_node_marks">marks</string>
+    <string name="delete_variation">Delete variation</string>
     <string name="chat">Chat</string>
     <plurals name="chat_unread">
         <item quantity="one">Chat, %1$d new message</item>

@@ -145,6 +145,11 @@ internal fun ChatSheet(chat: GameChat, boardBottom: Float?, topBarBottom: Float,
                     SheetTop(
                         chat.title,
                         expanded,
+                        labels = SheetLabels(
+                            expand = stringResource(R.string.expand_chat),
+                            shrink = stringResource(R.string.shrink_chat),
+                            close = stringResource(R.string.close_chat)
+                        ),
                         toggle = {
                             if (expanded) focus.clearFocus()
                             expanded = !expanded
@@ -181,21 +186,33 @@ internal fun ChatSheet(chat: GameChat, boardBottom: Float?, topBarBottom: Float,
 }
 
 /** Half open, no lower than this, even when the board leaves less room below it. */
-private val MIN_HALF = 240.dp
-private val SHEET_CORNER = 28.dp
+internal val MIN_HALF = 240.dp
+internal val SHEET_CORNER = 28.dp
 
 /** How far the top of the sheet must be dragged to expand, shrink or close it. */
 private val DRAG_THRESHOLD = 48.dp
 
+/** What a sheet's top says to TalkBack: its expand, shrink and close actions. */
+internal data class SheetLabels(val expand: String, val shrink: String, val close: String)
+
 /**
- * The drag handle and the title. Dragged up or down, it expands, shrinks or closes the sheet; the
- * title row is also a button that expands or shrinks it, for TalkBack as well as taps.
+ * The drag handle and the title, with [subtitle] under it if there is one. Dragged up or down, it
+ * expands, shrinks or closes the sheet; the title row is also a button that expands or shrinks it,
+ * for TalkBack as well as taps.
  */
 @Composable
-private fun SheetTop(title: String, expanded: Boolean, toggle: () -> Unit, dragged: (up: Boolean) -> Unit, close: () -> Unit) {
+internal fun SheetTop(
+    title: String,
+    expanded: Boolean,
+    labels: SheetLabels,
+    toggle: () -> Unit,
+    dragged: (up: Boolean) -> Unit,
+    close: () -> Unit,
+    subtitle: String = ""
+) {
     var dragDistance by remember { mutableFloatStateOf(0f) }
     val threshold = with(LocalDensity.current) { DRAG_THRESHOLD.toPx() }
-    val toggleLabel = stringResource(if (expanded) R.string.shrink_chat else R.string.expand_chat)
+    val toggleLabel = if (expanded) labels.shrink else labels.expand
     Column(
         Modifier.draggable(
             rememberDraggableState { dragDistance += it },
@@ -225,9 +242,14 @@ private fun SheetTop(title: String, expanded: Boolean, toggle: () -> Unit, dragg
                 .padding(start = 24.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                if (subtitle.isNotEmpty()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             IconButton(onClick = close) {
-                Icon(painterResource(R.drawable.ic_close), contentDescription = stringResource(R.string.close_chat))
+                Icon(painterResource(R.drawable.ic_close), contentDescription = labels.close)
             }
         }
     }
