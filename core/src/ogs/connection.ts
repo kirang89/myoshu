@@ -115,6 +115,8 @@ export interface OgsConnection {
   withdrawChallenge(challengeId: number): Promise<void>;
   /** Now, on the server's clock, measured from the socket's pings. */
   serverNow(): number;
+  /** The network came back: a socket that isn't open is started again now, and an open one checked. */
+  networkBack(): void;
   close(): void;
 }
 
@@ -293,10 +295,16 @@ function openSocket(platform: Platform, jwt: string, server: string): OgsSocket 
   return socket;
 }
 
+/** GobanSocket pings every 10 s; with nothing heard for this long, the socket is taken for dead. */
+const SOCKET_SILENT_MS = 30_000;
+
 class Connection implements OgsConnection {
   private readonly rest: RestClient;
   private readonly profile: ProfileReads;
   private readonly socket: OgsSocket;
+  /** When the socket last opened or answered a ping. */
+  private heardAt = Date.now();
+  private readonly watchdog: ReturnType<typeof setInterval>;
   /** The seek graph, shared by every screen watching it; subscribed while any is. */
   private readonly challenges = new Map<number, OpenChallenge>();
   private readonly challengeListeners = new Set<(challenges: ReadonlyArray<OpenChallenge>) => void>();
@@ -306,6 +314,33 @@ class Connection implements OgsConnection {
     this.rest = rest;
     this.profile = profile;
     this.socket = socket;
+    // GobanSocket reconnects when its socket closes, but not when the socket hangs instead: one
+    // stuck opening, or open on a network that's gone. Closing such a socket makes it reconnect.
+    const heard = (): void => {
+      this.heardAt = Date.now();
+    };
+    socket.on('connect', heard);
+    socket.on('latency', heard);
+    this.watchdog = setInterval(() => {
+      if (Date.now() - this.heardAt > SOCKET_SILENT_MS) {
+        this.restartSocket();
+      }
+    }, SOCKET_SILENT_MS / 2);
+  }
+
+  networkBack(): void {
+    if (this.socket.connected) {
+      // Its answer, or the silence, tells the watchdog whether it survived the network change.
+      this.socket.ping();
+    } else {
+      this.restartSocket();
+    }
+  }
+
+  private restartSocket(): void {
+    this.heardAt = Date.now();
+    // oxlint-disable-next-line quality/no-chained-type-assertions -- GobanSocket keeps its WebSocket private and offers no way to restart it; closing the WebSocket is what makes it reconnect.
+    (this.socket as unknown as { socket?: WebSocket }).socket?.close();
   }
 
   async activeGames(): Promise<Array<GameSummary>> {
@@ -415,6 +450,7 @@ class Connection implements OgsConnection {
   }
 
   close(): void {
+    clearInterval(this.watchdog);
     this.socket.disconnect();
   }
 }

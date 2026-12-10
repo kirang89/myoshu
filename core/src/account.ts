@@ -96,6 +96,10 @@ export function createAccount(platform: Platform, connect: SignIn = signIn, now:
         return;
       }
       isOnline = online;
+      if (online) {
+        // Signing in failed (current is null) or the connection is open: wake its socket.
+        void current?.then(s => s.connection.networkBack()).catch(() => {});
+      }
       for (const listener of networkListeners) {
         listener(online);
       }

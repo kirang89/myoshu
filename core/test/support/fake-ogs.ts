@@ -439,6 +439,7 @@ export function fakeServer(
     withdrawChallenge: challengeId =>
       request(`withdraw ${challengeId}`, () => setOpenChallenges(challenges.filter(c => c.id !== challengeId))),
     serverNow: () => 0,
+    networkBack: () => {},
     close() {},
   };
 
