@@ -51,7 +51,8 @@ export function gobanBoard(
     markDrawn = resolve;
   });
   const overlay = options.framed ? nextMovesOverlay(container) : null;
-  const stopHolds = options.framed ? watchHolds(container, (x, y) => pointAtFraction(x, y), onIntent) : null;
+  // Holding a point marks it, in a review only: a live game is as it was, every press a tap.
+  const stopHolds = options.framed ? watchHolds(container, (x, y) => (latest?.review ? pointAtFraction(x, y) : null), onIntent) : null;
 
   /** The point at a place in the container, given as fractions of its width and height. */
   function pointAtFraction(x: number, y: number): Point | null {
