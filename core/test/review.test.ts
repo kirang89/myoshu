@@ -265,6 +265,7 @@ test('deleting a variation takes everything after it; undo brings it back, and t
   send({ type: 'delete-node', node: first.id });
   assert.equal(review().label, 'Move 2', 'showing a deleted move goes back to where it left from');
   assert.equal(review().hasTree, false);
+  assert.equal(review().hint, '', 'no hint beside Undo');
   assert.equal(review().tree?.nodes.length, 13);
   assert.equal(review().download.enabled, false);
 

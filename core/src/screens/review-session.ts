@@ -356,7 +356,7 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
       canGoForward: nextOf(review, current) !== null,
       lines,
       variation,
-      hint: !lines && !variation && empty ? 'Tap a point to try a move · hold to mark' : '',
+      hint: !lines && !variation && empty && undo.length === 0 ? 'Tap a point to try a move · hold to mark' : '',
       canUndo: undo.length > 0,
       hasTree: variations(review).length > 0,
       note: {
