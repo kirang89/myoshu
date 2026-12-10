@@ -166,6 +166,26 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
       response.end(historyTsv(Number(match[1])));
       return;
     }
+    if (method === 'GET' && (match = /^\/api\/v1\/games\/(\d+)\/sgf$/.exec(path))) {
+      // Public for a finished game; OGS wants a sign-in for one in play.
+      const game = world.games.get(Number(match[1]));
+      if (!game) {
+        send(response, 404, { detail: 'Not found.' });
+      } else if (game.phase !== 'finished' && !me) {
+        response.writeHead(403, { 'Content-Type': 'application/x-go-sgf; charset=utf-8', ...corsHeaders() });
+        response.end('Sign in to download SGF of in-progress games');
+      } else {
+        world.prepare(game);
+        const name = `${game.id}-${game.moves.length}-${game.white.username}-${game.black.username}.sgf`;
+        response.writeHead(200, {
+          'Content-Type': 'application/x-go-sgf; charset=utf-8',
+          'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`,
+          ...corsHeaders(),
+        });
+        response.end(sgfOf(game));
+      }
+      return;
+    }
     // Players and their games are public on OGS; the rest needs a token.
     if (!me && path.startsWith('/api/v1/') && !path.startsWith('/api/v1/players/')) {
       send(response, 401, { detail: 'Authentication credentials were not provided.' });
@@ -602,7 +622,7 @@ function route(method: string, path: string): boolean {
     ['GET', /^\/oauth2\/authorize\/$/],
     ['GET', /^\/api\/v1\/ui\/(config|overview)$/],
     ['GET', /^\/api\/v1\/players\/\d+(\/games\/?)?$/],
-    ['GET', /^\/api\/v1\/games\/\d+$/],
+    ['GET', /^\/api\/v1\/games\/\d+(\/sgf)?$/],
     ['GET', /^\/termination-api\/player\/\d+\/v5-rating-history$/],
     ['POST', /^\/api\/v1\/challenges(\/\d+\/accept)?$/],
     ['DELETE', /^\/api\/v1\/challenges\/\d+$/],
@@ -632,6 +652,51 @@ function playerJson(player: FakePlayer) {
     professional: false,
     ratings: { overall: { rating: player.rating, deviation: player.deviation } },
   } satisfies WirePlayer;
+}
+
+/** SGF text, with `\\` and `]` escaped. */
+function sgfText(value: string): string {
+  return value.replaceAll(/[\\\]]/g, c => `\\${c}`);
+}
+
+/** An SGF point: letters from a, or empty for a pass. */
+function sgfPoint(x: number, y: number): string {
+  return x < 0 ? '' : String.fromCharCode(97 + x, 97 + y);
+}
+
+/** A game as OGS's /sgf sends it: its players, result and moves, and the chat as comments once it's over. */
+function sgfOf(game: FakeGame): string {
+  const result = (): string => {
+    if (game.phase !== 'finished' || game.winner === null) {
+      return '';
+    }
+    const colour = game.winner === game.black.id ? 'B' : 'W';
+    const how = game.outcome === 'Resignation' ? 'R' : game.outcome === 'Timeout' ? 'T' : game.outcome.replace(' points', '');
+    return `RE[${colour}+${how}]`;
+  };
+  const header = [
+    'FF[4]',
+    'CA[UTF-8]',
+    'GM[1]',
+    `DT[${new Date(game.started).toISOString().slice(0, 10)}]`,
+    `GN[${sgfText(game.name)}]`,
+    `PB[${sgfText(game.black.username)}]`,
+    `PW[${sgfText(game.white.username)}]`,
+    result(),
+    `SZ[${game.size}]`,
+    `KM[${game.komi}]`,
+    'RU[Japanese]',
+  ].join('');
+  const said = (move: number): string => {
+    if (game.phase !== 'finished') {
+      return '';
+    }
+    const lines = game.chat.filter(line => line.move === move);
+    const name = (id: number): string => (id === game.black.id ? game.black : game.white).username;
+    return lines.length === 0 ? '' : `C[${lines.map(line => sgfText(`${name(line.playerId)}: ${line.text}`)).join('\n')}]`;
+  };
+  const moves = game.moves.map(([x, y], i) => `;${i % 2 === 0 ? 'B' : 'W'}[${sgfPoint(x, y)}]${said(i + 1)}`).join('');
+  return `(;${header}${said(0)}${moves})\n`;
 }
 
 function nameOf(player: FakePlayer) {

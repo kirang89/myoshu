@@ -295,6 +295,30 @@ test("joining a game brings its chat log; a message is echoed and answered, each
   channel.close();
 });
 
+test("a finished game's SGF is public and named as OGS names it; one in play needs a sign-in", async () => {
+  const games = [...ogs.world.games.values()];
+  const finished = games.find(g => g.phase === 'finished' && g.size === 9);
+  const playing = games.find(g => g.phase === 'play');
+  assert.ok(finished && playing);
+  const answer = await fetch(`${ogs.url}/api/v1/games/${finished.id}/sgf`);
+  assert.equal(answer.status, 200);
+  assert.equal(answer.headers.get('content-type'), 'application/x-go-sgf; charset=utf-8');
+  const name = `${finished.id}-${finished.moves.length}-${finished.white.username}-${finished.black.username}.sgf`;
+  assert.equal(answer.headers.get('content-disposition'), `attachment; filename*=UTF-8''${name}`);
+  const sgf = await answer.text();
+  assert.match(sgf, /^\(;FF\[4\]CA\[UTF-8\]GM\[1\]/);
+  assert.match(sgf, /SZ\[9\]/);
+  assert.match(sgf, /RE\[[BW]\+(R|T|\d+\.5)\]/);
+  assert.equal(sgf.match(/;[BW]\[/g)?.length, finished.moves.length);
+
+  const refused = await fetch(`${ogs.url}/api/v1/games/${playing.id}/sgf`);
+  assert.equal(refused.status, 403);
+  assert.equal(await refused.text(), 'Sign in to download SGF of in-progress games');
+  const signedIn = await fetch(`${ogs.url}/api/v1/games/${playing.id}/sgf`, { headers: { Authorization: 'Bearer fake-test' } });
+  assert.equal(signedIn.status, 200);
+  assert.doesNotMatch(await signedIn.text(), /RE\[/);
+});
+
 test('the fake answered every call the core made', () => {
   assert.deepEqual(
     ogs.log.filter(line => line.includes('UNMIRRORED')),

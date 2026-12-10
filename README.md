@@ -155,7 +155,7 @@ The Android packages each hide one thing, and depend one way, towards `account` 
 - **account** is OAuth with OGS: the Auth Tab sign-in with PKCE, keeping the tokens, renewing them before they expire, and revoking them on sign-out. Everyone else asks it for a token. There is one per process, because OGS replaces the refresh token on each renewal, and the app and the background check both renew.
 - **core** is the bridge to the TypeScript core.
 - **signin**, **games**, **game**, **challenges** (New game and Create challenge) and **settings** are the screens. Each takes its state and an interface of actions, and knows nothing of the others.
-- **turns** is the background check and its notifications; **ogs** is the two REST calls Kotlin makes.
+- **turns** is the background check and its notifications; **ogs** is the three REST calls Kotlin makes.
 - **design** is the theme and shared pieces (the stone, the confirm dialog).
 - **app** ties them together: the activity, the back stack (Navigation 3), and keeping the core, the turn check and the screens in step with who is signed in.
 

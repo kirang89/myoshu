@@ -21,15 +21,21 @@ import androidx.compose.ui.Modifier
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import java.io.IOException
 import kimyou.BuildConfig
 import kimyou.account.OgsOAuth
 import kimyou.core.BoardStyle
 import kimyou.design.KimyouTheme
 import kimyou.design.ThemeChoice
 import kimyou.design.isDark
+import kimyou.game.SgfDownload
 import kimyou.games.GamesFixtures
+import kimyou.ogs.OgsApi
 import kimyou.ogs.OgsServer
+import kimyou.ogs.SgfResult
 import kimyou.turns.TurnNotifications
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * The one activity. It draws edge to edge (the screens keep clear of the system bars themselves),
@@ -177,6 +183,17 @@ class MainActivity : ComponentActivity() {
 
         override fun openGameOnOgs(gameId: Long) {
             startActivity(Intent(Intent.ACTION_VIEW, "${OgsServer.current}/game/$gameId".toUri()))
+        }
+
+        override suspend fun downloadSgf(gameId: Long): SgfDownload = withContext(Dispatchers.IO) {
+            try {
+                when (val answer = OgsApi.sgf(gameId, app.account.accessToken())) {
+                    is SgfResult.Sgf -> SgfDownload.Saved(saveToDownloads(answer.fileName, OgsApi.SGF_TYPE, answer.text))
+                    SgfResult.Refused -> SgfDownload.Refused
+                }
+            } catch (expected: IOException) {
+                SgfDownload.Failed
+            }
         }
     }
 

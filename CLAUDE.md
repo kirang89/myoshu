@@ -40,7 +40,7 @@ Property-test failures print the seed and path that reproduce them.
 **Android (`android/app/src/main/java/kimyou/`).** One WebView runs the core for the app's lifetime, owned by `core/CoreHost.kt`, with views decoded into Kotlin types in `core/CoreViews.kt`. Packages depend one way, towards `account` and `core`:
 - `account`: OGS OAuth (PKCE), token storage, renewal, revocation. Exactly one per process, because OGS rotates the refresh token on every renewal and both the app and the background check renew.
 - `signin`, `games` (with Past games), `game` (also the review of a finished game), `challenges`, `settings`: screens, each taking state plus an actions interface and knowing nothing of the others. `challenges` is New game (accept an open challenge) and Create challenge, a form the core describes field by field.
-- `turns`: the 15-minute WorkManager turn check and notifications. `ogs`: the two REST calls Kotlin makes itself.
+- `turns`: the 15-minute WorkManager turn check and notifications. `ogs`: the REST calls Kotlin makes itself (who signed in, the turn check's games, a finished game's SGF).
 - `design`: theme (Material 3 Expressive, dynamic colour off on purpose to keep the warm palette) and shared pieces.
 - `app`: the activity, Navigation 3 back stack, and keeping core, turn check and screens in step with sign-in state.
 

@@ -32,6 +32,10 @@
     <string name="loading">Loading…</string>
     <string name="game_board_label">Go board</string>
     <string name="open_on_ogs">Open on OGS</string>
+    <string name="download_sgf">Download SGF</string>
+    <string name="sgf_saved">Saved %1$s to Downloads</string>
+    <string name="sgf_refused">OGS wouldn’t send this game’s SGF.</string>
+    <string name="sgf_failed">Couldn’t download the SGF. Check the connection and try again.</string>
     <string name="first_move">First move</string>
     <string name="previous_move">Previous move</string>
     <string name="next_move">Next move</string>

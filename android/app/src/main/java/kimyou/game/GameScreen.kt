@@ -46,6 +46,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -59,6 +61,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +76,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -105,12 +109,16 @@ import kimyou.design.Stone
 import kimyou.design.Unfold
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** What the game screen can ask for. */
 interface GameActions {
     fun send(intent: GameIntent)
 
     fun openOnOgs()
+
+    /** Saves the game's SGF, as OGS sends it, to Downloads. */
+    suspend fun downloadSgf(): SgfDownload
 
     fun back()
 }
@@ -147,11 +155,15 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     val chat = loaded?.chat
     BackHandler(enabled = chat?.open == true) { actions.send(GameIntent.CloseChat) }
 
+    val snackbar = remember { SnackbarHostState() }
+    val downloadSgf = rememberSgfDownload(actions, snackbar)
+
     // The bar fills once the game scrolls under it, on screens too short to show it all.
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     Box(Modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+            snackbarHost = { SnackbarHost(snackbar) },
             topBar = {
                 Column(Modifier.onGloballyPositioned { topBarBottom = it.boundsInRoot().bottom }) {
                     TopAppBar(
@@ -170,17 +182,13 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
                         },
                         actions = {
                             chat?.let { ChatButton(it, actions::send) }
-                            if (view?.result != null) {
-                                // A finished game has nothing else for the menu, so its one item is a button.
-                                IconButton(onClick = actions::openOnOgs) {
-                                    Icon(
-                                        painterResource(R.drawable.ic_open_in_new),
-                                        contentDescription = stringResource(R.string.open_on_ogs)
-                                    )
-                                }
-                            } else {
-                                OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
-                            }
+                            // Only a finished game's SGF can be downloaded: one in play is still changing.
+                            OverflowMenu(
+                                menuActions,
+                                press,
+                                onOpenOnOgs = actions::openOnOgs,
+                                onDownloadSgf = downloadSgf.takeIf { view?.result != null }
+                            )
                         },
                         scrollBehavior = scroll
                     )
@@ -537,7 +545,12 @@ private fun ActionButtons(buttons: List<ActionButton>, press: (ActionButton) -> 
 private val MENU_ACTIONS = setOf(GameAction.PASS, GameAction.RESIGN)
 
 @Composable
-private fun OverflowMenu(menuActions: List<ActionButton>, press: (ActionButton) -> Unit, onOpenOnOgs: () -> Unit) {
+private fun OverflowMenu(
+    menuActions: List<ActionButton>,
+    press: (ActionButton) -> Unit,
+    onOpenOnOgs: () -> Unit,
+    onDownloadSgf: (() -> Unit)?
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { open = true }) {
@@ -552,6 +565,16 @@ private fun OverflowMenu(menuActions: List<ActionButton>, press: (ActionButton) 
                     onOpenOnOgs()
                 }
             )
+            onDownloadSgf?.let { download ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.download_sgf)) },
+                    leadingIcon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        download()
+                    }
+                )
+            }
             menuActions.forEach { button ->
                 DropdownMenuItem(
                     text = {
@@ -586,3 +609,32 @@ private fun DrawScope.drawTurnWash(reach: Float, wash: Color, shape: Shape) {
 
 /** How far the wash reaches before it is at full strength, as a share of the row. */
 private const val WASH_FADE_REACH = 0.3f
+
+/** Downloads the game's SGF, then says in a snackbar how it went. */
+@Composable
+private fun rememberSgfDownload(actions: GameActions, snackbar: SnackbarHostState): () -> Unit {
+    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    return {
+        scope.launch {
+            val message = when (val result = actions.downloadSgf()) {
+                is SgfDownload.Saved -> resources.getString(R.string.sgf_saved, result.name)
+                SgfDownload.Refused -> resources.getString(R.string.sgf_refused)
+                SgfDownload.Failed -> resources.getString(R.string.sgf_failed)
+            }
+            snackbar.showSnackbar(message)
+        }
+    }
+}
+
+/** How downloading a game's SGF went. */
+sealed interface SgfDownload {
+    /** Saved to Downloads, under [name]. */
+    data class Saved(val name: String) : SgfDownload
+
+    /** OGS wouldn't send it. */
+    data object Refused : SgfDownload
+
+    /** OGS couldn't be reached, or the file couldn't be written. */
+    data object Failed : SgfDownload
+}

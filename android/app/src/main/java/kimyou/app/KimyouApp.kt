@@ -27,6 +27,7 @@ import kimyou.design.ThemeChoice
 import kimyou.design.isDark
 import kimyou.game.GameActions
 import kimyou.game.GameScreen
+import kimyou.game.SgfDownload
 import kimyou.games.GamesActions
 import kimyou.games.GamesScreen
 import kimyou.games.PastGamesActions
@@ -47,6 +48,8 @@ interface PlatformActions {
     fun openNotificationSettings()
 
     fun openGameOnOgs(gameId: Long)
+
+    suspend fun downloadSgf(gameId: Long): SgfDownload
 }
 
 /**
@@ -138,6 +141,8 @@ private fun Game(app: AppController, platform: PlatformActions, gameId: Long) {
             override fun send(intent: GameIntent) = app.core.send(intent)
 
             override fun openOnOgs() = platform.openGameOnOgs(gameId)
+
+            override suspend fun downloadSgf() = platform.downloadSgf(gameId)
 
             override fun back() = app.back()
         }
