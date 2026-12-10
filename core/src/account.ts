@@ -5,6 +5,8 @@
 import { signIn, SignInError } from './ogs/connection.ts';
 import type { Me, Session } from './ogs/connection.ts';
 import type { Platform } from './platform.ts';
+import { reviewsFor } from './reviews.ts';
+import type { ReviewStore } from './reviews.ts';
 import { forgetLastMe, loadLastMe, saveLastMe, savedFor } from './saved.ts';
 import type { Saved } from './saved.ts';
 
@@ -21,6 +23,10 @@ export interface Account {
   lastMe(): Me | null;
   /** The saved data of whoever signed in last; null if no one has. */
   saved(): Saved | null;
+  /** The reviews of whoever signed in last, which signing out keeps; null if no one has signed in. */
+  reviews(): ReviewStore | null;
+  /** Where OGS is (Platform.ogsServer). */
+  server(): string;
   /** Whether the device has a network, as the host last said; true until it says otherwise. */
   online(): boolean;
   /** The host says the network went, or came back. */
@@ -90,6 +96,11 @@ export function createAccount(platform: Platform, connect: SignIn = signIn, now:
       }
       return saved.store;
     },
+    reviews() {
+      const me = lastMe();
+      return me ? reviewsFor(platform, me.id) : null;
+    },
+    server: () => platform.ogsServer(),
     online: () => isOnline,
     setOnline(online) {
       if (online === isOnline) {

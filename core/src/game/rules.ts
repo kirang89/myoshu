@@ -2,9 +2,9 @@
 // group, the territory while scoring. Goban's game functions do the work. They are pure and don't
 // touch the DOM, so this runs anywhere. OGS remains the authority on legality; checking here only
 // lets the app say "ko" or "occupied" at once instead of waiting for the server to refuse.
-import { markGroup, newGame, pass, play, resumePlay } from '@kiranpg/goban';
-import type { Game, Result } from '@kiranpg/goban';
-import { samePoint } from './game-record.ts';
+import { labelPoint, markGroup, markPoint, newGame, pass, play, resumePlay, setMode } from '@kiranpg/goban';
+import type { Game, Result, Shape } from '@kiranpg/goban';
+import { opponentOf, samePoint } from './game-record.ts';
 import type { Color, GameRecord, Move, Point, Stone } from './game-record.ts';
 
 /** The board as it stands after every move of a record. */
@@ -75,11 +75,20 @@ export function groupAt(record: GameRecord, point: Point): ReadonlyArray<Point> 
   return group;
 }
 
+/** A mark for Goban to draw on a point: a shape, or text (a letter, a number, a variation's move number). */
+export interface BoardMark {
+  readonly x: number;
+  readonly y: number;
+  readonly kind: 'triangle' | 'square' | 'circle' | 'cross' | 'label';
+  /** A label's text; '' for shapes. */
+  readonly text: string;
+}
+
 /**
  * The record as a Goban game value, for a renderer that draws with Goban: the moves, then the
- * preview if any, then dead stones marked while scoring.
+ * preview if any, then dead stones marked while scoring, then the marks to draw on the board.
  */
-export function gobanGameOf(record: GameRecord, preview: Point | null): Game {
+export function gobanGameOf(record: GameRecord, preview: Point | null, marks: ReadonlyArray<BoardMark> = []): Game {
   let game = replay(record);
   if (preview) {
     game = mustSucceed(play(turnTo(game, record.nextColor), preview), 'preview');
@@ -92,7 +101,41 @@ export function gobanGameOf(record: GameRecord, preview: Point | null): Game {
       }
     }
   }
+  if (marks.length > 0) {
+    // Goban keeps marks in review mode only. It's only drawn: the board never plays in it.
+    game = mustSucceed(setMode(game, 'review'), 'show marks');
+    for (const mark of marks) {
+      const point = { x: mark.x, y: mark.y };
+      game = mustSucceed(mark.kind === 'label' ? labelPoint(game, point, mark.text) : markPoint(game, point, mark.kind satisfies Shape), 'mark a point');
+    }
+  }
   return game;
+}
+
+/**
+ * The record with one more move, for trying moves out in a finished game's review: a record in
+ * play that goes on from this one, or why the move can't be played there. The game's result and
+ * scoring don't carry over. Replayed from this record's position, so a line of tried moves costs
+ * a move each, not a whole game each.
+ */
+export function withPlayed(record: GameRecord, move: Move): { readonly ok: true; readonly record: GameRecord } | { readonly ok: false; readonly reason: string } {
+  const before = replay(record);
+  const playing = before.phase === 'scoring' ? mustSucceed(resumePlay(before), 'resume play') : before;
+  const ready = turnTo(playing, move.color);
+  const result = move.point ? play(ready, move.point) : pass(ready);
+  if (!result.ok) {
+    return { ok: false, reason: result.error.message };
+  }
+  const next: GameRecord = {
+    ...record,
+    moves: [...record.moves, move],
+    phase: 'playing',
+    deadStones: [],
+    result: null,
+    nextColor: opponentOf(move.color),
+  };
+  replayed.set(next, matchPhase(result.game, next));
+  return { ok: true, record: next };
 }
 
 // Records never change, so each is replayed once.

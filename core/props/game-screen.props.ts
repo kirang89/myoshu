@@ -71,7 +71,13 @@ function checkView(view: GameView): void {
   assert.equal(navigation === null, record === null, 'navigation exactly when there is a game');
   if (navigation && record) {
     assert.ok(navigation.shown >= 0 && navigation.shown <= navigation.latest, 'the shown move is in the game');
-    assert.equal(record.moves.length - record.setupMoves, navigation.shown, 'the record is cut at the shown move');
+    if (view.review) {
+      // A finished game's taps try moves: a variation goes on from the shown move of the game.
+      assert.ok(record.moves.length - record.setupMoves >= navigation.shown, 'a variation goes on from the shown move');
+      assert.equal(preview, null, 'no preview in a review');
+    } else {
+      assert.equal(record.moves.length - record.setupMoves, navigation.shown, 'the record is cut at the shown move');
+    }
     if (navigation.shown < navigation.latest) {
       assert.equal(preview, null, 'no preview on an earlier move');
     }

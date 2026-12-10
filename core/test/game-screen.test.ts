@@ -82,7 +82,7 @@ test('resigning finishes the game, and the result says who won', async () => {
   screen.close();
 });
 
-test('a finished game is for review: a slider, captures and the winner at each move, and taps do nothing', async () => {
+test('a finished game is for review: a slider, captures and the winner at each move, and taps send nothing', async () => {
   // Black captures White's corner stone with its third move.
   const moves = [
     { color: 'black', point: { x: 1, y: 0 } },
@@ -103,9 +103,11 @@ test('a finished game is for review: a slider, captures and the winner at each m
   assert.equal(view().players.black.captures, '', 'not captured yet at move 2');
   assert.equal(view().result?.text, 'Won by resignation', 'the result stays while looking back');
 
+  // A tap tries a move in the review (review.test.ts); nothing goes to OGS.
   screen.dispatch({ type: 'tap', point: { x: 4, y: 4 } });
   assert.equal(view().message, '');
   assert.equal(view().board?.preview, null);
+  assert.equal(view().review?.label, '2 + 1');
   assert.equal(server.record().moves.length, 3);
   screen.close();
 });

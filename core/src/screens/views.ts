@@ -5,7 +5,8 @@
 // Renderers decide nothing about the game: what's legal, what a tap means while scoring, which
 // buttons exist, what they say and what they ask before acting all come from the screen.
 import type { Color, GameRecord, Point, Stone } from '../game/game-record.ts';
-import type { Position } from '../game/rules.ts';
+import type { MarkKind, Rating } from '../game/review.ts';
+import type { BoardMark, Position } from '../game/rules.ts';
 
 export interface Screen<View, Intent> {
   /** Calls the listener with the current view at once, then with every new one. Returns a function that stops it. */
@@ -143,6 +144,165 @@ export interface GameView {
   readonly result: GameResultLine | null;
   /** The players' chat, in a game of mine that has loaded; null when watching. */
   readonly chat: GameChat | null;
+  /** A finished game's review, which it opens in; null while the game is on, or not loaded. */
+  readonly review: ReviewView | null;
+}
+
+/**
+ * A finished game, opened for review: a move tree with the game as its trunk, moves tried from
+ * any position as variations, and notes, ratings and marks on any move. It's kept on this phone.
+ * The navigation's slider follows the game: in a variation it shows the move the variation left from.
+ */
+export interface ReviewView {
+  /** The toolbar's label: "Move 40", or in a variation "40 + 2" (two moves on from move 40). */
+  readonly label: string;
+  /** Under it: "of 98", or "variation". */
+  readonly sublabel: string;
+  /** What a screen reader says for it: "Move 40 of 98", "Variation from move 40, move 2". */
+  readonly spoken: string;
+  /** ‹ and « can go back (not at the start), › and » forward (not at the end of the line). */
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+  /** At a branch, or inside a variation: the lines from the branching move, to switch between (switch-line). */
+  readonly lines: LineSwitcher | null;
+  /** Inside a variation when there's no switcher: where it left the game, and a way back (leave-variation). */
+  readonly variation: VariationChip | null;
+  /** While the review is empty and the context row has nothing else: what tapping and holding do; else ''. */
+  readonly hint: string;
+  readonly canUndo: boolean;
+  /** The review has a variation: offer the tree (open-tree). */
+  readonly hasTree: boolean;
+  /** The shown move's note and rating, for the note slot and the note sheet. */
+  readonly note: NoteView;
+  /** The ratings the note sheet offers, in order. */
+  readonly ratings: ReadonlyArray<RatingChoice>;
+  /** A dot above the slider at each of the game's moves with something on it. */
+  readonly markers: ReadonlyArray<SliderMarker>;
+  /** The game's moves with chat at them, for dots on the slider's track. */
+  readonly chatMoves: ReadonlyArray<number>;
+  /** A point was held (hold): the marks it can take, for a popup over it; null otherwise. */
+  readonly marking: MarkingView | null;
+  /** The whole tree, while it's open (open-tree); null while closed. */
+  readonly tree: TreeView | null;
+  /** Something to say briefly, such as why a move can't be tried; '' when there's nothing. Shown once per `noticeId`. */
+  readonly notice: string;
+  readonly noticeId: number;
+  /** For Download SGF: what "With your review" holds. */
+  readonly download: ReviewDownload;
+}
+
+export interface LineSwitcher {
+  /** The move the lines branch from: "Move 40", "40 + 2". */
+  readonly from: string;
+  readonly lines: ReadonlyArray<LineChoice>;
+}
+
+export interface LineChoice {
+  /** "A", "B"… as on the board. */
+  readonly letter: string;
+  /** "Game" for the game's own move, else the point: "F3"; "Pass" for a pass. */
+  readonly label: string;
+  /** Who plays the line's first move, for the letter's stone. */
+  readonly color: Color;
+  /** The line shown: the one › takes at the branch itself, else the one the shown move is on. */
+  readonly selected: boolean;
+}
+
+export interface VariationChip {
+  /** "From move 40 · 2/4" */
+  readonly text: string;
+  /** "Variation from move 40. Back to the game" */
+  readonly spoken: string;
+}
+
+export interface NoteView {
+  readonly text: string;
+  readonly rating: RatingChoice | null;
+  /** The sheet's title: "Note on move 40", "Note on variation 40 + 2". */
+  readonly title: string;
+  /** For the empty slot: "Add a note or rating". */
+  readonly add: string;
+  /** For the sheet's empty field. */
+  readonly placeholder: string;
+}
+
+export interface RatingChoice {
+  readonly rating: Rating;
+  /** "!", "?", "!?", "?!" */
+  readonly glyph: string;
+  /** "Good move", "Bad move", "Interesting", "Doubtful" */
+  readonly label: string;
+}
+
+export interface SliderMarker {
+  readonly move: number;
+  /** What's there: "2 variations, a note", for the slider's value bubble. */
+  readonly summary: string;
+  /** "Move 40: 2 variations, a note", for a tooltip when the dot is tapped. */
+  readonly tooltip: string;
+  /** The board shows this move, or a variation from it. */
+  readonly shown: boolean;
+}
+
+export interface MarkingView {
+  readonly point: Point;
+  readonly options: ReadonlyArray<MarkOption>;
+  /** The point has a mark: offer to take it off (mark with kind null). */
+  readonly canRemove: boolean;
+}
+
+export interface MarkOption {
+  readonly kind: MarkKind;
+  /** "Triangle", "Letter"…, for screen readers. */
+  readonly label: string;
+  /** The point has this kind of mark now. */
+  readonly on: boolean;
+}
+
+/**
+ * The review as a vertical tree: a row per move from the start (row 0) down, the game in column 0,
+ * each variation in a column to the right. Every node of the review is in it.
+ */
+export interface TreeView {
+  readonly title: string;
+  /** "3 variations · you’re at 40 + 2" */
+  readonly subtitle: string;
+  readonly rows: number;
+  readonly columns: number;
+  readonly nodes: ReadonlyArray<TreeNode>;
+}
+
+export interface TreeNode {
+  readonly id: number;
+  readonly row: number;
+  readonly column: number;
+  /** The node above it in the tree; null for the start. */
+  readonly parent: number | null;
+  /** Who played it; null for the start. */
+  readonly color: Color | null;
+  /** A tried move's number from where its variation left the game, as on the board: "2"; '' for the game's moves. */
+  readonly number: string;
+  /** "Start", "Move 40", "40 + 2" */
+  readonly label: string;
+  /** One of the game's own moves (its row is a tap target too). */
+  readonly trunk: boolean;
+  readonly hasNote: boolean;
+  /** "!?" and so on, or ''. */
+  readonly rating: string;
+  readonly hasMarks: boolean;
+  /** The board shows this move. */
+  readonly current: boolean;
+  /** On the way from the start to the shown move. */
+  readonly onPath: boolean;
+}
+
+export interface ReviewDownload {
+  /** Anything added: "With your review" can be chosen. */
+  readonly enabled: boolean;
+  /** "2 variations, 3 notes, 1 mark", or "Nothing added yet". */
+  readonly summary: string;
+  /** The file name: "<id>-<moves>-<white>-<black>-review.sgf". */
+  readonly fileName: string;
 }
 
 /**
@@ -212,6 +372,17 @@ export interface PlayerLine {
 /** The position to draw: the stones, plus the stone being previewed before it is submitted. */
 export interface BoardView extends Position {
   readonly preview: Stone | null;
+  /** In a review: the shown move's marks, and the numbers of the moves tried in a variation. */
+  readonly marks: ReadonlyArray<BoardMark>;
+  /** In a review, at a branch: where the lines go next, as faint lettered stones. */
+  readonly next: ReadonlyArray<NextMove>;
+}
+
+/** A way the line can go from the shown move, drawn as a faint stone with its letter. */
+export interface NextMove extends Stone {
+  readonly letter: string;
+  /** The line › takes: ringed. */
+  readonly main: boolean;
 }
 
 export type GameAction = 'submit' | 'cancel' | 'pass' | 'resign' | 'accept-score' | 'resume-play';
@@ -242,7 +413,29 @@ export type GameIntent =
   | { readonly type: 'open-chat' }
   | { readonly type: 'close-chat' }
   /** Says this in the chat, about the move the board shows. */
-  | { readonly type: 'send-chat'; readonly text: string };
+  | { readonly type: 'send-chat'; readonly text: string }
+  // In a review (a finished game):
+  /** A point held down: offers marks for it (marking). */
+  | { readonly type: 'hold'; readonly point: Point }
+  /** Puts a mark on the point of the shown move, or takes it off (null); closes the marks popup. */
+  | { readonly type: 'mark'; readonly point: Point; readonly kind: MarkKind | null }
+  /** Closes the marks popup without a change. */
+  | { readonly type: 'close-marks' }
+  /** Moves along the shown line: ±1, ±10. Forward follows the line's first moves; back, the way it came. */
+  | { readonly type: 'step'; readonly by: number }
+  /** Shows a move of the review, by its tree id. */
+  | { readonly type: 'show-node'; readonly node: number }
+  /** Switches to another line of the switcher, the same number of moves in (or to that line's end). */
+  | { readonly type: 'switch-line'; readonly line: number }
+  /** Back to the game, at the move the variation left from. */
+  | { readonly type: 'leave-variation' }
+  /** Sets the shown move's note and rating; an empty note and null take them off. */
+  | { readonly type: 'save-note'; readonly text: string; readonly rating: Rating | null }
+  /** Deletes a tried move and every move after it. */
+  | { readonly type: 'delete-node'; readonly node: number }
+  | { readonly type: 'undo' }
+  | { readonly type: 'open-tree' }
+  | { readonly type: 'close-tree' };
 
 // ─── New game: open challenges to accept ────────────────────────────────────────────────────────
 

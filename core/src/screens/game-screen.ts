@@ -4,7 +4,8 @@
 // position when the person steps back through the game. The players' chat comes with it: each
 // message about the move the board showed when it was sent, and counted as new until the chat is
 // opened. The record and chat are saved as they come, so the game shows at once next time, and
-// offline; until OGS sends it again, it can only be looked through.
+// offline; until OGS sends it again, it can only be looked through. A finished game opens in
+// review (review-session.ts): its moves are a tree to try moves in and annotate, kept on the phone.
 import type { Account } from '../account.ts';
 import { withMessage } from '../game/chat.ts';
 import type { ChatMessage } from '../game/chat.ts';
@@ -16,9 +17,14 @@ import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../ga
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
 import { offlineNote } from './offline.ts';
 import { dateText, isCancelled, resultLine } from './results.ts';
+import { openReview } from './review-session.ts';
+import type { ReviewSession } from './review-session.ts';
 import type { ActionButton, BoardView, ChatLine, ChatMove, GameChat, GameIntent, GameResultLine, GameView, PlayerLine, Screen } from './views.ts';
 
-export type GameScreen = Screen<GameView, GameIntent>;
+export interface GameScreen extends Screen<GameView, GameIntent> {
+  /** A finished game's review as an SGF file: the game, its chat, and every variation, note, rating and mark. Null before the game has finished. */
+  reviewSgf(): string | null;
+}
 
 export interface GameScreenOptions {
   /** Server time in ms. Defaults to the connection's measure of it. */
@@ -72,10 +78,22 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   /** When the newest message read was said; my opponent's messages after it are new. */
   let chatRead = 0;
   let chatOpen = false;
+  /** The review, once the game has finished. */
+  let review: ReviewSession | null = null;
+
+  /** Opens the review once the game has finished; keeps it when OGS sends the same game again. */
+  function reviewIfFinished(current: GameRecord | null): void {
+    if (current?.phase !== 'finished') {
+      review = null;
+    } else if (!review?.receive(current)) {
+      review = openReview(current, account.reviews());
+    }
+  }
 
   const kept = account.saved()?.readGame(gameId);
   if (kept && !problemWith(kept.value.record)) {
     record = kept.value.record;
+    reviewIfFinished(record);
     clock = kept.value.clock;
     chat = kept.value.chat ?? [];
     chatRead = kept.value.chatRead ?? 0;
@@ -135,11 +153,13 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         preview = null;
         notice = problemWith(update.record);
         record = notice ? null : update.record;
+        reviewIfFinished(record);
         fromSaved = false;
         save();
         break;
       case 'unsupported':
         record = null;
+        review = null;
         notice = update.reason;
         break;
       case 'clock':
@@ -182,6 +202,10 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     if (!record) {
       return;
     }
+    if (review?.dispatch(intent)) {
+      emit();
+      return;
+    }
     const mine = myColor();
     if (intent.type === 'show-move') {
       showMove(record, intent.move);
@@ -192,7 +216,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     } else if (intent.type === 'send-chat') {
       const text = intent.text.trim();
       if (text && canChat()) {
-        channel?.chat(text, shownMove ?? moveNumber(record));
+        channel?.chat(text, shownGameMove(record));
       }
     } else if (!isLive() || !channel) {
       if (intent.type === 'tap' && record.phase !== 'finished' && mine) {
@@ -275,8 +299,8 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       players: { black: playerLine('black', board), white: playerLine('white', board) },
       myColor: mine,
       board,
-      record: record ? shownRecord(record) : null,
-      navigation: record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record), slider: finished } : null,
+      record: review ? review.shownRecord() : record ? shownRecord(record) : null,
+      navigation: review ? review.navigation() : record ? { shown: shownMove ?? moveNumber(record), latest: moveNumber(record), slider: finished } : null,
       message: notice || defaultMessage(),
       // A finished game is all there: nothing to say about where it came from.
       offline:
@@ -284,7 +308,13 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       actions: actionsFor(mine),
       result: resultOf(mine),
       chat: chatOf(mine),
+      review: review?.view(chat) ?? null,
     };
+  }
+
+  /** The game's move the board shows, or a variation leaves from. */
+  function shownGameMove(current: GameRecord): number {
+    return review ? review.navigation().shown : (shownMove ?? moveNumber(current));
   }
 
   function chatOf(mine: Color | null): GameChat | null {
@@ -293,7 +323,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     }
     const myId = me.id;
     const opponent = record.players[opponentOf(mine)].name;
-    const shownNow = shownMove ?? moveNumber(record);
+    const shownNow = shownGameMove(record);
     // Consecutive messages about the same move go under one heading; the date only when it changes.
     const moves: Array<ChatMove & { messages: Array<ChatLine> }> = [];
     let lastDate = '';
@@ -320,7 +350,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       title: `Chat with ${opponent}`,
       moves,
       empty: chat.length > 0 ? '' : 'No messages yet.',
-      about: shownMove === null ? '' : shownMove === 0 ? 'About the empty board' : `About move ${shownMove}`,
+      about: shownNow === moveNumber(record) ? '' : shownNow === 0 ? 'About the empty board' : `About move ${shownNow}`,
       canSend: canChat(),
       placeholder,
     };
@@ -343,7 +373,10 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     if (!record) {
       return null;
     }
-    return { ...positionOf(shownRecord(record), preview), preview: preview ? { ...preview, color: record.nextColor } : null };
+    if (review) {
+      return review.board();
+    }
+    return { ...positionOf(shownRecord(record), preview), preview: preview ? { ...preview, color: record.nextColor } : null, marks: [], next: [] };
   }
 
   /** How the game ended, from my side; null until it has. */
@@ -437,6 +470,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
       return () => listeners.delete(listener);
     },
     dispatch,
+    reviewSgf: () => review?.sgf(chat, account.server()) ?? null,
     close() {
       closed = true;
       clearInterval(ticker);

@@ -1,0 +1,126 @@
+// A finished game and its review as an SGF file, written on the phone: the game's headers and
+// moves, the players' chat as comments (as OGS's own SGF has it), and the review's variations,
+// notes (C), ratings (TE, BM, IT, DO) and marks (TR, SQ, CR, MA, LB).
+import type { ChatMessage } from './chat.ts';
+import type { GameRecord, Move, Point } from './game-record.ts';
+import { childrenOf, nodeOf } from './review.ts';
+import type { Rating, Review, ReviewNode } from './review.ts';
+
+const RATING_PROPERTIES: Readonly<Record<Rating, string>> = { good: 'TE[1]', bad: 'BM[1]', interesting: 'IT[]', doubtful: 'DO[]' };
+
+const MARK_PROPERTIES = { triangle: 'TR', square: 'SQ', circle: 'CR', cross: 'MA' } as const;
+
+/**
+ * The game as an SGF file, with the review in it. `server` is OGS's address, for the place (PC)
+ * header OGS writes too.
+ */
+export function reviewSgf(record: GameRecord, review: Review, chat: ReadonlyArray<ChatMessage>, server: string): string {
+  const said = new Map<number, Array<string>>();
+  for (const message of chat) {
+    const name = message.playerId === record.players.black.id ? record.players.black.name : message.playerId === record.players.white.id ? record.players.white.name : message.name;
+    said.set(message.move, [...(said.get(message.move) ?? []), `${name}: ${message.text}`]);
+  }
+  const out: Array<string> = [`(;${headers(record, server)}${nodeProperties(nodeOf(review, 0), said)}`];
+  // Depth first, the first child's line inline and the others as variations, as SGF nests them.
+  const walk = (start: ReviewNode): void => {
+    let node = start;
+    for (;;) {
+      const children = childrenOf(review, node);
+      if (children.length === 1 && children[0]) {
+        node = children[0];
+        out.push(`\n;${nodeProperties(node, said)}`);
+        continue;
+      }
+      for (const child of children) {
+        out.push(`\n(;${nodeProperties(child, said)}`);
+        walk(child);
+        out.push(')');
+      }
+      return;
+    }
+  };
+  walk(nodeOf(review, 0));
+  out.push(')\n');
+  return out.join('');
+}
+
+/** The name to save the review's SGF under, after OGS's own: "<id>-<moves>-<white>-<black>-review.sgf". */
+export function reviewSgfName(record: GameRecord): string {
+  const name = `${record.id}-${record.moves.length - record.setupMoves}-${record.players.white.name}-${record.players.black.name}-review.sgf`;
+  // No folders in a file name.
+  return name.replaceAll(/[/\\]/g, '_');
+}
+
+function headers(record: GameRecord, server: string): string {
+  const setup = record.moves.slice(0, record.setupMoves);
+  const ended = record.result?.ended;
+  return [
+    'FF[4]',
+    'CA[UTF-8]',
+    'GM[1]',
+    `SZ[${record.size}]`,
+    record.name ? `GN[${text(record.name)}]` : '',
+    ended ? `DT[${new Date(ended).toISOString().slice(0, 10)}]` : '',
+    `PC[${text(`OGS: ${server}/game/${record.id}`)}]`,
+    `PB[${text(record.players.black.name)}]`,
+    `PW[${text(record.players.white.name)}]`,
+    `KM[${record.komi}]`,
+    `RU[${record.scoring === 'territory' ? 'Japanese' : 'Chinese'}]`,
+    resultOf(record),
+    setup.some(move => move.color === 'black' && move.point) ? `HA[${setup.filter(move => move.color === 'black').length}]` : '',
+    stones('AB', setup.filter(move => move.color === 'black')),
+    stones('AW', setup.filter(move => move.color === 'white')),
+  ].join('');
+}
+
+/** RE, as OGS writes it: B+R, W+T, B+3.5; nothing for a game with no winner. */
+function resultOf(record: GameRecord): string {
+  const result = record.result;
+  if (!result?.winner) {
+    return '';
+  }
+  const how = result.reason === 'Resignation' ? 'R' : result.reason === 'Timeout' ? 'T' : /^[\d.]+/.exec(result.reason)?.[0];
+  return `RE[${result.winner === 'black' ? 'B' : 'W'}+${how ?? ''}]`;
+}
+
+function stones(property: string, moves: ReadonlyArray<Move>): string {
+  const points = moves.flatMap(move => (move.point ? [`[${pointText(move.point)}]`] : []));
+  return points.length > 0 ? `${property}${points.join('')}` : '';
+}
+
+function nodeProperties(node: ReviewNode, said: ReadonlyMap<number, ReadonlyArray<string>>): string {
+  const parts: Array<string> = [];
+  if (node.move) {
+    parts.push(`${node.move.color === 'black' ? 'B' : 'W'}[${node.move.point ? pointText(node.move.point) : ''}]`);
+  }
+  // The chat belongs to the game's own moves; a note comes first, then the chat under a line.
+  const chat = node.trunk ? (said.get(node.depth) ?? []) : [];
+  const comment = [node.note, chat.length > 0 ? `${node.note ? '-- chat --\n' : ''}${chat.join('\n')}` : ''].filter(Boolean).join('\n\n');
+  if (comment) {
+    parts.push(`C[${text(comment)}]`);
+  }
+  if (node.rating) {
+    parts.push(RATING_PROPERTIES[node.rating]);
+  }
+  for (const [kind, property] of Object.entries(MARK_PROPERTIES)) {
+    const points = node.marks.filter(mark => mark.kind === kind).map(mark => `[${pointText(mark)}]`);
+    if (points.length > 0) {
+      parts.push(`${property}${points.join('')}`);
+    }
+  }
+  const labels = node.marks.filter(mark => mark.kind === 'letter' || mark.kind === 'number').map(mark => `[${pointText(mark)}:${text(mark.text)}]`);
+  if (labels.length > 0) {
+    parts.push(`LB${labels.join('')}`);
+  }
+  return parts.join('');
+}
+
+/** SGF's point: two letters, column then row, from 'a' at the top left. */
+function pointText(point: Point): string {
+  return String.fromCodePoint(97 + point.x) + String.fromCodePoint(97 + point.y);
+}
+
+/** SGF text: a backslash and a closing bracket are escaped. */
+function text(value: string): string {
+  return value.replaceAll('\\', String.raw`\\`).replaceAll(']', String.raw`\]`);
+}

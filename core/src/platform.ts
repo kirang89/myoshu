@@ -18,9 +18,11 @@ export interface Platform {
    */
   ogsServer(): string;
   /**
-   * Text the core keeps between runs, such as the profile it last fetched, so a screen can show
-   * it at once and check OGS behind it. Null for a key never saved. Losing it costs only a
-   * request: it's a cache, not a record.
+   * Text the core keeps between runs. Null for a key never saved. Most of it is a cache, such as
+   * the profile it last fetched, so a screen can show it at once and check OGS behind it: losing
+   * that costs only a request, and signing out clears it (saved.ts). Reviews of finished games
+   * (reviews.ts) are records, kept under keys of their own that signing out leaves alone: the
+   * host must keep this storage across sign-outs, and clear it only with the app's data.
    */
   loadStored(key: string): string | null;
   saveStored(key: string, text: string): void;
