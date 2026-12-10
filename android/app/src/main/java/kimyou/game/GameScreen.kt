@@ -2,6 +2,7 @@ package kimyou.game
 
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -55,6 +56,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,6 +71,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -137,66 +141,89 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
     // The title comes with the game; while it loads, the skeleton says what's happening.
     val titleAlpha = if (unavailable != null) 1f else reveal
 
+    // Where the top bar and the board end, in root pixels: the chat sheet reaches up to them.
+    var topBarBottom by remember { mutableFloatStateOf(0f) }
+    var boardBottom by remember { mutableStateOf<Float?>(null) }
+    val chat = loaded?.chat
+    BackHandler(enabled = chat?.open == true) { actions.send(GameIntent.CloseChat) }
+
     // The bar fills once the game scrolls under it, on screens too short to show it all.
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Text(
-                            title(gameId, view),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.graphicsLayer { alpha = titleAlpha }
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = actions::back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                        }
-                    },
-                    actions = {
-                        if (view?.result != null) {
-                            // A finished game has nothing else for the menu, so its one item is a button.
-                            IconButton(onClick = actions::openOnOgs) {
-                                Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = stringResource(R.string.open_on_ogs))
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+            topBar = {
+                Column(Modifier.onGloballyPositioned { topBarBottom = it.boundsInRoot().bottom }) {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                title(gameId, view),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.graphicsLayer { alpha = titleAlpha }
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = actions::back) {
+                                Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
                             }
-                        } else {
-                            OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
-                        }
-                    },
-                    scrollBehavior = scroll
-                )
-                OfflineLine(view?.offline.orEmpty())
-            }
-        }
-    ) { padding ->
-        Box(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (unavailable != null) {
-                Unavailable(unavailable, Modifier.fillMaxSize())
-            } else {
-                // The skeleton fades out over the first half of the game's fade in. The players and
-                // navigation have no background of their own, so left at full strength it would show
-                // through behind their text and then vanish at the end.
-                if (reveal < SKELETON_SHARE) {
-                    val alpha = 1f - reveal / SKELETON_SHARE
-                    GameSkeleton(boardAspect, loadingMessage.value, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
-                }
-                // Composed while still hidden: the board only draws once it's laid out. Never quite
-                // transparent: Android skips drawing a layer at alpha 0, and the WebView's first
-                // draw is slow enough to swallow the start of the fade.
-                if (loaded != null) {
-                    val alpha = reveal.coerceAtLeast(WAITING_ALPHA)
-                    Game(loaded, board, boardAspect, press, actions, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+                        },
+                        actions = {
+                            chat?.let { ChatButton(it, actions::send) }
+                            if (view?.result != null) {
+                                // A finished game has nothing else for the menu, so its one item is a button.
+                                IconButton(onClick = actions::openOnOgs) {
+                                    Icon(
+                                        painterResource(R.drawable.ic_open_in_new),
+                                        contentDescription = stringResource(R.string.open_on_ogs)
+                                    )
+                                }
+                            } else {
+                                OverflowMenu(menuActions, press, onOpenOnOgs = actions::openOnOgs)
+                            }
+                        },
+                        scrollBehavior = scroll
+                    )
+                    OfflineLine(view?.offline.orEmpty())
                 }
             }
+        ) { padding ->
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                if (unavailable != null) {
+                    Unavailable(unavailable, Modifier.fillMaxSize())
+                } else {
+                    // The skeleton fades out over the first half of the game's fade in. The players and
+                    // navigation have no background of their own, so left at full strength it would show
+                    // through behind their text and then vanish at the end.
+                    if (reveal < SKELETON_SHARE) {
+                        val alpha = 1f - reveal / SKELETON_SHARE
+                        GameSkeleton(boardAspect, loadingMessage.value, Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha })
+                    }
+                    // Composed while still hidden: the board only draws once it's laid out. Never quite
+                    // transparent: Android skips drawing a layer at alpha 0, and the WebView's first
+                    // draw is slow enough to swallow the start of the fade.
+                    if (loaded != null) {
+                        val alpha = reveal.coerceAtLeast(WAITING_ALPHA)
+                        Game(
+                            loaded,
+                            board,
+                            boardAspect,
+                            press,
+                            actions,
+                            Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha },
+                            onBoardPlaced = { boardBottom = it }
+                        )
+                    }
+                }
+            }
         }
+        // Over the whole screen, not inside the Scaffold's padding: the sheet goes down to the
+        // bottom edge, behind the navigation bar.
+        chat?.let { ChatSheet(it, boardBottom, topBarBottom, loaded.navigation?.latest, actions::send) }
     }
 
     confirming?.let { button ->
@@ -214,11 +241,19 @@ fun GameScreen(gameId: Long, view: GameView?, board: View, boardAspect: Float, b
 
 /** The loaded game: the board, with the players, navigation and buttons below it or beside it (GameLayout). */
 @Composable
-private fun Game(view: GameView, board: View, boardAspect: Float, press: (ActionButton) -> Unit, actions: GameActions, modifier: Modifier) {
+private fun Game(
+    view: GameView,
+    board: View,
+    boardAspect: Float,
+    press: (ActionButton) -> Unit,
+    actions: GameActions,
+    modifier: Modifier,
+    onBoardPlaced: (bottom: Float) -> Unit
+) {
     GameLayout(
         boardAspect,
         modifier,
-        board = { Board(board, it) },
+        board = { Board(board, it.onGloballyPositioned { placed -> onBoardPlaced(placed.boundsInRoot().bottom) }) },
         player = { top -> PlayerRow(view, top) }
     ) {
         view.navigation?.let { Navigation(it, onShow = { move -> actions.send(GameIntent.ShowMove(move)) }) }

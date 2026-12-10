@@ -63,6 +63,19 @@ export interface FakeGame {
   /** Each player's thinking time left at their last move, seconds (Fischer, correspondence). */
   thinking: { black: number; white: number };
   pausedForWeekend: boolean;
+  /** The players' chat, oldest first. */
+  chat: Array<FakeChatLine>;
+}
+
+/** A line of a game's chat between its players. */
+export interface FakeChatLine {
+  readonly id: string;
+  readonly playerId: number;
+  readonly text: string;
+  /** The move it was about. */
+  readonly move: number;
+  /** When it was said, ms. */
+  readonly date: number;
 }
 
 /** A correspondence Fischer clock: three days, a day a move, at most a week. */
@@ -93,6 +106,7 @@ export type WorldEvent =
   | { kind: 'removed'; game: FakeGame }
   | { kind: 'scored'; game: FakeGame }
   | { kind: 'activeGame'; game: FakeGame }
+  | { kind: 'chat'; game: FakeGame; line: FakeChatLine }
   | { kind: 'challengeAdded'; challenge: FakeChallenge }
   | { kind: 'challengeGone'; challengeId: number; started: boolean };
 
@@ -147,6 +161,8 @@ export interface World {
   /** A move by `playerId`: a point, or null to pass. Returns why it was refused, or null. */
   move(gameId: number, playerId: number, point: { x: number; y: number } | null): string | null;
   resign(gameId: number, playerId: number): string | null;
+  /** `playerId` says this in a game's chat, about `move`. Returns why it was refused, or null. */
+  say(gameId: number, playerId: number, text: string, move: number): string | null;
   setRemoved(gameId: number, playerId: number, stones: string, removed: boolean): string | null;
   acceptRemoved(gameId: number, playerId: number): string | null;
   rejectRemoved(gameId: number, playerId: number): string | null;
@@ -305,6 +321,7 @@ export function createWorld(options: WorldOptions = {}): World {
       lastMove: ended,
       thinking: { black: TIME.initial, white: TIME.initial },
       pausedForWeekend: false,
+      chat: [],
     };
     games.set(game.id, game);
     recordFinished(game);
@@ -334,6 +351,7 @@ export function createWorld(options: WorldOptions = {}): World {
       lastMove: now - Math.floor((0.2 + r() * 1.5) * DAY),
       thinking: { black: TIME.initial, white: TIME.initial },
       pausedForWeekend: false,
+      chat: [],
       ...extra,
     };
     games.set(game.id, game);
@@ -342,8 +360,8 @@ export function createWorld(options: WorldOptions = {}): World {
 
   const [hoshimi, tenuki, kurobune, seki, ko, gote] = opponents as [FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer, FakePlayer];
   // Move counts make it my move (even counts when I'm black) or theirs.
-  startGame(hoshimi, 19, 42, 'black');
-  startGame(tenuki, 13, 31, 'black');
+  const talkative = startGame(hoshimi, 19, 42, 'black');
+  const travelling = startGame(tenuki, 13, 31, 'black');
   startGame(kurobune, 9, 17, 'white');
   startGame(ko, 19, 57, 'black', { pausedForWeekend: true });
   startGame(gote, 9, 8, 'white');
@@ -351,6 +369,26 @@ export function createWorld(options: WorldOptions = {}): World {
   const scoring = startGame(seki, 9, 60, 'black');
   scoring.moves.push([-1, -1, 3_600_000], [-1, -1, 7_200_000]);
   scoring.phase = 'stone removal';
+
+  // ── Chat ──
+
+  let nextChatId = 1;
+  const addLine = (game: FakeGame, player: FakePlayer, text: string, move: number, date: number): FakeChatLine => {
+    const line = { id: `fake-chat-${nextChatId++}`, playerId: player.id, text, move, date };
+    game.chat.push(line);
+    return line;
+  };
+  // A conversation over a game, and a line waiting in another.
+  addLine(talkative, hoshimi, 'Hi! Have a good game 🙂', 0, talkative.started + 3_600_000);
+  addLine(talkative, me, 'You too, good luck!', 0, talkative.started + 7_200_000);
+  addLine(talkative, hoshimi, 'Didn’t expect the 3-3 so early', 12, talkative.started + 12 * DAY);
+  addLine(talkative, me, 'Trying something new this month', 13, talkative.started + 13 * DAY);
+  addLine(talkative, hoshimi, 'Ouch, I missed that cut', 38, now - DAY);
+  addLine(travelling, tenuki, 'Heads up: travelling this week, my moves may be slow', 30, now - 3 * 3_600_000);
+
+  /** What opponents say back to a message, in turn. */
+  const ANSWERS = ['Thanks!', 'Good point', 'Hmm, let me think about that', '🙂', 'Agreed, that was the turning point'];
+  let nextAnswer = 0;
 
   // ── Open challenges ──
 
@@ -484,6 +522,7 @@ export function createWorld(options: WorldOptions = {}): World {
       lastMove: Date.now(),
       thinking: { black: TIME.initial, white: TIME.initial },
       pausedForWeekend: false,
+      chat: [],
     };
     games.set(game.id, game);
     challenges.delete(challenge.id);
@@ -523,6 +562,28 @@ export function createWorld(options: WorldOptions = {}): World {
       }
       applyMove(game, point);
       reply(game);
+      return null;
+    },
+    say(gameId, playerId, text, move) {
+      const game = findGame(gameId, playerId);
+      if (typeof game === 'string') {
+        return game;
+      }
+      if (!text.trim()) {
+        return 'Nothing to say';
+      }
+      if (move < 0 || move > game.moves.length) {
+        return 'No such move';
+      }
+      const player = players.get(playerId) ?? me;
+      emit({ kind: 'chat', game, line: addLine(game, player, text, move, Date.now()) });
+      // The opponent answers me, about the latest move.
+      if (player.id === me.id) {
+        later(replyDelay, () => {
+          const answer = ANSWERS[nextAnswer++ % ANSWERS.length] ?? '🙂';
+          emit({ kind: 'chat', game, line: addLine(game, opponentOf(game, me), answer, game.moves.length, Date.now()) });
+        });
+      }
       return null;
     },
     resign(gameId, playerId) {

@@ -141,6 +141,45 @@ export interface GameView {
   readonly actions: ReadonlyArray<ActionButton>;
   /** Once the game is over: how it ended, for a banner under the navigation. */
   readonly result: GameResultLine | null;
+  /** The players' chat, in a game of mine that has loaded; null when watching. */
+  readonly chat: GameChat | null;
+}
+
+/**
+ * The players' chat: a button with how many messages are new, opening a sheet with the
+ * conversation, grouped by the move each message was said at, and a field to write in.
+ */
+export interface GameChat {
+  /** Messages from my opponent since the chat was last open, for a badge on the button. */
+  readonly unread: number;
+  /** The sheet is showing: opened with open-chat, closed with close-chat. */
+  readonly open: boolean;
+  /** "Chat with hoshimi" */
+  readonly title: string;
+  readonly moves: ReadonlyArray<ChatMove>;
+  /** What to say while there are no messages yet; '' once there are. */
+  readonly empty: string;
+  /** While the board shows an earlier move, what a new message will be about: "About move 23"; else ''. */
+  readonly about: string;
+  readonly canSend: boolean;
+  /** For the empty field: "Message hoshimi", or why nothing can be sent now. */
+  readonly placeholder: string;
+}
+
+/** The messages said at one move, under a heading that shows that move on the board (show-move). */
+export interface ChatMove {
+  readonly move: number;
+  /** "Move 38 · 3 Dec", "Before the first move · 1 Dec" */
+  readonly label: string;
+  /** The board shows this move. */
+  readonly shown: boolean;
+  readonly messages: ReadonlyArray<ChatLine>;
+}
+
+export interface ChatLine {
+  readonly id: string;
+  readonly text: string;
+  readonly mine: boolean;
 }
 
 export interface GameResultLine {
@@ -199,7 +238,11 @@ export type GameIntent =
   | { readonly type: 'tap'; readonly point: Point }
   | { readonly type: GameAction }
   /** Show the position after this many moves; the latest move number goes back to following the game. */
-  | { readonly type: 'show-move'; readonly move: number };
+  | { readonly type: 'show-move'; readonly move: number }
+  | { readonly type: 'open-chat' }
+  | { readonly type: 'close-chat' }
+  /** Says this in the chat, about the move the board shows. */
+  | { readonly type: 'send-chat'; readonly text: string };
 
 // ─── New game: open challenges to accept ────────────────────────────────────────────────────────
 

@@ -194,6 +194,37 @@ class CoreViewsTest {
     }
 
     @Test
+    fun `reads the chat, grouped by move, and its intents go out as the core reads them`() {
+        val chat = CoreJson.gameView(
+            JSONObject(
+                """
+                {"gameId": 9, "chat": {"unread": 2, "open": false, "title": "Chat with them", "empty": "",
+                  "about": "About move 12", "canSend": true, "placeholder": "Message them",
+                  "moves": [{"move": 12, "label": "Move 12 · 3 Dec", "shown": true,
+                             "messages": [{"id": "a", "text": "Hi", "mine": false}, {"id": "b", "text": "Hello", "mine": true}]}]}}
+                """
+            )
+        ).chat
+        assertEquals(
+            GameChat(
+                unread = 2,
+                open = false,
+                title = "Chat with them",
+                moves = listOf(ChatMove(12, "Move 12 · 3 Dec", true, listOf(ChatLine("a", "Hi", false), ChatLine("b", "Hello", true)))),
+                empty = "",
+                about = "About move 12",
+                canSend = true,
+                placeholder = "Message them"
+            ),
+            chat
+        )
+        assertNull(CoreJson.gameView(JSONObject("""{"gameId": 1, "chat": null}""")).chat)
+        assertJson("""{"type":"open-chat"}""", CoreJson.intent(GameIntent.OpenChat))
+        assertJson("""{"type":"close-chat"}""", CoreJson.intent(GameIntent.CloseChat))
+        assertJson("""{"type":"send-chat","text":"Good game"}""", CoreJson.intent(GameIntent.SendChat("Good game")))
+    }
+
+    @Test
     fun `a game in play has no result`() {
         assertNull(CoreJson.gameView(JSONObject("""{"gameId": 1, "result": null}""")).result)
     }

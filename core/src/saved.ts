@@ -2,6 +2,7 @@
 // games list, past games, open challenges, and the records of games opened (or recently finished).
 // It lives in the host's storage (Platform.loadStored), per OGS server and per player, so the fake
 // OGS and another account never see it. It's a cache, not a record: losing it costs requests.
+import type { ChatMessage } from './game/chat.ts';
 import type { GameClock } from './game/clock.ts';
 import type { GameRecord } from './game/game-record.ts';
 import type { Me } from './ogs/connection.ts';
@@ -19,10 +20,16 @@ export interface SavedValue<T> {
   readonly savedAt: number;
 }
 
-/** A game as last seen: its record and, for a game in play, its clock. */
+/**
+ * A game as last seen: its record and, for a game in play, its clock; and its chat, with when the
+ * newest message read was said. The chat is missing from games saved before there was one.
+ */
 export interface SavedGame {
   readonly record: GameRecord;
   readonly clock: GameClock | null;
+  readonly chat?: ReadonlyArray<ChatMessage>;
+  /** ms since the epoch; messages said after it are new. */
+  readonly chatRead?: number;
 }
 
 /** One player's saved data on one server. */

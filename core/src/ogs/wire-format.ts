@@ -3,6 +3,7 @@
 // outside src/ogs/ sees these shapes.
 import { opponentOf } from '../game/game-record.ts';
 import type { Color, FinishedGame, FinishedGamesPage, GameRecord, GameResult, GameSummary, Move, Phase, Point, ScoringMethod } from '../game/game-record.ts';
+import type { ChatMessage } from '../game/chat.ts';
 import type { GameClock, PlayerTime } from '../game/clock.ts';
 import { AUTOMATIC_HANDICAP } from '../game/challenge.ts';
 import type { CreatedChallenge, NewChallenge, OpenChallenge, TimeControl } from '../game/challenge.ts';
@@ -184,6 +185,60 @@ export function clockFrom(clock: WireClock): GameClock {
     startedAt: clock.last_move,
     times: { black: timeOf('black', clock.black_time), white: timeOf('white', clock.white_time) },
   };
+}
+
+// ─── Chat ────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * A line of a game's chat, as game/:id/chat sends it: the log when a game is joined with chat, then
+ * each line as it's said. The body is text, or a typed body: a translated line, or a variation or
+ * review shared from OGS's own client.
+ */
+export interface WireChatMessage {
+  channel: string;
+  line: {
+    chat_id: string;
+    body: unknown;
+    /** Seconds since the epoch. */
+    date: number;
+    move_number: number;
+    player_id: number;
+    username?: string;
+  };
+}
+
+/** The players' own channel; the others are spectators', moderators' and notes kept until the game ends. */
+export const PLAYERS_CHAT = 'main';
+
+/** A line of the players' chat; null for the other channels, and for bodies this app can't show. */
+export function chatFrom(message: WireChatMessage): ChatMessage | null {
+  const text = chatText(message.line.body);
+  if (message.channel !== PLAYERS_CHAT || text === null) {
+    return null;
+  }
+  const line = message.line;
+  return { id: line.chat_id, playerId: line.player_id, name: line.username ?? '', text, move: line.move_number, time: line.date * 1000 };
+}
+
+function chatText(body: unknown): string | null {
+  if (typeof body === 'string') {
+    return body;
+  }
+  if (typeof body !== 'object' || body === null) {
+    return null;
+  }
+  const typed = body as { type?: unknown; en?: unknown; name?: unknown };
+  switch (typed.type) {
+    case 'translated':
+      return typeof typed.en === 'string' ? typed.en : null;
+    // Variations and reviews need OGS's own client to see: say what was shared.
+    case 'analysis':
+      return typeof typed.name === 'string' && typed.name ? `Shared a variation, “${typed.name}”, on OGS.` : 'Shared a variation on OGS.';
+    case 'review':
+      return 'Shared a review on OGS.';
+    default:
+      return null;
+  }
 }
 
 // ─── Game lists ──────────────────────────────────────────────────────────────────────────────────

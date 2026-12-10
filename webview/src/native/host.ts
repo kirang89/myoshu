@@ -351,6 +351,7 @@ function forNative(view: GameView): Omit<GameView, 'record' | 'board'> & { loade
     offline: view.offline,
     actions: view.actions,
     result: view.result,
+    chat: view.chat,
     loaded: view.board !== null,
   };
 }

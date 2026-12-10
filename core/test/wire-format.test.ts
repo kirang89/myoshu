@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clockFrom, decodePoints, encodePoints, finishedFrom, finishedPageFrom, recordFromGameData, scoringFor, summaryFrom } from '../src/ogs/wire-format.ts';
+import { chatFrom, clockFrom, decodePoints, encodePoints, finishedFrom, finishedPageFrom, recordFromGameData, scoringFor, summaryFrom } from '../src/ogs/wire-format.ts';
 import type { WireGameData } from '../src/ogs/wire-format.ts';
 
 function gameData(overrides: Partial<WireGameData>): WireGameData {
@@ -138,4 +138,14 @@ test("a finished game from the players' game list: who lost decides the winner, 
   assert.equal(finishedPageFrom({ results: [], next: null }).more, false);
   assert.equal(finishedPageFrom({ results: [], next: null, count: 20 }).total, 20);
   assert.equal(finishedPageFrom({ results: [] }).total, null);
+});
+
+test("chat lines: the players' channel only, in ms, with shared variations said in words", () => {
+  // As OGS sent it for an ongoing public game (other fields left out).
+  const line = { chat_id: 'ad0af30', body: 'Hello Dok 😄', date: 1_795_898_312, move_number: 0, player_id: 52, username: 'trohde' };
+  assert.deepEqual(chatFrom({ channel: 'main', line }), { id: 'ad0af30', playerId: 52, name: 'trohde', text: 'Hello Dok 😄', move: 0, time: 1_795_898_312_000 });
+  assert.equal(chatFrom({ channel: 'spectator', line }), null);
+  assert.equal(chatFrom({ channel: 'main', line: { ...line, body: { type: 'translated', en: 'Good game', ja: 'いい対局' } } })?.text, 'Good game');
+  assert.equal(chatFrom({ channel: 'main', line: { ...line, body: { type: 'analysis', name: 'Ladder?', from: 3, moves: 'ddcc' } } })?.text, 'Shared a variation, “Ladder?”, on OGS.');
+  assert.equal(chatFrom({ channel: 'main', line: { ...line, body: { type: 'something-new' } } }), null);
 });

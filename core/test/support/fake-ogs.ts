@@ -9,6 +9,7 @@ import { createAccount } from '../../src/account.ts';
 import type { Account } from '../../src/account.ts';
 import { AUTOMATIC_HANDICAP } from '../../src/game/challenge.ts';
 import type { NewChallenge, OpenChallenge } from '../../src/game/challenge.ts';
+import type { ChatMessage } from '../../src/game/chat.ts';
 import type { GameClock } from '../../src/game/clock.ts';
 import { opponentOf } from '../../src/game/game-record.ts';
 import type { Color, FinishedGame, GameRecord, GameSummary, Move, Player, Point } from '../../src/game/game-record.ts';
@@ -209,6 +210,12 @@ export interface FakeServer {
   setReachable(reachable: boolean): void;
   /** Games whose records were fetched over REST (gameRecord), in order. */
   readonly recordRequests: Array<number>;
+  /** Chat messages I sent, with the move each was about. */
+  readonly said: Array<{ readonly text: string; readonly move: number }>;
+  /** My opponent says this in the chat, about `move` (the latest move unless said). */
+  opponentSays(text: string, move?: number): void;
+  /** Sends a chat update as the socket would: a line again, lines removed, or a reset. */
+  sendChat(update: GameUpdate): void;
 }
 
 /** What signing in or asking OGS fails with when it can't be reached. */
@@ -286,6 +293,15 @@ export function fakeServer(
   };
   let listener: ((update: GameUpdate) => void) | null = null;
   const refused: Array<string> = [];
+  const said: Array<{ text: string; move: number }> = [];
+  /** Chat lines so far, sent again on joining, as OGS sends the log. */
+  const chatLog: Array<ChatMessage> = [];
+  const say = (player: Player, text: string, move: number): void => {
+    // A second apart, from the start of 2026: in order, and after any saved chatRead of 0.
+    const message = { id: `chat-${chatLog.length + 1}`, playerId: player.id, name: player.name, text, move, time: Date.UTC(2026, 0, 1) + chatLog.length * 1000 };
+    chatLog.push(message);
+    listener?.({ kind: 'chat', message });
+  };
 
   const publish = (next: GameRecord): void => {
     record = next;
@@ -359,6 +375,14 @@ export function fakeServer(
       }
       publish({ ...record, phase: 'playing', deadStones: [] });
     },
+    chat(text, move) {
+      if (!text.trim() || move < 0 || move > record.moves.length) {
+        refused.push(`bad chat: ${JSON.stringify(text)} at move ${move}`);
+        return;
+      }
+      said.push({ text, move });
+      say(myColor === 'black' ? record.players.black : record.players.white, text, move);
+    },
     close() {
       listener = null;
     },
@@ -402,8 +426,13 @@ export function fakeServer(
     },
     openGame(_gameId, onUpdate) {
       listener = onUpdate;
-      // The server answers game/connect with the whole game.
-      queueMicrotask(() => listener?.({ kind: 'record', record }));
+      // The server answers game/connect with the whole game, then the chat log a line at a time.
+      queueMicrotask(() => {
+        listener?.({ kind: 'record', record });
+        for (const message of chatLog) {
+          listener?.({ kind: 'chat', message });
+        }
+      });
       return channel;
     },
     watchOpenChallenges(listener) {
@@ -465,6 +494,13 @@ export function fakeServer(
     recordRequests,
     record: () => record,
     refused,
+    said,
+    opponentSays(text, move) {
+      say(myColor === 'black' ? record.players.white : record.players.black, text, move ?? record.moves.length);
+    },
+    sendChat(update) {
+      listener?.(update);
+    },
     opponentMoves(preferred) {
       const color = opponentOf(myColor);
       if (record.phase !== 'playing' || record.nextColor !== color) {

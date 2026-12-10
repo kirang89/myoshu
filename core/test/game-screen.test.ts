@@ -179,3 +179,120 @@ test('a cancelled game names no winner, though OGS does', async () => {
   assert.equal(view().players.black.winner, false);
   screen.close();
 });
+
+test("chat: my opponent's messages count as new until the chat is opened, and while it's open they're read at once", async () => {
+  const { server, screen, view } = await openGame();
+  assert.deepEqual(
+    { unread: view().chat?.unread, open: view().chat?.open, empty: view().chat?.empty, title: view().chat?.title },
+    { unread: 0, open: false, empty: 'No messages yet.', title: 'Chat with them' },
+  );
+  server.opponentSays('Have a good game');
+  server.opponentSays('🙂');
+  assert.equal(view().chat?.unread, 2);
+
+  screen.dispatch({ type: 'open-chat' });
+  assert.equal(view().chat?.open, true);
+  assert.equal(view().chat?.unread, 0);
+  server.opponentSays('Ready?');
+  assert.equal(view().chat?.unread, 0, 'read as it came');
+
+  screen.dispatch({ type: 'close-chat' });
+  server.opponentSays('Your move');
+  assert.equal(view().chat?.unread, 1);
+  screen.close();
+});
+
+test('a message goes out about the move the board shows, and comes back under that move', async () => {
+  const moves = [
+    { color: 'black', point: { x: 2, y: 2 } },
+    { color: 'white', point: { x: 6, y: 6 } },
+  ] as const;
+  const { server, screen, view } = await openGame(recordOf([...moves]));
+  assert.equal(view().chat?.canSend, true);
+  assert.equal(view().chat?.placeholder, 'Message them');
+  assert.equal(view().chat?.about, '', 'at the latest move, nothing to say');
+
+  screen.dispatch({ type: 'send-chat', text: '  Hello  ' });
+  screen.dispatch({ type: 'show-move', move: 1 });
+  assert.equal(view().chat?.about, 'About move 1');
+  screen.dispatch({ type: 'send-chat', text: 'Was this too slow?' });
+  screen.dispatch({ type: 'send-chat', text: '   ' });
+  server.opponentSays('Maybe a little', 1);
+  assert.deepEqual(server.said, [
+    { text: 'Hello', move: 2 },
+    { text: 'Was this too slow?', move: 1 },
+  ]);
+  assert.deepEqual(server.refused, []);
+
+  const chat = view().chat;
+  assert.deepEqual(
+    chat?.moves.map(m => ({ move: m.move, shown: m.shown, lines: m.messages.map(l => `${l.mine ? 'me' : 'them'}: ${l.text}`) })),
+    [
+      { move: 2, shown: false, lines: ['me: Hello'] },
+      { move: 1, shown: true, lines: ['me: Was this too slow?', 'them: Maybe a little'] },
+    ],
+  );
+  assert.match(chat?.moves[0]?.label ?? '', /^Move 2 · 1 Jan 2026$/);
+  assert.equal(chat?.moves[1]?.label, 'Move 1', 'the date only when it changes');
+  assert.equal(chat?.empty, '');
+
+  screen.dispatch({ type: 'show-move', move: 0 });
+  assert.equal(view().chat?.about, 'About the empty board');
+  screen.close();
+});
+
+test('chat lines sent again appear once; removed lines go; a reset starts the log again', async () => {
+  const { server, screen, view } = await openGame();
+  server.opponentSays('one');
+  server.opponentSays('two');
+  const first = { id: 'chat-1', playerId: THEM.id, name: THEM.name, text: 'one', move: 0, time: Date.UTC(2026, 0, 1) };
+  server.sendChat({ kind: 'chat', message: first });
+  assert.deepEqual(view().chat?.moves.flatMap(m => m.messages.map(l => l.text)), ['one', 'two']);
+
+  server.sendChat({ kind: 'chat-removed', ids: ['chat-2'] });
+  assert.deepEqual(view().chat?.moves.flatMap(m => m.messages.map(l => l.text)), ['one']);
+
+  server.sendChat({ kind: 'chat-reset' });
+  assert.deepEqual(view().chat?.moves, []);
+  server.sendChat({ kind: 'chat', message: first });
+  assert.deepEqual(view().chat?.moves.flatMap(m => m.messages.map(l => l.text)), ['one']);
+  screen.close();
+});
+
+test('what was read is kept with the game: opened again, only newer messages are new, and offline it can only be read', async () => {
+  const server = fakeServer(recordOf([]));
+  const open = async (account = server.account) => {
+    const screen = openGameScreen(account, 100, { clockTick: 0, now: () => 0 });
+    let view: GameView | null = null;
+    screen.subscribe(v => {
+      view = v;
+    });
+    await settle();
+    return { screen, view: (): GameView => view ?? assert.fail('no view yet') };
+  };
+  const first = await open();
+  server.opponentSays('Hello');
+  first.screen.dispatch({ type: 'open-chat' });
+  first.screen.close();
+
+  server.opponentSays('Still there?');
+  const second = await open();
+  assert.equal(second.view().chat?.unread, 1);
+  second.screen.close();
+
+  // The app started again, over the same storage, with no network.
+  const later = fakeServer(recordOf([]), { platform: server.platform, reachable: false });
+  const offline = await open(later.account);
+  assert.deepEqual(offline.view().chat?.moves.flatMap(m => m.messages.map(l => l.text)), ['Hello', 'Still there?']);
+  assert.equal(offline.view().chat?.canSend, false);
+  offline.screen.dispatch({ type: 'send-chat', text: 'Back soon' });
+  assert.deepEqual(later.said, []);
+  offline.screen.close();
+});
+
+test('when watching, there is no chat', async () => {
+  const watched = recordOf([], { players: { black: THEM, white: { id: 3, name: 'other' } } });
+  const { screen, view } = await openGame(watched);
+  assert.equal(view().chat, null);
+  screen.close();
+});

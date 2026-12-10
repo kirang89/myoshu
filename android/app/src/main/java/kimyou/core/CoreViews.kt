@@ -116,10 +116,38 @@ data class GameView(
     val offline: String = "",
     val actions: List<ActionButton>,
     /** Once the game is over: how it ended. */
-    val result: GameResultLine? = null
+    val result: GameResultLine? = null,
+    /** The players' chat; null when watching, or before the game has loaded. */
+    val chat: GameChat? = null
 ) {
     fun player(color: StoneColor): PlayerLine = if (color == StoneColor.BLACK) black else white
 }
+
+/**
+ * The players' chat: a button with how many messages are new, and a sheet with the conversation,
+ * grouped by the move each message was said at, and a field to write in.
+ */
+data class GameChat(
+    /** Messages from my opponent since the chat was last open. */
+    val unread: Int,
+    /** The sheet is showing. */
+    val open: Boolean,
+    /** "Chat with hoshimi" */
+    val title: String,
+    val moves: List<ChatMove>,
+    /** What to say while there are no messages yet; "" once there are. */
+    val empty: String,
+    /** While the board shows an earlier move, what a new message will be about: "About move 23"; else "". */
+    val about: String,
+    val canSend: Boolean,
+    /** For the empty field: "Message hoshimi", or why nothing can be sent now. */
+    val placeholder: String
+)
+
+/** The messages said at one move, under a heading ("Move 38 · 3 Dec") that shows that move. */
+data class ChatMove(val move: Int, val label: String, val shown: Boolean, val messages: List<ChatLine>)
+
+data class ChatLine(val id: String, val text: String, val mine: Boolean)
 
 /** How a game ended: "Won by resignation", on "3 Dec". */
 data class GameResultLine(val text: String, val outcome: Outcome, val date: String)
@@ -165,6 +193,13 @@ sealed interface GameIntent {
     data class Press(val action: GameAction) : GameIntent
 
     data class ShowMove(val move: Int) : GameIntent
+
+    data object OpenChat : GameIntent
+
+    data object CloseChat : GameIntent
+
+    /** Says this in the chat, about the move the board shows. */
+    data class SendChat(val text: String) : GameIntent
 }
 
 /** Open challenges to accept: the New game screen. */
@@ -366,13 +401,37 @@ internal object CoreJson {
             actions = json.optJSONArray("actions").objects().mapNotNull(::actionButton),
             result = json.optJSONObject("result")?.let {
                 GameResultLine(it.optString("text"), Outcome.of(it.optString("outcome")), it.optString("date"))
-            }
+            },
+            chat = json.optJSONObject("chat")?.let(::gameChat)
         )
     }
+
+    private fun gameChat(json: JSONObject) = GameChat(
+        unread = json.optInt("unread"),
+        open = json.optBoolean("open"),
+        title = json.optString("title"),
+        moves = json.optJSONArray("moves").objects().map { move ->
+            ChatMove(
+                move = move.optInt("move"),
+                label = move.optString("label"),
+                shown = move.optBoolean("shown"),
+                messages = move.optJSONArray("messages").objects().map {
+                    ChatLine(it.optString("id"), it.optString("text"), it.optBoolean("mine"))
+                }
+            )
+        },
+        empty = json.optString("empty"),
+        about = json.optString("about"),
+        canSend = json.optBoolean("canSend"),
+        placeholder = json.optString("placeholder")
+    )
 
     fun intent(intent: GameIntent): JSONObject = when (intent) {
         is GameIntent.Press -> JSONObject().put("type", intent.action.wire)
         is GameIntent.ShowMove -> JSONObject().put("type", "show-move").put("move", intent.move)
+        GameIntent.OpenChat -> JSONObject().put("type", "open-chat")
+        GameIntent.CloseChat -> JSONObject().put("type", "close-chat")
+        is GameIntent.SendChat -> JSONObject().put("type", "send-chat").put("text", intent.text)
     }
 
     private fun gameListEntry(json: JSONObject): GameListEntry? {

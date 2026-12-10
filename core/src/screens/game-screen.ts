@@ -1,18 +1,22 @@
 // One game as a screen. It owns the rules of interaction: a tap previews a stone only on my turn
 // and only where it's legal, Submit sends the previewed stone, a tap while scoring marks a whole
 // group, and the board shows the server's record plus at most one previewed stone, or an earlier
-// position when the person steps back through the game. The record is saved as it comes, so the
-// game shows at once next time, and offline; until OGS sends it again, it can only be looked through.
+// position when the person steps back through the game. The players' chat comes with it: each
+// message about the move the board showed when it was sent, and counted as new until the chat is
+// opened. The record and chat are saved as they come, so the game shows at once next time, and
+// offline; until OGS sends it again, it can only be looked through.
 import type { Account } from '../account.ts';
+import { withMessage } from '../game/chat.ts';
+import type { ChatMessage } from '../game/chat.ts';
 import { clockText } from '../game/clock.ts';
 import type { GameClock } from '../game/clock.ts';
-import { colorOfPlayer, moveNumber, recordUpTo, samePoint } from '../game/game-record.ts';
+import { colorOfPlayer, moveNumber, opponentOf, recordUpTo, samePoint } from '../game/game-record.ts';
 import type { Color, GameRecord, Player, Point } from '../game/game-record.ts';
 import { groupAt, isSupportedSize, legalityOf, positionOf, scoreOf } from '../game/rules.ts';
 import type { GameChannel, GameUpdate, OgsConnection } from '../ogs/connection.ts';
 import { offlineNote } from './offline.ts';
 import { dateText, isCancelled, resultLine } from './results.ts';
-import type { ActionButton, BoardView, GameIntent, GameResultLine, GameView, PlayerLine, Screen } from './views.ts';
+import type { ActionButton, BoardView, ChatLine, ChatMove, GameChat, GameIntent, GameResultLine, GameView, PlayerLine, Screen } from './views.ts';
 
 export type GameScreen = Screen<GameView, GameIntent>;
 
@@ -63,11 +67,18 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   /** Something to say that overrides the usual line: a refusal, "Sending…". Cleared by the next record. */
   let notice = 'Connecting…';
   let closed = false;
+  /** The players' chat, in time order. */
+  let chat: ReadonlyArray<ChatMessage> = [];
+  /** When the newest message read was said; my opponent's messages after it are new. */
+  let chatRead = 0;
+  let chatOpen = false;
 
   const kept = account.saved()?.readGame(gameId);
   if (kept && !problemWith(kept.value.record)) {
     record = kept.value.record;
     clock = kept.value.clock;
+    chat = kept.value.chat ?? [];
+    chatRead = kept.value.chatRead ?? 0;
     fromSaved = true;
     savedAt = kept.savedAt;
     notice = '';
@@ -102,7 +113,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
   /** Keeps the game as last seen, for next time and offline. */
   function save(): void {
     if (record && !fromSaved) {
-      account.saved()?.writeGame({ record, clock });
+      account.saved()?.writeGame({ record, clock, chat, chatRead });
       savedAt = Date.now();
     }
   }
@@ -139,8 +150,32 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         preview = null;
         notice = `OGS: ${update.reason}`;
         break;
+      case 'chat':
+        chat = withMessage(chat, update.message);
+        if (chatOpen) {
+          markChatRead();
+        }
+        save();
+        break;
+      case 'chat-removed':
+        chat = chat.filter(m => !update.ids.includes(m.id));
+        save();
+        break;
+      case 'chat-reset':
+        // The log follows, a message at a time.
+        chat = [];
+        break;
     }
     emit();
+  }
+
+  function markChatRead(): void {
+    chatRead = Math.max(chatRead, ...chat.map(m => m.time));
+  }
+
+  /** Messages can go to OGS: it's my game, and OGS has sent it in this run. */
+  function canChat(): boolean {
+    return isLive() && myColor() !== null;
   }
 
   function dispatch(intent: GameIntent): void {
@@ -150,6 +185,15 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
     const mine = myColor();
     if (intent.type === 'show-move') {
       showMove(record, intent.move);
+    } else if (intent.type === 'open-chat' || intent.type === 'close-chat') {
+      chatOpen = intent.type === 'open-chat';
+      markChatRead();
+      save();
+    } else if (intent.type === 'send-chat') {
+      const text = intent.text.trim();
+      if (text && canChat()) {
+        channel?.chat(text, shownMove ?? moveNumber(record));
+      }
     } else if (!isLive() || !channel) {
       if (intent.type === 'tap' && record.phase !== 'finished' && mine) {
         notice = account.online() ? 'You can play once OGS answers.' : 'You can play once you’re back online.';
@@ -239,6 +283,46 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         record?.phase === 'finished' ? '' : offlineNote(account, { live: channel !== null && !fromSaved, loading: connecting, savedAt }, Date.now()),
       actions: actionsFor(mine),
       result: resultOf(mine),
+      chat: chatOf(mine),
+    };
+  }
+
+  function chatOf(mine: Color | null): GameChat | null {
+    if (!record || !mine || !me) {
+      return null;
+    }
+    const myId = me.id;
+    const opponent = record.players[opponentOf(mine)].name;
+    const shownNow = shownMove ?? moveNumber(record);
+    // Consecutive messages about the same move go under one heading; the date only when it changes.
+    const moves: Array<ChatMove & { messages: Array<ChatLine> }> = [];
+    let lastDate = '';
+    for (const message of chat) {
+      const line = { id: message.id, text: message.text, mine: message.playerId === myId };
+      const group = moves.at(-1);
+      if (group?.move === message.move) {
+        group.messages.push(line);
+        continue;
+      }
+      const date = dateText(message.time, now());
+      const where = message.move === 0 ? 'Before the first move' : `Move ${message.move}`;
+      moves.push({ move: message.move, label: date === lastDate ? where : `${where} · ${date}`, shown: message.move === shownNow, messages: [line] });
+      lastDate = date;
+    }
+    const placeholder = canChat()
+      ? `Message ${opponent}`
+      : account.online()
+        ? 'You can send messages once OGS answers.'
+        : 'You can send messages once you’re back online.';
+    return {
+      unread: chat.filter(m => m.playerId !== myId && m.time > chatRead).length,
+      open: chatOpen,
+      title: `Chat with ${opponent}`,
+      moves,
+      empty: chat.length > 0 ? '' : 'No messages yet.',
+      about: shownMove === null ? '' : shownMove === 0 ? 'About the empty board' : `About move ${shownMove}`,
+      canSend: canChat(),
+      placeholder,
     };
   }
 

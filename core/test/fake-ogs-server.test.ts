@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { AUTOMATIC_HANDICAP } from '../src/game/challenge.ts';
 import type { OpenChallenge } from '../src/game/challenge.ts';
+import type { ChatMessage } from '../src/game/chat.ts';
 import type { GameRecord, GameSummary } from '../src/game/game-record.ts';
 import { signIn } from '../src/ogs/connection.ts';
 import type { GameUpdate, Session } from '../src/ogs/connection.ts';
@@ -12,6 +13,7 @@ import type { Platform } from '../src/platform.ts';
 import { prodLatency } from './support/fake-ogs-server/latency.ts';
 import { startFakeOgs } from './support/fake-ogs-server/server.ts';
 import type { FakeOgs } from './support/fake-ogs-server/server.ts';
+import type { FakeGame } from './support/fake-ogs-server/world.ts';
 
 let ogs: FakeOgs;
 let session: Session;
@@ -263,6 +265,34 @@ test('signing in: authorize redirects back with a code, which only the PKCE veri
   });
   assert.equal(tokens.status, 200);
   assert.match(((await tokens.json()) as { access_token: string }).access_token, /^fake-/);
+});
+
+test("joining a game brings its chat log; a message is echoed and answered, each about a move", async () => {
+  // The game with hoshimi, which the fake starts with a conversation in (an earlier test may have ended it).
+  const game = [...ogs.world.games.values()].find(g => g.white.username === 'hoshimi' && g.chat.length > 0) as FakeGame;
+  const lines: Array<ChatMessage> = [];
+  const channel = session.connection.openGame(game.id, update => {
+    if (update.kind === 'chat') {
+      lines.push(update.message);
+    }
+  });
+  await until(() => (lines.length >= 5 ? true : undefined), 'the chat log');
+  assert.deepEqual(
+    lines.map(l => [l.move, l.name, l.text]),
+    [
+      [0, 'hoshimi', 'Hi! Have a good game 🙂'],
+      [0, 'tester', 'You too, good luck!'],
+      [12, 'hoshimi', 'Didn’t expect the 3-3 so early'],
+      [13, 'tester', 'Trying something new this month'],
+      [38, 'hoshimi', 'Ouch, I missed that cut'],
+    ],
+  );
+  channel.chat('Was move 20 too slow?', 20);
+  const echoed = await until(() => lines.find(l => l.text === 'Was move 20 too slow?'), 'the echo');
+  assert.deepEqual([echoed.move, echoed.playerId], [20, session.me.id]);
+  const answer = await until(() => lines.find(l => l.playerId !== session.me.id && l.time >= echoed.time), "the opponent's answer");
+  assert.equal(answer.move, game.moves.length, 'about the latest move');
+  channel.close();
 });
 
 test('the fake answered every call the core made', () => {

@@ -5,18 +5,21 @@
 import gobanEngine from 'goban-engine';
 import type { GobanSocket as OgsSocket } from 'goban-engine';
 import type { CreatedChallenge, NewChallenge, OpenChallenge } from '../game/challenge.ts';
+import type { ChatMessage } from '../game/chat.ts';
 import type { GameClock } from '../game/clock.ts';
 import type { FinishedGamesPage, GameRecord, GameSummary, Player, Point } from '../game/game-record.ts';
 import type { FinishedTally, PlayerDetails, RatingHistory } from '../game/player-stats.ts';
 import type { Platform } from '../platform.ts';
 import {
   challengeBody,
+  chatFrom,
   clockFrom,
   createdFrom,
   encodePoint,
   encodePoints,
   finishedPageFrom,
   PASS_MOVE,
+  PLAYERS_CHAT,
   playerFrom,
   ratingHistoryFrom,
   recordFromGameData,
@@ -25,7 +28,7 @@ import {
   tallyFrom,
   unsupportedReason,
 } from './wire-format.ts';
-import type { WireActiveGame, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WirePlayer, WireSeekEntry } from './wire-format.ts';
+import type { WireActiveGame, WireChatMessage, WireClock, WireCreatedChallenge, WireGameData, WireGamesPage, WireMove, WirePhase, WirePlayer, WireSeekEntry } from './wire-format.ts';
 
 const { GobanSocket } = gobanEngine;
 /** OGS itself. A Platform can name another server that speaks its API (a fake one, for development). */
@@ -50,12 +53,19 @@ export class OgsRequestError extends Error {
   }
 }
 
-/** What a game channel reports: a whole new record, a clock, or a refusal of something we sent. */
+/**
+ * What a game channel reports: a whole new record, a clock, a refusal of something we sent, or the
+ * players' chat: a line said (the log comes a line at a time on joining, so lines can come again),
+ * lines taken down by a moderator, or the log about to be sent again from the start.
+ */
 export type GameUpdate =
   | { readonly kind: 'record'; readonly record: GameRecord }
   | { readonly kind: 'unsupported'; readonly reason: string }
   | { readonly kind: 'clock'; readonly clock: GameClock }
-  | { readonly kind: 'refused'; readonly reason: string };
+  | { readonly kind: 'refused'; readonly reason: string }
+  | { readonly kind: 'chat'; readonly message: ChatMessage }
+  | { readonly kind: 'chat-removed'; readonly ids: ReadonlyArray<string> }
+  | { readonly kind: 'chat-reset' };
 
 /** One game, live. Commands go to the server; what the server says comes back as updates. */
 export interface GameChannel {
@@ -68,6 +78,8 @@ export interface GameChannel {
   acceptScore(): void;
   /** While scoring: go back to playing. */
   resumePlay(): void;
+  /** Says something in the players' chat, about the position after `move` moves. It comes back as a chat update. */
+  chat(text: string, move: number): void;
   close(): void;
 }
 
@@ -491,6 +503,17 @@ class LiveGame implements GameChannel {
       ],
       [event('clock'), (clock: WireClock) => this.listener({ kind: 'clock', clock: clockFrom(clock) })],
       [event('error'), (reason: string) => this.listener({ kind: 'refused', reason })],
+      [
+        event('chat'),
+        (message: WireChatMessage) => {
+          const line = chatFrom(message);
+          if (line) {
+            this.listener({ kind: 'chat', message: line });
+          }
+        },
+      ],
+      [event('chat/remove'), ({ chat_ids }: { chat_ids: Array<string> }) => this.listener({ kind: 'chat-removed', ids: chat_ids })],
+      [event('reset-chats'), () => this.listener({ kind: 'chat-reset' })],
     ];
     for (const [name, handler] of this.subscriptions) {
       // oxlint-disable-next-line typescript/no-explicit-any -- Event names built from the game id can't be checked against GobanSocket's typed keys.
@@ -502,9 +525,9 @@ class LiveGame implements GameChannel {
     }
   }
 
-  // Joining makes the server send gamedata; it's sent again after every reconnect.
+  // Joining makes the server send gamedata, then the chat log; both are sent again after every reconnect.
   private readonly join = (): void => {
-    this.socket.send('game/connect', { game_id: this.gameId, chat: false });
+    this.socket.send('game/connect', { game_id: this.gameId, chat: true });
   };
 
   private change(edit: (data: WireGameData) => WireGameData): void {
@@ -546,6 +569,10 @@ class LiveGame implements GameChannel {
 
   resumePlay(): void {
     this.socket.send('game/removed_stones/reject', { game_id: this.gameId });
+  }
+
+  chat(text: string, move: number): void {
+    this.socket.send('game/chat', { game_id: this.gameId, type: PLAYERS_CHAT, move_number: move, body: text });
   }
 
   close(): void {

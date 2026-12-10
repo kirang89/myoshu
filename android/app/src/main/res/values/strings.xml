@@ -38,6 +38,18 @@
     <string name="latest_move">Latest move</string>
     <string name="move_position">Move %1$d/%2$d</string>
     <string name="move_position_spoken">Move %1$d of %2$d</string>
+    <string name="chat">Chat</string>
+    <plurals name="chat_unread">
+        <item quantity="one">Chat, %1$d new message</item>
+        <item quantity="other">Chat, %1$d new messages</item>
+    </plurals>
+    <string name="close_chat">Close chat</string>
+    <string name="expand_chat">Show more of the chat</string>
+    <string name="shrink_chat">Show less of the chat</string>
+    <string name="send_message">Send</string>
+    <!-- What screen readers say for a message I sent. -->
+    <string name="chat_you_said">You: %1$s</string>
+    <string name="back_to_latest_move">Back to the latest move</string>
     <string name="to_move">to move</string>
     <string name="cancel">Cancel</string>
 

@@ -14,9 +14,10 @@ import type { Latency } from './latency.ts';
 import { acceptWebSocket } from './websocket.ts';
 import type { SocketPeer } from './websocket.ts';
 import { createWorld, rankingOf, TIME } from './world.ts';
-import type { CreateBody, FakeChallenge, FakeGame, FakePlayer, World, WorldOptions } from './world.ts';
+import type { CreateBody, FakeChallenge, FakeChatLine, FakeGame, FakePlayer, World, WorldOptions } from './world.ts';
 import type {
   WireActiveGame,
+  WireChatMessage,
   WireClock,
   WireFinishedGame,
   WireGameData,
@@ -374,6 +375,19 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
     client.out(() => client.peer.send(text));
   };
 
+  /** A chat line as game/:id/chat sends it, in the players' channel. */
+  const chatEvent = (line: FakeChatLine): WireChatMessage => ({
+    channel: 'main',
+    line: {
+      chat_id: line.id,
+      body: line.text,
+      date: Math.floor(line.date / 1000),
+      move_number: line.move,
+      player_id: line.playerId,
+      username: world.players.get(line.playerId)?.username ?? '',
+    },
+  });
+
   const onMessage = (client: Client, text: string): void => {
     let message: unknown;
     try {
@@ -418,8 +432,21 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
         client.games.add(gameId);
         emit(client, `game/${gameId}/gamedata`, gameData(game));
         emit(client, `game/${gameId}/clock`, clockOf(game));
+        // With chat asked for, the log follows, a line at a time.
+        if (data?.chat === true) {
+          for (const line of game.chat) {
+            emit(client, `game/${gameId}/chat`, chatEvent(line));
+          }
+        }
         return;
       }
+      case 'game/chat':
+        if (data?.type !== 'main') {
+          refuse('Only the players’ chat is mirrored');
+          return;
+        }
+        refuse(client.authenticated ? world.say(gameId, me, String(data.body ?? ''), Number(data.move_number)) : 'Not signed in');
+        return;
       case 'game/disconnect':
         client.games.delete(gameId);
         return;
@@ -482,6 +509,11 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
               winner: event.game.winner,
               outcome: event.game.outcome,
             });
+          }
+          break;
+        case 'chat':
+          if (client.games.has(event.game.id)) {
+            emit(client, `game/${event.game.id}/chat`, chatEvent(event.line));
           }
           break;
         case 'activeGame':
@@ -557,6 +589,10 @@ interface SocketData {
   readonly move?: string;
   readonly stones?: string;
   readonly removed?: boolean;
+  readonly chat?: boolean;
+  readonly type?: string;
+  readonly move_number?: number;
+  readonly body?: string;
 }
 
 /** Whether the fake answers this request; the rest are logged as UNMIRRORED. */
