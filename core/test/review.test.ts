@@ -313,7 +313,7 @@ test('a review survives signing out and back in', async () => {
   again.screen.close();
 });
 
-test('a review is saved sparsely, as a record, and one saved before records existed still opens', async () => {
+test('a review is saved sparsely, as a record', async () => {
   const { screen, send, platform } = await openReview();
   send({ type: 'show-move', move: 3 });
   send({ type: 'save-note', text: 'here', rating: null });
@@ -326,25 +326,6 @@ test('a review is saved sparsely, as a record, and one saved before records exis
   assert.equal(saved.game.split(',').length, 12);
   assert.deepEqual(saved.nodes.map(n => n.id).toSorted((a, b) => a - b), [3, 13], 'only the noted move and the tried one');
   assert.equal([...platform.saved.keys()].some(k => k.includes('review')), false, 'not in the cache’s storage');
-
-  // A review from before: every node, in the cache's storage, under the old key.
-  const old = memoryPlatform();
-  const nodes = Array.from({ length: 13 }, (_, depth) => ({
-    id: depth,
-    parent: depth === 0 ? null : depth - 1,
-    move: depth === 0 ? null : MOVES[depth - 1],
-    children: depth < 12 ? [depth + 1] : [],
-    depth,
-    trunk: true,
-    note: depth === 5 ? 'old note' : '',
-    rating: null,
-    marks: [],
-  }));
-  old.saved.set(`kimyou.review.1|${old.ogsServer()}|1|100`, JSON.stringify({ latest: 12, nextId: 13, nodes }));
-  const opened = await openReview(old);
-  opened.send({ type: 'show-move', move: 5 });
-  assert.equal(opened.review().note.text, 'old note');
-  opened.screen.close();
 });
 
 test('a saved review that no longer fits the game is set aside, not saved over', async () => {

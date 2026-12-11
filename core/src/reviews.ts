@@ -3,9 +3,6 @@
 // person's work. So they're kept with Platform.saveRecord, which the host writes to disk before it
 // answers, apart from the cache and untouched by signing out; per OGS server and per player, so
 // they're there again on signing back in. A review is saved after every change.
-//
-// Reviews made before saveRecord existed are in the host's other storage (Platform.loadStored);
-// they're read from there until the first change saves them as records.
 import type { GameRecord } from './game/game-record.ts';
 import { fitsRecord, reviewFromSaved, savedReview } from './game/review.ts';
 import type { Review, SavedReview } from './game/review.ts';
@@ -27,7 +24,6 @@ const MAX_ASIDE = 20;
 
 export function reviewsFor(platform: Platform, playerId: number): ReviewStore {
   const keyOf = (gameId: number): string => `review|${platform.ogsServer()}|${playerId}|${gameId}`;
-  const legacyKeyOf = (gameId: number): string => `kimyou.review.1|${platform.ogsServer()}|${playerId}|${gameId}`;
   const setAside = (gameId: number, text: string): void => {
     for (let n = 1; n <= MAX_ASIDE; n += 1) {
       const key = `${keyOf(gameId)}|aside.${n}`;
@@ -43,7 +39,7 @@ export function reviewsFor(platform: Platform, playerId: number): ReviewStore {
   };
   return {
     open(record) {
-      const text = platform.loadRecord(keyOf(record.id)) ?? platform.loadStored(legacyKeyOf(record.id));
+      const text = platform.loadRecord(keyOf(record.id));
       if (!text) {
         return null;
       }
