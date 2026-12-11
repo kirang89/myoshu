@@ -5,6 +5,6 @@
     <!-- Notifications' accent: the light theme's primary (burnt sienna). -->
     <color name="notification">#8B4A1C</color>
     <!-- The window behind Compose and the splash screen (dark versions in values-night). -->
-    <color name="window">#FFF8F3</color>
+    <color name="window">#FCF7EC</color>
     <color name="splash_icon_background">#FFDBC8</color>
 </resources>
