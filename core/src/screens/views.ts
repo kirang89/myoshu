@@ -174,8 +174,6 @@ export interface ReviewView {
   readonly hasTree: boolean;
   /** The shown move's note and rating, for the note slot and the note sheet. */
   readonly note: NoteView;
-  /** The ratings the note sheet offers, in order. */
-  readonly ratings: ReadonlyArray<RatingChoice>;
   /** A dot above the slider at each of the game's moves with something on it. */
   readonly markers: ReadonlyArray<SliderMarker>;
   /** The game's moves with chat at them, for dots on the slider's track. */
@@ -220,7 +218,7 @@ export interface NoteView {
   readonly rating: RatingChoice | null;
   /** The sheet's title: "Note on move 40", "Note on variation 40 + 2". */
   readonly title: string;
-  /** For the empty slot: "Add a note or rating". */
+  /** For the empty slot: "Add a note". */
   readonly add: string;
   /** For the sheet's empty field. */
   readonly placeholder: string;

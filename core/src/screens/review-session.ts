@@ -363,10 +363,9 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
         text: current.note,
         rating: current.rating ? RATING_CHOICES[current.rating] : null,
         title: inVariation ? `Note on variation ${labelOf(current)}` : current.depth === 0 ? 'Note on the start' : `Note on move ${current.depth}`,
-        add: 'Add a note or rating',
+        add: 'Add a note',
         placeholder: 'What was going on here?',
       },
-      ratings: RATINGS.map(rating => RATING_CHOICES[rating]),
       markers: markersView(),
       chatMoves: [...new Set(chat.map(message => message.move))].filter(move => move <= review.latest).toSorted((a, b) => a - b),
       marking: marking

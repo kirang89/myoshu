@@ -327,10 +327,9 @@ class CoreViewsTest {
                     "slack",
                     RatingChoice("bad", "?", "Bad"),
                     "Note on variation 40 + 2",
-                    "Add a note or rating",
+                    "Add a note",
                     "What happened here?"
                 ),
-                ratings = listOf(RatingChoice("good", "!", "Good")),
                 markers = listOf(SliderMarker(40, "1 variation", "Move 40: 1 variation", true)),
                 chatMoves = listOf(3, 40),
                 marking = MarkingView(
@@ -390,8 +389,7 @@ private val FULL_REVIEW = """
        "variation": {"text": "From move 40", "spoken": "Back to move 40"},
        "hint": "", "canUndo": true, "hasTree": true,
        "note": {"text": "slack", "rating": {"rating": "bad", "glyph": "?", "label": "Bad"},
-                "title": "Note on variation 40 + 2", "add": "Add a note or rating", "placeholder": "What happened here?"},
-       "ratings": [{"rating": "good", "glyph": "!", "label": "Good"}],
+                "title": "Note on variation 40 + 2", "add": "Add a note", "placeholder": "What happened here?"},
        "markers": [{"move": 40, "summary": "1 variation", "tooltip": "Move 40: 1 variation", "shown": true}],
        "chatMoves": [3, 40],
        "marking": {"point": {"x": 2, "y": 6}, "options": [{"kind": "triangle", "label": "Triangle", "on": true},

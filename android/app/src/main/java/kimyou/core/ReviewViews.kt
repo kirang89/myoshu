@@ -25,7 +25,6 @@ data class ReviewView(
     /** Offer the tree: the review has a variation. */
     val hasTree: Boolean,
     val note: NoteView,
-    val ratings: List<RatingChoice>,
     val markers: List<SliderMarker>,
     /** The game's moves with chat at them, for dots on the slider's track. */
     val chatMoves: List<Int>,
@@ -162,7 +161,6 @@ internal object ReviewJson {
                 placeholder = note?.optString("placeholder").orEmpty()
             )
         },
-        ratings = json.optJSONArray("ratings").objects().map(::ratingChoice),
         markers = json.optJSONArray("markers").objects().map {
             SliderMarker(it.optInt("move"), it.optString("summary"), it.optString("tooltip"), it.optBoolean("shown"))
         },

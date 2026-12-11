@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +38,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -121,7 +119,6 @@ import kimyou.core.MarkKind
 import kimyou.core.MarkingView
 import kimyou.core.MoveNavigation
 import kimyou.core.NoteView
-import kimyou.core.RatingChoice
 import kimyou.core.ReviewIntent
 import kimyou.core.ReviewView
 import kimyou.core.StoneColor
@@ -155,7 +152,7 @@ internal fun ReviewControls(
         MarkerSlider(review, navigation, send)
     }
     if (editing) {
-        NoteSheet(review.note, review.ratings, send, onClose = { editing = false })
+        NoteSheet(review.note, send, onClose = { editing = false })
     }
 }
 
@@ -275,7 +272,7 @@ private fun VariationChipButton(chip: VariationChip, send: (GameIntent) -> Unit)
 }
 
 /**
- * The shown move's note and rating: a dashed "Add a note or rating" while it has neither, else a
+ * The shown move's note and rating: a dashed "Add a note" while it has neither, else a
  * card with the rating and the note's first two lines. Either opens the note sheet.
  */
 @Composable
@@ -584,14 +581,14 @@ private val TARGET = 48.dp
 private const val DISABLED_ALPHA = 0.38f
 
 /**
- * The note sheet: four one-tap ratings (tap again to clear) above the note, then Delete (when
- * there's something to delete), Cancel and Save. A rating alone is fine.
+ * The note sheet: the note, then Delete (when there's something to delete), Cancel and Save. A
+ * rating the move already has (from an SGF) is kept on Save and cleared by Delete.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NoteSheet(note: NoteView, ratings: List<RatingChoice>, send: (GameIntent) -> Unit, onClose: () -> Unit) {
+private fun NoteSheet(note: NoteView, send: (GameIntent) -> Unit, onClose: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(note.text) }
-    var rating by rememberSaveable { mutableStateOf(note.rating?.rating) }
+    val rating = note.rating?.rating
     val sheet = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     val scope = rememberCoroutineScope()
     val close = { scope.launch { sheet.hide() }.invokeOnCompletion { onClose() } }
@@ -605,23 +602,6 @@ private fun NoteSheet(note: NoteView, ratings: List<RatingChoice>, send: (GameIn
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(note.title, style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ratings.forEach { choice ->
-                    FilterChip(
-                        selected = rating == choice.rating,
-                        onClick = { rating = if (rating == choice.rating) null else choice.rating },
-                        label = {
-                            Text(
-                                buildAnnotatedString {
-                                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(choice.glyph) }
-                                    append(" ")
-                                    append(choice.label)
-                                }
-                            )
-                        }
-                    )
-                }
-            }
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
