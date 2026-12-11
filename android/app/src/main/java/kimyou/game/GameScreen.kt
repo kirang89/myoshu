@@ -69,13 +69,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -90,6 +94,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -286,7 +291,7 @@ private fun Game(
         boardAspect,
         modifier,
         board = {
-            Box(it.onGloballyPositioned { placed -> onBoardPlaced(placed.boundsInRoot().bottom) }) {
+            Box(it.boardShadow().onGloballyPositioned { placed -> onBoardPlaced(placed.boundsInRoot().bottom) }) {
                 Board(board, Modifier.fillMaxSize())
                 // Anchored to the board, so the popup can sit over the held point.
                 val marking = view.review?.marking
@@ -421,6 +426,23 @@ private fun Unavailable(message: String, modifier: Modifier) {
         )
     }
 }
+
+/**
+ * A soft contact shadow under the board, so it sits on the screen like a board on a table. Drawn
+ * behind it, so the wood hides all but the part below, and the rows that follow draw over it. Warm
+ * and light on a light screen, where it lifts the board; deeper on a dark one, where it barely shows.
+ */
+@Composable
+private fun Modifier.boardShadow(): Modifier {
+    val colours = MaterialTheme.colorScheme
+    val dark = colours.surface.luminance() < HALF
+    val colour = if (dark) Color.Black.copy(alpha = DARK_SHADOW) else colours.onSurface.copy(alpha = LIGHT_SHADOW)
+    return dropShadow(RectangleShape, Shadow(radius = 14.dp, color = colour, spread = (-2).dp, offset = DpOffset(0.dp, 7.dp)))
+}
+
+private const val LIGHT_SHADOW = 0.38f
+private const val DARK_SHADOW = 0.6f
+private const val HALF = 0.5f
 
 /** The WebView with the board. A new WebView can replace it (if Android killed the old one's renderer). */
 @Composable
