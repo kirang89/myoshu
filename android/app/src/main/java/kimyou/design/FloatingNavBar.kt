@@ -2,6 +2,7 @@ package kimyou.design
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,12 +13,11 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -31,8 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -40,24 +43,51 @@ import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
 
 /**
- * A pill of icons floating over the bottom of the screen, above the gesture bar, on frosted glass
- * (Glass.kt) that blurs what [haze]'s sources draw behind it, or on the solid tint when not [blur].
- * Screens under it leave [floatingNavBarClearance] at the end of their scrolling content, so their
- * last row can scroll clear of it.
+ * A small pill of icons, as wide as they need, centred over the bottom of the screen above the
+ * gesture bar, on frosted glass (Glass.kt) that blurs what [haze]'s sources draw behind it, or on
+ * the solid tint when not [blur]. While [hidden] it sinks below the screen's edge, shrinking a
+ * little and fading as it goes, and rises back with a soft settle. Screens under it leave
+ * [floatingNavBarClearance] at the end of their scrolling content, so their last row can scroll
+ * clear of it.
  */
 @Composable
-fun FloatingNavBar(haze: HazeState, blur: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun FloatingNavBar(
+    haze: HazeState,
+    blur: Boolean,
+    hidden: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit
+) {
     val look = MaterialTheme.colorScheme.glass(ink = MaterialTheme.colorScheme.onSurface)
+    val motion = MaterialTheme.motionScheme
+    // Leaving is quick and doesn't bounce; coming back uses the springier default, so it settles.
+    val away by animateFloatAsState(
+        if (hidden) 1f else 0f,
+        if (hidden) motion.fastSpatialSpec() else motion.defaultSpatialSpec(),
+        label = "away"
+    )
+    val opacity by animateFloatAsState(
+        if (hidden) 0f else 1f,
+        if (hidden) motion.fastEffectsSpec() else motion.defaultEffectsSpec(),
+        label = "opacity"
+    )
     Row(
         modifier
+            .graphicsLayer {
+                // Down past the screen's edge, from the bottom centre, so it sinks rather than slides.
+                transformOrigin = TransformOrigin(0.5f, 1f)
+                translationY = away * size.height
+                val scale = 1f - AWAY_SHRINK * away.coerceIn(0f, 1f)
+                scaleX = scale
+                scaleY = scale
+                alpha = opacity
+            }
+            .then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)
             .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(start = BAR_INSET, end = BAR_INSET, bottom = BAR_GAP)
-            .widthIn(max = BAR_MAX_WIDTH)
-            .fillMaxWidth()
+            .padding(bottom = BAR_GAP)
             .height(BAR_HEIGHT)
             .glass(look, CircleShape, haze, blur)
-            .padding(horizontal = 8.dp),
-        horizontalArrangement = Arrangement.SpaceAround,
+            .padding(horizontal = BAR_PADDING),
         verticalAlignment = Alignment.CenterVertically,
         content = content
     )
@@ -89,7 +119,7 @@ fun RowScope.FloatingNavItem(@DrawableRes icon: Int, label: String, selected: Bo
     }
     Box(
         Modifier
-            .weight(1f)
+            .width(ITEM_WIDTH)
             .fillMaxHeight()
             .then(press)
             .semantics { contentDescription = label },
@@ -113,13 +143,19 @@ fun RowScope.FloatingNavItem(@DrawableRes icon: Int, label: String, selected: Bo
 fun floatingNavBarClearance(): Dp =
     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BAR_GAP + BAR_HEIGHT + CLEARANCE_AIR
 
-/** Material 3 Expressive's floating toolbar is 64dp tall, 16dp in from the screen's edges. */
-private val BAR_HEIGHT = 64.dp
-private val BAR_INSET = 16.dp
+/**
+ * Compact: 56dp tall and only as wide as its icons, each in a 56dp slot, so it takes little of the
+ * screen and little of the eye. Every icon keeps a touch target well over 48dp.
+ */
+private val BAR_HEIGHT = 56.dp
+private val ITEM_WIDTH = 56.dp
+private val BAR_PADDING = 6.dp
 private val BAR_GAP = 8.dp
-private val BAR_MAX_WIDTH = 480.dp
 private val CLEARANCE_AIR = 16.dp
 
-/** The navigation bar's active indicator. */
-private val PILL_WIDTH = 56.dp
+/** The selected tab's indicator, narrower than the full bar's 56dp to suit the compact slots. */
+private val PILL_WIDTH = 48.dp
 private val PILL_HEIGHT = 32.dp
+
+/** How much smaller the bar is when fully away. */
+private const val AWAY_SHRINK = 0.1f

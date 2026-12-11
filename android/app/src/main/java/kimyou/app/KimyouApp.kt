@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -44,11 +45,14 @@ import kimyou.core.ProfileHeader
 import kimyou.core.ProfileIntent
 import kimyou.design.FloatingNavBar
 import kimyou.design.FloatingNavItem
+import kimyou.design.HideOnScroll
 import kimyou.design.Palette
 import kimyou.design.ThemeChoice
 import kimyou.design.floatingNavBarClearance
 import kimyou.design.isDark
 import kimyou.design.rememberBlurAllowed
+import kimyou.design.rememberHideOnScroll
+import kimyou.design.rememberTouchExploration
 import kimyou.game.GameActions
 import kimyou.game.GameScreen
 import kimyou.game.SgfDownload
@@ -91,6 +95,8 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
     val blur = rememberBlurAllowed()
     // Read inside the entries through state: Navigation keeps their content from the first composition.
     val blurring = rememberUpdatedState(blur)
+    // Scrolling a tab's screen towards its end tucks the bar away; back, or to either end, brings it.
+    val hide = rememberHideOnScroll()
     Box(Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = app.backStack,
@@ -102,18 +108,18 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                 NavEntry(screen, metadata = metadataOf(screen)) {
                     when (screen) {
                         Screen.SignIn -> SignInScreen(app.signIn, onSignIn = platform::signIn)
-                        Screen.Games -> UnderBar(haze, blurring) { Games(app, platform) }
+                        Screen.Games -> UnderBar(haze, blurring, hide) { Games(app, platform) }
                         is Screen.Game -> Game(app, platform, screen.id)
                         Screen.NewGame -> NewGame(app)
                         Screen.CreateChallenge -> CreateChallenge(app)
                         Screen.PastGames -> PastGames(app)
-                        Screen.Profile -> UnderBar(haze, blurring) { Profile(app) }
-                        Screen.Settings -> UnderBar(haze, blurring) { Settings(app, platform) }
+                        Screen.Profile -> UnderBar(haze, blurring, hide) { Profile(app) }
+                        Screen.Settings -> UnderBar(haze, blurring, hide) { Settings(app, platform) }
                     }
                 }
             }
         )
-        NavBar(app, haze, blur, Modifier.align(Alignment.BottomCenter))
+        NavBar(app, haze, blur, hide, Modifier.align(Alignment.BottomCenter))
     }
 }
 
@@ -123,10 +129,18 @@ private fun metadataOf(screen: Screen): Map<String, Any> = when (screen) {
     else -> emptyMap()
 }
 
-/** A tab's screen, drawn for the nav bar's glass to blur where it passes under the bar. */
+/**
+ * A tab's screen, drawn for the nav bar's glass to blur where it passes under the bar, and whose
+ * scrolling tells [hide] when the bar should step aside.
+ */
 @Composable
-private fun UnderBar(haze: HazeState, blur: State<Boolean>, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().then(if (blur.value) Modifier.hazeSource(haze) else Modifier)) { content() }
+private fun UnderBar(haze: HazeState, blur: State<Boolean>, hide: HideOnScroll, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .nestedScroll(hide.connection)
+            .then(if (blur.value) Modifier.hazeSource(haze) else Modifier)
+    ) { content() }
 }
 
 /**
@@ -134,8 +148,11 @@ private fun UnderBar(haze: HazeState, blur: State<Boolean>, content: @Composable
  * screen, which opens full screen, and back when one of them is on top again.
  */
 @Composable
-private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, modifier: Modifier) {
+private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, hide: HideOnScroll, modifier: Modifier) {
     val tab = app.backStack.tab()
+    // Each tab, and each return to one, starts with the bar in view.
+    LaunchedEffect(tab) { hide.show() }
+    val exploring = rememberTouchExploration()
     // While the bar leaves, it keeps showing the tab it left from.
     var shown by remember { mutableStateOf(Tab.GAMES) }
     if (tab != null) shown = tab
@@ -149,7 +166,7 @@ private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, modifier:
             fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
                 slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 }
     ) {
-        FloatingNavBar(haze, blur) {
+        FloatingNavBar(haze, blur, hidden = hide.hidden && !exploring) {
             FloatingNavItem(R.drawable.ic_board, stringResource(R.string.games_title), selected = shown == Tab.GAMES) {
                 app.selectTab(Tab.GAMES)
             }
