@@ -21,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kimyou.R
@@ -28,6 +30,8 @@ import kimyou.R
 /**
  * One line under a screen's top bar saying what's shown was saved, not live: "Offline · updated
  * 10:42". The core says when ([text] is "" while live); it slides away when OGS answers again.
+ * It's washed in the palette's calm red (its loss colour, not the louder error red), so it's
+ * noticed without alarming.
  */
 @Composable
 fun OfflineLine(text: String, modifier: Modifier = Modifier) {
@@ -40,7 +44,11 @@ fun OfflineLine(text: String, modifier: Modifier = Modifier) {
         exit = shrinkVertically() + fadeOut(),
         modifier = modifier
     ) {
-        Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
+        val colours = MaterialTheme.colorScheme
+        // A dark surface needs more of the red to show it at all.
+        val tint = if (colours.surface.luminance() < HALF) DARK_TINT else LIGHT_TINT
+        val red = lerp(colours.loss, colours.onSurface, INK_MUTE)
+        Surface(color = lerp(colours.surface, colours.loss, tint), modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -50,10 +58,18 @@ fun OfflineLine(text: String, modifier: Modifier = Modifier) {
                     painterResource(R.drawable.ic_cloud_off),
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = red
                 )
-                Text(shown, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(shown, style = MaterialTheme.typography.labelMedium, color = colours.onSurface)
             }
         }
     }
 }
+
+/** How much of the red is mixed into the surface behind the line, light and dark. */
+private const val LIGHT_TINT = 0.1f
+private const val DARK_TINT = 0.2f
+
+/** How far the icon's red is drawn towards the text colour, to calm it. */
+private const val INK_MUTE = 0.3f
+private const val HALF = 0.5f
