@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <background android:drawable="@color/board" />
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <!-- The grid and stones, inside the 66dp safe circle so no launcher's mask cuts them. -->
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <!-- Themed icons (Android 13+) tint this layer. -->
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <!-- Themed icons (Android 13+) tint this layer: the white stone hollow, so it stays apart in one colour. -->
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>

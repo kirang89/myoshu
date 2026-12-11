@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The launcher icon's background: the colour of a kaya board. -->
-    <color name="board">#DCB35C</color>
     <!-- Notifications' accent: the light theme's primary (burnt sienna). -->
     <color name="notification">#8B4A1C</color>
     <!-- The window behind Compose and the splash screen (dark versions in values-night). -->
