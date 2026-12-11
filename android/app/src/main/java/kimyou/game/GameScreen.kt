@@ -435,13 +435,15 @@ private fun Unavailable(message: String, modifier: Modifier) {
 @Composable
 private fun Modifier.boardShadow(): Modifier {
     val colours = MaterialTheme.colorScheme
-    val dark = colours.surface.luminance() < HALF
-    val colour = if (dark) Color.Black.copy(alpha = DARK_SHADOW) else colours.onSurface.copy(alpha = LIGHT_SHADOW)
-    return dropShadow(RectangleShape, Shadow(radius = 14.dp, color = colour, spread = (-2).dp, offset = DpOffset(0.dp, 7.dp)))
+    // On a dark screen a shadow is barely darker than the screen: deeper, and further, to show.
+    val shadow = if (colours.surface.luminance() < HALF) {
+        Shadow(radius = 18.dp, color = Color.Black.copy(alpha = 0.85f), spread = (-2).dp, offset = DpOffset(0.dp, 10.dp))
+    } else {
+        Shadow(radius = 16.dp, color = colours.onSurface.copy(alpha = 0.45f), spread = (-2).dp, offset = DpOffset(0.dp, 8.dp))
+    }
+    return dropShadow(RectangleShape, shadow)
 }
 
-private const val LIGHT_SHADOW = 0.38f
-private const val DARK_SHADOW = 0.6f
 private const val HALF = 0.5f
 
 /** The WebView with the board. A new WebView can replace it (if Android killed the old one's renderer). */
