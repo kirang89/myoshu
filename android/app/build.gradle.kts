@@ -68,6 +68,7 @@ dependencies {
     implementation(libs.androidx.navigation3.ui)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.work)
+    implementation(libs.haze)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

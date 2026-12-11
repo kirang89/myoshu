@@ -1,15 +1,35 @@
 package kimyou.app
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import kimyou.BuildConfig
+import kimyou.R
 import kimyou.challenges.CreateChallengeActions
 import kimyou.challenges.CreateChallengeScreen
 import kimyou.challenges.NewGameActions
@@ -22,9 +42,13 @@ import kimyou.core.NewGameIntent
 import kimyou.core.PastGamesIntent
 import kimyou.core.ProfileHeader
 import kimyou.core.ProfileIntent
+import kimyou.design.FloatingNavBar
+import kimyou.design.FloatingNavItem
 import kimyou.design.Palette
 import kimyou.design.ThemeChoice
+import kimyou.design.floatingNavBarClearance
 import kimyou.design.isDark
+import kimyou.design.rememberBlurAllowed
 import kimyou.game.GameActions
 import kimyou.game.GameScreen
 import kimyou.game.SgfDownload
@@ -62,27 +86,81 @@ interface PlatformActions {
 @Composable
 fun KimyouApp(app: AppController, platform: PlatformActions) {
     val slide = with(LocalDensity.current) { SLIDE.roundToPx() }
-    NavDisplay(
-        backStack = app.backStack,
-        onBack = app::back,
-        transitionSpec = { forward(slide) },
-        popTransitionSpec = { backward(slide) },
-        predictivePopTransitionSpec = { backward(slide) },
-        entryProvider = { screen ->
-            NavEntry(screen, metadata = if (screen == Screen.SignIn) mapOf(TOP_LEVEL to true) else emptyMap()) {
-                when (screen) {
-                    Screen.SignIn -> SignInScreen(app.signIn, onSignIn = platform::signIn)
-                    Screen.Games -> Games(app, platform)
-                    is Screen.Game -> Game(app, platform, screen.id)
-                    Screen.NewGame -> NewGame(app)
-                    Screen.CreateChallenge -> CreateChallenge(app)
-                    Screen.PastGames -> PastGames(app)
-                    Screen.Profile -> Profile(app)
-                    Screen.Settings -> Settings(app, platform)
+    // The nav bar floats over the tabs' screens, which are its glass's sources: it blurs them.
+    val haze = rememberHazeState()
+    val blur = rememberBlurAllowed()
+    // Read inside the entries through state: Navigation keeps their content from the first composition.
+    val blurring = rememberUpdatedState(blur)
+    Box(Modifier.fillMaxSize()) {
+        NavDisplay(
+            backStack = app.backStack,
+            onBack = app::back,
+            transitionSpec = { forward(slide) },
+            popTransitionSpec = { backward(slide) },
+            predictivePopTransitionSpec = { backward(slide) },
+            entryProvider = { screen ->
+                NavEntry(screen, metadata = metadataOf(screen)) {
+                    when (screen) {
+                        Screen.SignIn -> SignInScreen(app.signIn, onSignIn = platform::signIn)
+                        Screen.Games -> UnderBar(haze, blurring) { Games(app, platform) }
+                        is Screen.Game -> Game(app, platform, screen.id)
+                        Screen.NewGame -> NewGame(app)
+                        Screen.CreateChallenge -> CreateChallenge(app)
+                        Screen.PastGames -> PastGames(app)
+                        Screen.Profile -> UnderBar(haze, blurring) { Profile(app) }
+                        Screen.Settings -> Settings(app, platform)
+                    }
                 }
             }
+        )
+        NavBar(app, haze, blur, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+private fun metadataOf(screen: Screen): Map<String, Any> = when (screen) {
+    Screen.SignIn -> mapOf(TOP_LEVEL to true)
+    Screen.Games, Screen.Profile -> mapOf(TAB to true)
+    else -> emptyMap()
+}
+
+/** A tab's screen, drawn for the nav bar's glass to blur where it passes under the bar. */
+@Composable
+private fun UnderBar(haze: HazeState, blur: State<Boolean>, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().then(if (blur.value) Modifier.hazeSource(haze) else Modifier)) { content() }
+}
+
+/**
+ * Games, New game and Profile, while Games or Profile is on top. It slides away under any other
+ * screen, which opens full screen, and back when one of them is on top again.
+ */
+@Composable
+private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, modifier: Modifier) {
+    val tab = app.backStack.tab()
+    // While the bar leaves, it keeps showing the tab it left from.
+    var shown by remember { mutableStateOf(Tab.GAMES) }
+    if (tab != null) shown = tab
+    AnimatedVisibility(
+        visible = tab != null,
+        modifier = modifier,
+        enter =
+            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
+                slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
+        exit =
+            fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 }
+    ) {
+        FloatingNavBar(haze, blur) {
+            FloatingNavItem(R.drawable.ic_board, stringResource(R.string.games_title), selected = shown == Tab.GAMES) {
+                app.selectTab(Tab.GAMES)
+            }
+            FloatingNavItem(R.drawable.ic_add_circle, stringResource(R.string.new_game), selected = null) {
+                app.show(Screen.NewGame)
+            }
+            FloatingNavItem(R.drawable.ic_person, stringResource(R.string.open_profile), selected = shown == Tab.PROFILE) {
+                app.selectTab(Tab.PROFILE)
+            }
         }
-    )
+    }
 }
 
 /** How far screens slide as they change: a hint of direction, not the width of the screen. */
@@ -96,20 +174,16 @@ private fun Games(app: AppController, platform: PlatformActions) {
     LaunchedEffect(reported) { reported?.let(app::accountReported) }
     GamesScreen(
         view = view,
-        account = reported ?: app.lastAccount,
         askForNotifications = app.askForNotifications,
+        bottomSpace = floatingNavBarClearance(),
         actions = object : GamesActions {
             override fun refresh() = app.core.refreshGames()
 
             override fun openGame(gameId: Long) = app.openGame(gameId)
 
-            override fun newGame() = app.show(Screen.NewGame)
-
             override fun pastGames() = app.show(Screen.PastGames)
 
             override fun withdrawChallenge(challengeId: Long) = app.core.withdrawChallenge(challengeId)
-
-            override fun openProfile() = app.show(Screen.Profile)
 
             override fun allowNotifications() = platform.askForNotifications()
 
@@ -207,14 +281,13 @@ private fun Profile(app: AppController) {
         // Who I am is known before the profile is: the header shows at once.
         fallback = app.lastAccount?.let { ProfileHeader(it.name, flag = "", avatar = it.avatar) },
         version = BuildConfig.VERSION_NAME,
+        bottomSpace = floatingNavBarClearance(),
         actions = object : ProfileActions {
             override fun send(intent: ProfileIntent) = app.core.profile.send(intent)
 
             override fun openSettings() = app.show(Screen.Settings)
 
             override fun signOut() = app.signOut()
-
-            override fun back() = app.back()
         }
     )
 }

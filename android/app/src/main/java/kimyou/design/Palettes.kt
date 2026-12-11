@@ -232,7 +232,8 @@ private fun readableOn(accent: Color, background: Color, toward: Color): Color {
     return colour
 }
 
-private fun contrast(a: Color, b: Color): Float {
+/** WCAG's contrast ratio between two colours, from 1:1 to 21:1. */
+internal fun contrast(a: Color, b: Color): Float {
     val (lighter, darker) = listOf(a.luminance(), b.luminance()).sortedDescending()
     return (lighter + LUMINANCE_FLARE) / (darker + LUMINANCE_FLARE)
 }

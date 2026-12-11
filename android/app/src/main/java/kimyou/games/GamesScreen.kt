@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,7 +27,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
@@ -34,6 +35,7 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,20 +55,17 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kimyou.R
-import kimyou.core.AccountLine
 import kimyou.core.GameListEntry
 import kimyou.core.GamesView
 import kimyou.core.StoneColor
 import kimyou.core.Turn
 import kimyou.core.WaitingChallenge
-import kimyou.design.Avatar
 import kimyou.design.BoardThumbnail
 import kimyou.design.ConfirmDialog
 import kimyou.design.OfflineLine
@@ -83,13 +82,9 @@ interface GamesActions {
 
     fun openGame(gameId: Long)
 
-    fun newGame()
-
     fun pastGames()
 
     fun withdrawChallenge(challengeId: Long)
-
-    fun openProfile()
 
     fun allowNotifications()
 
@@ -99,38 +94,28 @@ interface GamesActions {
 /**
  * My active games, in three groups: waiting on me, being scored, waiting on them; then my open
  * challenges, waiting for an opponent; then my last few finished games, with See all for the rest.
- * Pull down to check OGS again; New game finds or posts a challenge; your avatar opens your
- * profile, which has settings and signing out.
+ * Pull down to check OGS again. The list runs to the bottom of the screen, under whatever floats
+ * there (the nav bar, with New game and Profile), and leaves [bottomSpace] at its end to scroll
+ * clear of it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Boolean, actions: GamesActions) {
+fun GamesScreen(view: GamesView?, askForNotifications: Boolean, bottomSpace: Dp, actions: GamesActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val list = rememberLazyListState()
-    // The button says what it does until the list scrolls, then shrinks to its icon.
-    val atTop by remember { derivedStateOf { list.firstVisibleItemIndex == 0 } }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             Column {
                 MediumFlexibleTopAppBar(
                     title = { Text(stringResource(R.string.games_title)) },
-                    actions = { ProfileButton(account, actions) },
                     scrollBehavior = scroll
                 )
                 OfflineLine(view?.offline.orEmpty())
             }
         },
-        floatingActionButton = {
-            if (view != null) {
-                ExtendedFloatingActionButton(
-                    onClick = actions::newGame,
-                    expanded = atTop,
-                    icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_game)) }
-                )
-            }
-        }
+        // The list goes under the gesture bar; bottomSpace keeps its end clear.
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { padding ->
         val pull = rememberPullToRefreshState()
         val refreshing = view?.loading == true && view.games.isNotEmpty()
@@ -154,7 +139,7 @@ fun GamesScreen(view: GamesView?, account: AccountLine?, askForNotifications: Bo
                 modifier = Modifier.fillMaxSize(),
                 skeleton = { GamesSkeleton() }
             ) {
-                if (view != null) GameList(view, askForNotifications, actions, list) { -scroll.state.heightOffset }
+                if (view != null) GameList(view, askForNotifications, bottomSpace, actions, list) { -scroll.state.heightOffset }
             }
         }
     }
@@ -174,7 +159,14 @@ private fun GamesSkeleton() {
 }
 
 @Composable
-private fun GameList(view: GamesView, askForNotifications: Boolean, actions: GamesActions, list: LazyListState, collapsedBy: () -> Float) {
+private fun GameList(
+    view: GamesView,
+    askForNotifications: Boolean,
+    bottomSpace: Dp,
+    actions: GamesActions,
+    list: LazyListState,
+    collapsedBy: () -> Float
+) {
     var withdrawing by remember { mutableStateOf<WaitingChallenge?>(null) }
     val groups = listOf(
         Group(ListSection.MINE, R.string.turn_mine, view.games.filter { it.turn == Turn.MINE }),
@@ -188,8 +180,9 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
         val measures = listMeasures()
         val counts = groups.associate { it.section to it.games.size } +
             mapOf(ListSection.WAITING to view.waiting.size, ListSection.FINISHED to view.finished.size)
-        // Sized for the list under the expanded app bar, so rows don't change size as it collapses.
-        val reserved = (if (askForNotifications) PROMPT_HEIGHT else 0.dp) + (if (showMessage) MESSAGE_HEIGHT else 0.dp)
+        // Sized for the list under the expanded app bar, so rows don't change size as it collapses,
+        // and above what floats at the bottom.
+        val reserved = (if (askForNotifications) PROMPT_HEIGHT else 0.dp) + (if (showMessage) MESSAGE_HEIGHT else 0.dp) + bottomSpace
         val available by remember(counts, measures, reserved) {
             derivedStateOf { (maxHeight - reserved).value + with(density) { collapsedBy().toDp().value } }
         }
@@ -203,8 +196,7 @@ private fun GameList(view: GamesView, askForNotifications: Boolean, actions: Gam
             modifier = Modifier
                 .widthIn(max = 640.dp)
                 .fillMaxSize(),
-            // Room at the bottom for the New game button.
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomSpace)
         ) {
             if (askForNotifications) {
                 item(key = "notifications") { Box(Modifier.itemMotion(this)) { NotificationsPrompt(actions) } }
@@ -412,14 +404,5 @@ private fun NotificationsPrompt(actions: GamesActions) {
                 }
             }
         }
-    }
-}
-
-/** My avatar, which opens my profile (and from there settings and signing out). */
-@Composable
-private fun ProfileButton(account: AccountLine?, actions: GamesActions) {
-    val label = stringResource(R.string.open_profile)
-    IconButton(onClick = actions::openProfile, modifier = Modifier.semantics { contentDescription = label }) {
-        Avatar(account?.name, account?.avatar)
     }
 }

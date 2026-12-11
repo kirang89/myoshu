@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -34,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -97,18 +100,18 @@ interface ProfileActions {
     fun openSettings()
 
     fun signOut()
-
-    fun back()
 }
 
 /**
  * My profile: who I am, my rating over time, and my rated games summed up in three cards (how do I
  * do, against whom, how much do I play). Settings, About and Sign out are in the ⋮ menu. The core
- * shows what it last fetched at once and checks OGS behind it; pull down to check now.
+ * shows what it last fetched at once and checks OGS behind it; pull down to check now. It's a tab
+ * on the nav bar, so it has no back arrow; the cards run under the bar and leave [bottomSpace] at
+ * their end to scroll clear of it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String, actions: ProfileActions) {
+fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String, bottomSpace: Dp, actions: ProfileActions) {
     // The bar fills once the cards scroll under it, a step above them (they're surfaceContainer),
     // so the two surfaces stay apart where they overlap. It follows the scroll position rather than
     // a scroll behaviour: the pull-to-refresh in between takes some of the scrolling a behaviour
@@ -125,17 +128,14 @@ fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String,
             Column {
                 TopAppBar(
                     title = {},
-                    navigationIcon = {
-                        IconButton(onClick = actions::back) {
-                            Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                        }
-                    },
                     actions = { ProfileMenu(version, actions) },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor)
                 )
                 OfflineLine(view?.offline.orEmpty())
             }
-        }
+        },
+        // The cards go under the gesture bar; bottomSpace keeps their end clear.
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { padding ->
         val pull = rememberPullToRefreshState()
         // The spinner answers a pull only. The profile also checks OGS quietly each time it opens
@@ -176,7 +176,7 @@ fun ProfileScreen(view: ProfileView?, fallback: ProfileHeader?, version: String,
                     .widthIn(max = 640.dp)
                     .fillMaxSize()
                     .verticalScroll(content)
-                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+                    .padding(start = 16.dp, end = 16.dp, bottom = bottomSpace),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Header(view?.header ?: fallback)

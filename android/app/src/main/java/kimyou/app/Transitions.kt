@@ -19,11 +19,15 @@ import androidx.navigation3.scene.Scene
  * Moving into a screen and back out of it is "forward and backward": both screens slide a short way
  * along the x axis, the old one fading out quickly before the new one fades in, so the two are never
  * half-visible over each other. Back mirrors it. Signing in or out isn't a step in a hierarchy, so it
- * is "top level": the old screen fades out, then the new one fades in, with no movement.
+ * is "top level": the old screen fades out, then the new one fades in, with no movement. Nor is
+ * going from one tab on the nav bar to another, which fades the same way.
  */
 
 /** Metadata on a screen that comes and goes with the top-level fade (signing in and out). */
 const val TOP_LEVEL = "kimyou.topLevel"
+
+/** Metadata on a tab's screen (Tabs.kt): going from one tab to another is a top-level fade too. */
+const val TAB = "kimyou.tab"
 
 /** One screen opening over another. */
 fun AnimatedContentTransitionScope<Scene<Screen>>.forward(slide: Int): ContentTransform =
@@ -33,8 +37,11 @@ fun AnimatedContentTransitionScope<Scene<Screen>>.forward(slide: Int): ContentTr
 fun AnimatedContentTransitionScope<Scene<Screen>>.backward(slide: Int): ContentTransform =
     if (isTopLevel()) topLevel() else sharedAxis(-slide)
 
-private fun AnimatedContentTransitionScope<Scene<Screen>>.isTopLevel(): Boolean =
-    listOf(initialState, targetState).any { scene -> scene.entries.any { it.metadata[TOP_LEVEL] == true } }
+private fun AnimatedContentTransitionScope<Scene<Screen>>.isTopLevel(): Boolean {
+    val scenes = listOf(initialState, targetState)
+    return scenes.any { scene -> scene.entries.any { it.metadata[TOP_LEVEL] == true } } ||
+        scenes.all { scene -> scene.entries.lastOrNull()?.metadata?.get(TAB) == true }
+}
 
 /** Both screens slide by [slide] px (negative for back); the old one fades out before the new one fades in. */
 private fun sharedAxis(slide: Int): ContentTransform =

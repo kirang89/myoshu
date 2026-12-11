@@ -6,6 +6,7 @@ activity = "1.13.0"
 browser = "1.10.0"
 composeBom = "2026.12.00"
 core = "1.19.1"
+haze = "1.7.3"
 lifecycle = "2.11.1"
 navigation3 = "1.2.2"
 webkit = "1.18.0"
@@ -26,6 +27,7 @@ androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-ru
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }
 androidx-navigation3-ui = { module = "androidx.navigation3:navigation3-ui", version.ref = "navigation3" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
+haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 androidx-work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 junit = { module = "junit:junit", version.ref = "junit" }
 # Android's org.json is a stub in local unit tests; this is the real thing.

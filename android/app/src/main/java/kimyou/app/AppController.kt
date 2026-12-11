@@ -142,15 +142,19 @@ class AppController(private val context: Context, private val scope: CoroutineSc
 
     /** A challenge was accepted: its game takes the place of the New game screens, so back returns to the games list. */
     fun challengeAccepted(gameId: Long) {
-        leaveNewGame()
+        selectTab(Tab.GAMES)
         openGame(gameId)
     }
 
     /** My challenge is posted: back to the games list, where it waits for an opponent. */
-    fun challengePosted() = leaveNewGame()
+    fun challengePosted() = selectTab(Tab.GAMES)
 
-    private fun leaveNewGame() {
-        backStack.removeAll { it == Screen.NewGame || it == Screen.CreateChallenge }
+    /** A tab on the nav bar: the back stack becomes [withTab]'s, keeping the screens it shares with it. */
+    fun selectTab(tab: Tab) {
+        val next = backStack.withTab(tab)
+        val kept = backStack.zip(next).takeWhile { (now, then) -> now == then }.size
+        while (backStack.size > kept) backStack.removeAt(backStack.lastIndex)
+        backStack += next.drop(kept)
     }
 
     /** Opens a screen on top, unless it's showing already (a double tap). */
