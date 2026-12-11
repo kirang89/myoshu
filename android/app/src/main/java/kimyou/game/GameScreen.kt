@@ -319,7 +319,7 @@ private fun ReviewTree(review: ReviewView, boardBottom: Float?, topBarBottom: Fl
     TreeSheet(review.tree, boardBottom, topBarBottom, send)
 }
 
-/** "Game with nakade"; in a review, the result under it: "Lost by resignation · 3 Dec". */
+/** "kiran vs nakade"; in a review, the result under it: "Lost by resignation · 3 Dec". */
 @Composable
 private fun GameTitle(gameId: Long, view: GameView?, loaded: GameView?, modifier: Modifier) {
     Column(modifier) {
@@ -354,7 +354,13 @@ private fun ReviewNotices(review: ReviewView?, snackbar: SnackbarHostState) {
 @Composable
 private fun title(gameId: Long, view: GameView?): String {
     val opponent = view?.let { opponentLine(it).name }.orEmpty()
-    return if (opponent.isEmpty()) stringResource(R.string.game_title_loading, gameId) else stringResource(R.string.game_title, opponent)
+    // The bottom player first: me, or Black when watching.
+    val me = view?.player(bottomColor(view))?.name.orEmpty()
+    return if (opponent.isEmpty() || me.isEmpty()) {
+        stringResource(R.string.game_title_loading, gameId)
+    } else {
+        stringResource(R.string.game_title, me, opponent)
+    }
 }
 
 /** The players, top and bottom: me at the bottom, nearest the buttons; when watching, Black. */
