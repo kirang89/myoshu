@@ -136,7 +136,7 @@ test('a game seen before opens offline to be looked through, but not played', as
 
   screen.dispatch({ type: 'tap', point: { x: 6, y: 6 } });
   assert.equal(view().board?.preview, null);
-  assert.equal(view().message, 'You can play once you’re back online.');
+  assert.equal(view().message, '', 'the offline line says why; no notice on top');
 
   screen.dispatch({ type: 'show-move', move: 1 });
   assert.equal(view().navigation?.shown, 1, 'moves can be stepped through');

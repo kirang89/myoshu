@@ -219,9 +219,7 @@ export function openGameScreen(account: Account, gameId: number, options: GameSc
         channel?.chat(text, shownGameMove(record));
       }
     } else if (!isLive() || !channel) {
-      if (intent.type === 'tap' && record.phase !== 'finished' && mine) {
-        notice = account.online() ? 'You can play once OGS answers.' : 'You can play once you’re back online.';
-      }
+      // Not connected: the board takes no moves. The offline line already says why.
     } else if (intent.type === 'tap') {
       if (record.phase === 'finished') {
         // A finished game is for looking back through; the board takes no moves.
