@@ -6,17 +6,17 @@ Myoshu (妙手, *myōshu*, the go term for a brilliant move) is an [OGS](https:/
 
 ## Features
 
-- Sign in with OGS in a browser tab over the app. Myoshu never sees the password. The session renews itself and lasts until I sign out.
-- List my active OGS games, with the ones waiting on me first. Pull down to check again.
-- Start a correspondence game: accept someone's open challenge (only ones I can accept, filtered by board size and ranked), or post my own. Mine wait on the games list until someone accepts, and can be withdrawn.
-- Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
-- Step back through a game's moves and return to the latest one.
-- Chat with my opponent, each line tagged with the move it was said at.
-- Score a finished game: tap groups to mark them dead or alive, then accept the score or resume play. The count shows as I mark.
-- Look back over my finished games, newest first, and review one: variations, notes, ratings and marks, kept on the phone, and saved to Downloads as an SGF file when I want it.
-- See my profile: rating and results.
-- Get a notification when it's my move, from a check that runs every 15 minutes while the app is closed.
-- Warm light and dark themes, following the system or chosen in Settings.
+- **Your move comes first.** Games waiting on you sit at the top of the list. Pull down to refresh.
+- **Tap, then Submit.** A tapped stone is only a preview until you send it, so a slip of the finger doesn't cost a game. Pass and Resign ask before they act.
+- **Clocks that tick.** Main time, byo-yomi, Canadian and per-move time count down as you play.
+- **A nudge when it's your turn.** A check every 15 minutes sends a notification, even with the app closed.
+- **Find a game.** Browse the open correspondence challenges you can accept, filtered by board size and whether they're ranked, or post your own and withdraw it any time.
+- **Talk across the board.** Chat with your opponent, with each message tagged with the move it was sent on.
+- **Score together.** Tap groups to mark them dead or alive and watch the count change, then accept the result or resume play.
+- **Study your games.** Step back through any game's moves. Review finished ones with variations, notes, ratings and marks, kept on your phone, and save any of them to Downloads as an SGF.
+- **Your profile.** Rating and results at a glance.
+- **Safe sign-in.** You sign in to OGS in a browser tab, so Myoshu never sees your password. The session renews itself until you sign out.
+- **Warm light and dark themes**, following the system or set in Settings.
 
 Myoshu plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other games show in the list but open with a message saying why they can't be played here.
 
