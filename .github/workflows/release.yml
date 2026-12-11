@@ -67,12 +67,13 @@ jobs:
 
       - uses: extractions/setup-just@v3
 
+      # ktlint's runnable jar on the Java above; its native Linux binary crashes on start.
       - name: Install ktlint and detekt
         run: |
           bin="$RUNNER_TEMP/bin"
           mkdir -p "$bin"
           curl -fsSL -o "$bin/ktlint" \
-            "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint_linux-x86-64"
+            "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint"
           curl -fsSL -o "$RUNNER_TEMP/detekt-cli.jar" \
             "https://github.com/detekt/detekt/releases/download/v$DETEKT_VERSION/detekt-cli-$DETEKT_VERSION-all.jar"
           printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$RUNNER_TEMP/detekt-cli.jar" > "$bin/detekt"
