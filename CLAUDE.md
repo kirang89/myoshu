@@ -69,7 +69,7 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 - adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.kimyou/kimyou.app.MainActivity`; the emulator is `emulator-5554` (1080×2400; `just emulator` starts it). With a phone connected too, adb, Gradle and `just device` need `ANDROID_SERIAL=<serial>`.
 - On online-go.com the signed-in account plays real games: never press Submit, Pass or Resign, accept a challenge (Play) or post one. Tapping a point and then Cancel is safe, and so is browsing New game and the form.
 - If testing changes the look, put it back afterwards: `just device look dark realistic` (what the user uses).
-- Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` uses `sips`).
+- Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` crops with ImageMagick's `magick`).
 
 ## Shell
 

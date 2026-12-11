@@ -148,9 +148,10 @@ shot() {
   local file="${1:-/tmp/kimyou-shot.png}" crop="${2:-}"
   "$ADB" exec-out screencap -p >"$file"
   if [[ -n "$crop" ]]; then
-    [[ "$crop" =~ ^([0-9]+)x([0-9]+)\+([0-9]+)\+([0-9]+)$ ]] || die "crop is WxH+X+Y, e.g. 1080x760+0+1300"
-    sips -c "${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}" --cropOffset "${BASH_REMATCH[4]}" "${BASH_REMATCH[3]}" \
-      "$file" --out "$file" >/dev/null
+    [[ "$crop" =~ ^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$ ]] || die "crop is WxH+X+Y, e.g. 1080x760+0+1300"
+    # sips ignores --cropOffset on current macOS and returns the whole screen; ImageMagick crops.
+    command -v magick >/dev/null || die "cropping needs ImageMagick: brew install imagemagick"
+    magick "$file" -crop "$crop" +repage "$file"
   fi
   echo "$file"
 }
