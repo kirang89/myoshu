@@ -2,7 +2,7 @@
 
 # Myoshu
 
-Myoshu (妙手, *myōshu*, the go term for a brilliant move) is an Android app for playing my games on [OGS](https://online-go.com), with the board drawn by [Goban](https://github.com/kirang89/goban). The game logic, the OGS connection and each screen's state are a TypeScript core that knows nothing about how it is drawn. The screens are native Android (Jetpack Compose, Material 3 Expressive); only the board is drawn by Goban, in a WebView.
+Myoshu (妙手, *myōshu*, the go term for a brilliant move) is an [OGS](https://online-go.com) client for Android. The board is drawn by [Goban](https://github.com/kirang89/goban).
 
 ## Features
 
@@ -19,13 +19,6 @@ Myoshu (妙手, *myōshu*, the go term for a brilliant move) is an Android app f
 - Warm light and dark themes, following the system or chosen in Settings.
 
 Myoshu plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other games show in the list but open with a message saying why they can't be played here.
-
-## What it doesn't do
-
-- It starts and accepts only correspondence games, not live or blitz ones.
-- It accepts only open two-player challenges: no team (rengo) games and no invitations.
-- It plays only on OGS.
-- It is Android only, and isn't on the Play Store.
 
 ## Install
 
