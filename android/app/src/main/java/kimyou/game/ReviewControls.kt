@@ -175,7 +175,8 @@ private fun ContextRow(review: ReviewView, send: (GameIntent) -> Unit, trailing:
 
                 review.hint.isNotEmpty() -> Text(
                     review.hint,
-                    style = MaterialTheme.typography.bodyMedium,
+                    // A touch smaller than body text: it's a tip, not content.
+                    style = MaterialTheme.typography.bodyMedium.let { it.copy(fontSize = (it.fontSize.value - 1).sp) },
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
