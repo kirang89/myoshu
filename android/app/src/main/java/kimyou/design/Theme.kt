@@ -43,15 +43,16 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
 
 /**
  * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in Kimyou's warm
- * colours (Look.kt), like a wooden board in lamplight: warm paper with burnt sienna when light, dark
+ * colours (Look.kt) or monochrome, one palette for light and one for dark. Kimyou's is like a
+ * wooden board in lamplight: warm paper with burnt sienna when light, dark
  * umber with honey when dark. Text is set in Allo (Type.kt). The colours are fixed rather than taken
  * from the wallpaper (dynamic colour), so the warmth stays. Every text colour has at least 4.5:1
  * contrast with the surfaces it sits on.
  */
 @Composable
-fun KimyouTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
-    ModeFade(choice.isDark(), background = { kimyouLook(it).scheme.background }) { dark ->
-        val look = kimyouLook(dark)
+fun KimyouTheme(choice: ThemeChoice, light: Palette, dark: Palette, content: @Composable () -> Unit) {
+    val target = if (choice.isDark()) dark.look(dark = true) else light.look(dark = false)
+    LookFade(target) { look ->
         CompositionLocalProvider(LocalWin provides look.win, LocalLoss provides look.loss) {
             MaterialExpressiveTheme(
                 colorScheme = look.scheme,
@@ -64,32 +65,32 @@ fun KimyouTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
 }
 
 /**
- * Light and dark swap in a fade-through, Material's pattern for unrelated content: the old screen
+ * Light and dark, or one palette and another, swap in a fade-through, Material's pattern for unrelated content: the old screen
  * fades out, then the new one fades in. Easing each colour across instead would take text and
  * background through the same grey at once, and the text would vanish halfway; so would a cross
  * fade. Restyling the whole app takes a while, so it happens unseen: a still of the old screen
- * covers it, then fades out to the background, and the app fades in in [content]'s new mode.
+ * covers it, then fades out to the background, and the app fades in in [content]'s new look.
  */
 @Composable
-private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Composable (dark: Boolean) -> Unit) {
-    var shownDark by remember { mutableStateOf(dark) }
+private fun LookFade(look: Look, content: @Composable (Look) -> Unit) {
+    var shown by remember { mutableStateOf(look) }
     val screen = rememberGraphicsLayer()
     var still by remember { mutableStateOf<ImageBitmap?>(null) }
     val stillAlpha = remember { Animatable(0f) }
     val appAlpha = remember { Animatable(1f) }
-    LaunchedEffect(dark) {
-        if (dark == shownDark) return@LaunchedEffect
+    LaunchedEffect(look) {
+        if (look == shown) return@LaunchedEffect
         try {
             still = screen.toImageBitmap()
             stillAlpha.snapTo(1f)
             appAlpha.snapTo(0f)
-            shownDark = dark
+            shown = look
             // Frames for the app to restyle and draw, unseen under the still.
             repeat(RESTYLE_FRAMES) { withFrameNanos { } }
             stillAlpha.animateTo(0f, tween(FADE_OUT_MS))
             appAlpha.animateTo(1f, tween(THEME_FADE_MS - FADE_OUT_MS))
         } finally {
-            // Also when the mode flips again partway: never left hidden or covered.
+            // Also when the look changes again partway: never left hidden or covered.
             still = null
             withContext(NonCancellable) {
                 stillAlpha.snapTo(0f)
@@ -97,7 +98,7 @@ private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Co
             }
         }
     }
-    val backdrop by animateColorAsState(background(shownDark), KimyouMotion.slowEffectsSpec(), label = "backdrop")
+    val backdrop by animateColorAsState(shown.scheme.background, KimyouMotion.slowEffectsSpec(), label = "backdrop")
     Box(
         Modifier
             .fillMaxSize()
@@ -117,7 +118,7 @@ private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Co
                     drawLayer(screen)
                 }
         ) {
-            content(shownDark)
+            content(shown)
         }
     }
 }

@@ -102,6 +102,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_light_colours">Light colours</string>
+    <string name="settings_dark_colours">Dark colours</string>
+    <string name="palette_kimyou" translatable="false">Kimyou</string>
+    <string name="palette_monochrome">Monochrome</string>
     <string name="settings_board">Board</string>
     <string name="board_classic">Classic</string>
     <string name="board_realistic">Realistic</string>

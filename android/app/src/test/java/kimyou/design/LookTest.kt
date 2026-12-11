@@ -7,8 +7,7 @@ import org.junit.Test
 class LookTest {
     @Test
     fun `text reads at 4_5 to 1 on every surface, light and dark`() {
-        val faint = listOf(false, true).flatMap { dark ->
-            val look = kimyouLook(dark)
+        val faint = looks().flatMap { (name, look) ->
             val scheme = look.scheme
             val texts = mapOf(
                 "onSurface" to scheme.onSurface,
@@ -24,9 +23,9 @@ class LookTest {
                 "surfaceContainerHighest" to scheme.surfaceContainerHighest
             )
             texts.flatMap { (role, text) ->
-                surfaces.mapNotNull { (name, surface) ->
+                surfaces.mapNotNull { (surfaceName, surface) ->
                     val ratio = contrast(text, surface)
-                    if (ratio < 4.5f) "${if (dark) "dark" else "light"} $role on $name: $ratio" else null
+                    if (ratio < 4.5f) "$name $role on $surfaceName: $ratio" else null
                 }
             }
         }
@@ -35,7 +34,22 @@ class LookTest {
 
     @Test
     fun `dark is dark and light is light`() {
-        assertTrue(kimyouLook(dark = true).scheme.surface.luminance() < 0.5f)
-        assertTrue(kimyouLook(dark = false).scheme.surface.luminance() > 0.5f)
+        for (palette in Palette.entries) {
+            assertTrue("$palette dark", palette.look(dark = true).scheme.surface.luminance() < 0.5f)
+            assertTrue("$palette light", palette.look(dark = false).scheme.surface.luminance() > 0.5f)
+        }
+    }
+
+    @Test
+    fun `filled buttons' labels read at 4_5 to 1`() {
+        val faint = looks().mapNotNull { (name, look) ->
+            val ratio = contrast(look.scheme.onPrimary, look.scheme.primary)
+            if (ratio < 4.5f) "$name: $ratio" else null
+        }
+        assertTrue(faint.joinToString("\n"), faint.isEmpty())
+    }
+
+    private fun looks() = Palette.entries.flatMap { palette ->
+        listOf(false, true).map { dark -> "$palette ${if (dark) "dark" else "light"}" to palette.look(dark) }
     }
 }

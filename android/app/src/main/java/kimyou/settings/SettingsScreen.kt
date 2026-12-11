@@ -51,15 +51,19 @@ import kimyou.R
 import kimyou.core.BoardStyle
 import kimyou.design.ConfirmDialog
 import kimyou.design.ConnectedChoice
+import kimyou.design.Palette
 import kimyou.design.ThemeChoice
 import kimyou.design.Unfold
 
 /** What the settings screen shows. */
-data class SettingsState(val theme: ThemeChoice, val boardStyle: BoardStyle)
+data class SettingsState(val theme: ThemeChoice, val lightPalette: Palette, val darkPalette: Palette, val boardStyle: BoardStyle)
 
 /** What the settings screen can ask for. */
 interface SettingsActions {
     fun setTheme(choice: ThemeChoice)
+
+    /** The palette for dark mode, or for light. */
+    fun setPalette(dark: Boolean, palette: Palette)
 
     fun setBoardStyle(style: BoardStyle)
 
@@ -105,6 +109,23 @@ fun SettingsScreen(state: SettingsState, bottomSpace: Dp, actions: SettingsActio
                     label = { stringResource(it.label) },
                     onSelect = actions::setTheme
                 )
+                // Both, whichever mode shows: System switches between them with the phone.
+                Spacer(Modifier.height(16.dp))
+                Label(R.string.settings_light_colours)
+                ConnectedChoice(
+                    options = Palette.entries,
+                    selected = state.lightPalette,
+                    label = { stringResource(it.label) },
+                    onSelect = { actions.setPalette(dark = false, palette = it) }
+                )
+                Spacer(Modifier.height(16.dp))
+                Label(R.string.settings_dark_colours)
+                ConnectedChoice(
+                    options = Palette.entries,
+                    selected = state.darkPalette,
+                    label = { stringResource(it.label) },
+                    onSelect = { actions.setPalette(dark = true, palette = it) }
+                )
                 Spacer(Modifier.height(16.dp))
                 Label(R.string.settings_board)
                 ConnectedChoice(
@@ -141,6 +162,12 @@ private val ThemeChoice.label: Int
         ThemeChoice.SYSTEM -> R.string.theme_system
         ThemeChoice.LIGHT -> R.string.theme_light
         ThemeChoice.DARK -> R.string.theme_dark
+    }
+
+private val Palette.label: Int
+    get() = when (this) {
+        Palette.KIMYOU -> R.string.palette_kimyou
+        Palette.MONOCHROME -> R.string.palette_monochrome
     }
 
 private val BoardStyle.label: Int

@@ -18,20 +18,22 @@ class GlassTest {
 
     @Test
     fun `icons keep 3 to 1 on light glass over pure black, and on dark glass over a blurred bright page`() {
-        val faint = listOf(false, true).mapNotNull { dark ->
-            val scheme = kimyouLook(dark).scheme
-            val ink = scheme.onSurface
-            val look = scheme.glass(ink)
-            val behind = if (dark) BLURRED_BRIGHT else Color.Black
-            val ratio = contrast(ink, over(look.tint.copy(alpha = look.alpha), behind))
-            if (ratio < 3f) "${if (dark) "dark" else "light"}: $ratio" else null
+        val faint = Palette.entries.flatMap { palette ->
+            listOf(false, true).mapNotNull { dark ->
+                val scheme = palette.look(dark).scheme
+                val ink = scheme.onSurface
+                val look = scheme.glass(ink)
+                val behind = if (dark) BLURRED_BRIGHT else Color.Black
+                val ratio = contrast(ink, over(look.tint.copy(alpha = look.alpha), behind))
+                if (ratio < 3f) "$palette ${if (dark) "dark" else "light"}: $ratio" else null
+            }
         }
         assertTrue(faint.joinToString("\n"), faint.isEmpty())
     }
 
     @Test
     fun `dark glass is thinner than light`() {
-        val scheme = kimyouLook(dark = true).scheme
+        val scheme = Palette.KIMYOU.look(dark = true).scheme
         assertEquals(DARK_GLASS_ALPHA, scheme.glass(scheme.onSurface).alpha, 0.001f)
     }
 

@@ -11,8 +11,19 @@ import androidx.compose.ui.graphics.luminance
  */
 data class Look(val scheme: ColorScheme, val win: Color, val loss: Color)
 
-/** Kimyou's warm look, light or dark (Theme.kt has the schemes). */
-fun kimyouLook(dark: Boolean): Look = if (dark) Look(WarmDark, WarmWinDark, WarmLossDark) else Look(WarmLight, WarmWinLight, WarmLossLight)
+/**
+ * The colour palettes. Light and dark each take one (AppSettings), so the light can be Kimyou's
+ * warm paper and the dark monochrome, say. Kimyou's schemes are in Theme.kt, Monochrome's in
+ * Monochrome.kt.
+ */
+enum class Palette { KIMYOU, MONOCHROME }
+
+fun Palette.look(dark: Boolean): Look = when (this) {
+    Palette.KIMYOU -> if (dark) Look(WarmDark, WarmWinDark, WarmLossDark) else Look(WarmLight, WarmWinLight, WarmLossLight)
+
+    // No hue but the board's; the result colours stay, as the only way to tell won from lost.
+    Palette.MONOCHROME -> if (dark) Look(MonoDark, WarmWinDark, WarmLossDark) else Look(MonoLight, WarmWinLight, WarmLossLight)
+}
 
 /**
  * Kimyou's own greens for a game won and reds for a game lost, at 4.5:1 or more on its surfaces;
