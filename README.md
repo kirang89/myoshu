@@ -33,7 +33,7 @@ Every push to `main` publishes a signed APK on the [Releases page](https://githu
 
 ## Building and developing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) covers setting up, signing in to OGS from your own build, releases, the architecture, and running the checks.
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setting up, signing in to OGS from your own build, releases, and running the checks.
 
 ## License
 

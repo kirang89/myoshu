@@ -1,6 +1,6 @@
 # Contributing to Myoshu
 
-How to build Myoshu, sign it in to OGS, release it, and how it is put together. [README.md](README.md) says what the app is and how to install it.
+How to build Myoshu, sign it in to OGS, and release it. [README.md](README.md) says what the app is and how to install it.
 
 ## Setup
 
@@ -107,85 +107,6 @@ The fake answers every call the app makes, REST and the live socket, in OGS's ow
    ```
 
 After that the phone can be unplugged; the app stays signed in. To update it, plug in and run `just install` again. Android 11 and later can also do this over Wi-Fi: Developer options → Wireless debugging, then `adb pair` and `adb connect` with the addresses it shows.
-
-## Architecture
-
-```mermaid
-%%{init: {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "themeVariables": {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "fontSize": "13px"}, "flowchart": {"nodeSpacing": 20, "rankSpacing": 40, "padding": 8}}}%%
-flowchart LR
-    subgraph android ["Android app, Kotlin (android/app/src/main/java/myoshu/)"]
-        App("<b>App</b><br/>app/")
-        Screens2("<b>Screens</b><br/>signin/, games/, game/, challenges/, settings/")
-        Host("<b>Core host</b><br/>core/")
-        Account("<b>Account</b><br/>account/")
-        Turns("<b>Turn check</b><br/>turns/, ogs/")
-    end
-
-    subgraph webview ["WebView (webview/)"]
-        Native("<b>Native host</b><br/>webview/src/native/")
-        Board("<b>Goban board</b><br/>webview/src/board/")
-    end
-
-    subgraph core ["Core, no DOM (core/src/)"]
-        Screens("<b>Screens</b><br/>core/src/screens/")
-        Game("<b>Game</b><br/>core/src/game/")
-        Ogs("<b>OGS</b><br/>core/src/ogs/")
-    end
-
-    App --> Screens2
-    App --> Account
-    App --> Turns
-    Screens2 -->|intents| Host
-    Host -->|views| Screens2
-    Host -->|bridge| Native
-    Native --> Screens
-    Native --> Board
-    Host -->|token| Account
-    Turns --> Account
-    Screens --> Game
-    Screens --> Ogs
-    Ogs --> Game
-
-    classDef part fill:#8c959f1f,stroke:#8c959f,stroke-width:1px
-    class App,Screens2,Host,Account,Turns,Native,Board,Screens,Game,Ogs part
-    style android fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
-    style webview fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
-    style core fill:#8c959f0d,stroke:#8c959f80,stroke-width:1px
-```
-
-The core has three parts, and each hides one thing:
-
-- **Game** (`core/src/game/`) is the domain: game records, clocks, challenges, and the rules. `rules.ts` is the only module that uses Goban's game functions, so the rest of the core doesn't depend on them.
-- **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records and its seek graph into open challenges, and `connection.ts` keeps the socket up, sends moves, and posts, accepts and withdraws challenges.
-- **Screens** (`core/src/screens/`) hold each screen's state. A renderer subscribes to a screen and gets a *view*: plain JSON that says what to show, down to which buttons to offer, what they say, and whether to ask first. It sends back *intents*, such as a tap on a point, a press of Submit, or a move to show. `views.ts` is the whole contract between the core and a renderer.
-
-The core runs in one WebView for the life of the app. `CoreHost` (`myoshu/core/`) owns it: it passes intents in and views out as JSON, and decodes the views into Kotlin types (`CoreViews.kt`). The page in the WebView draws nothing but the board; the screens around it are Compose, and every button is native. Only taps on the board go through the WebView.
-
-The Android packages each hide one thing, and depend one way, towards `account` and `core`:
-
-- **account** is OAuth with OGS: the Auth Tab sign-in with PKCE, keeping the tokens, renewing them before they expire, and revoking them on sign-out. Everyone else asks it for a token. There is one per process, because OGS replaces the refresh token on each renewal, and the app and the background check both renew.
-- **core** is the bridge to the TypeScript core.
-- **signin**, **games**, **game**, **challenges** (New game and Create challenge) and **settings** are the screens. Each takes its state and an interface of actions, and knows nothing of the others.
-- **turns** is the background check and its notifications; **ogs** is the three REST calls Kotlin makes.
-- **design** is the theme and shared pieces (the stone, the confirm dialog).
-- **app** ties them together: the activity, the back stack (Navigation 3), and keeping the core, the turn check and the screens in step with who is signed in.
-
-`just dev` runs the same core with a plain web UI (`webview/src/dev/`), for working on the core in a desktop browser.
-
-`oauth/` is not part of the app: it's the server at `myoshu.kirang.in` that OGS's sign-in redirects to (see [OGS sign-in](#ogs-sign-in)).
-
-The boundaries are checked: the core's `tsconfig.json` has no DOM types, and import rules in `oxlint.config.mts` keep Goban inside `rules.ts` and OGS's socket inside `connection.ts`, make the WebView code import the core only through `@core`, and keep the board apart from the native host and the dev UI.
-
-### Design
-
-Myoshu follows [Android's design guidelines](https://developer.android.com/design/ui/mobile) and targets Android 17:
-
-- It draws edge to edge and supports predictive back.
-- On wide screens (landscape, tablets, foldables), the board sits beside the controls, and lists stay phone-width.
-- It asks for the notification permission in context, on the games list, saying what it's for. Settings links to Android's notification settings.
-- Pass and Resign are in the overflow menu, away from the buttons used every move. Both ask first; Resign is in the error colour.
-
-The theme is Material 3 Expressive (`MaterialExpressiveTheme`, expressive motion, shape-morphing buttons, connected button groups, the loading indicator) in one warm palette: cream paper and burnt sienna in light, dark umber and honey in dark. Dynamic colour is off, on purpose, so the palette stays warm. Some Expressive components are still experimental and are opted into where used.
 
 ## Making a change
 
