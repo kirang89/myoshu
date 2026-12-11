@@ -573,25 +573,29 @@ private fun ProfileMenu(version: String, actions: ProfileActions) {
             listOf(MenuEntry(R.drawable.ic_logout, R.string.sign_out) { confirmingSignOut = true })
         )
         DropdownMenuPopup(expanded = open, onDismissRequest = { open = false }) {
-            groups.forEachIndexed { group, entries ->
-                if (group > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-                Surface(
-                    shape = MenuDefaults.groupShape(group, groups.size).shape,
-                    color = MenuDefaults.groupStandardContainerColor,
-                    tonalElevation = MenuDefaults.TonalElevation,
-                    shadowElevation = MenuDefaults.ShadowElevation
-                ) {
-                    Column(Modifier.width(IntrinsicSize.Max)) {
-                        entries.forEachIndexed { index, entry ->
-                            DropdownMenuItem(
-                                onClick = {
-                                    open = false
-                                    entry.onClick()
-                                },
-                                text = { Text(stringResource(entry.label)) },
-                                shape = MenuDefaults.itemShape(index, entries.size).shape,
-                                leadingIcon = { Icon(painterResource(entry.icon), contentDescription = null) }
-                            )
+            // As wide as the widest group, so the groups line up.
+            Column(Modifier.width(IntrinsicSize.Max)) {
+                groups.forEachIndexed { group, entries ->
+                    if (group > 0) Spacer(Modifier.height(MenuDefaults.GroupSpacing))
+                    Surface(
+                        shape = MenuDefaults.groupShape(group, groups.size).shape,
+                        color = MenuDefaults.groupStandardContainerColor,
+                        tonalElevation = MenuDefaults.TonalElevation,
+                        shadowElevation = MenuDefaults.ShadowElevation,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column {
+                            entries.forEachIndexed { index, entry ->
+                                DropdownMenuItem(
+                                    onClick = {
+                                        open = false
+                                        entry.onClick()
+                                    },
+                                    text = { Text(stringResource(entry.label)) },
+                                    shape = MenuDefaults.itemShape(index, entries.size).shape,
+                                    leadingIcon = { Icon(painterResource(entry.icon), contentDescription = null) }
+                                )
+                            }
                         }
                     }
                 }
