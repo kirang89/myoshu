@@ -18,7 +18,7 @@ const TIMEOUT_MS = 5 * 60 * 1000;
 
 const [clientId, adb] = process.argv.slice(2);
 if (!clientId || !adb) {
-  console.error('Set myoshu.ogsClientId in ~/.gradle/gradle.properties first (see README.md, OGS sign-in).');
+  console.error('Set myoshu.ogsClientId in ~/.gradle/gradle.properties first (see CONTRIBUTING.md, OGS sign-in).');
   process.exit(1);
 }
 

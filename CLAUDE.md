@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Myoshu is an Android client for playing games on OGS (online-go.com). Game logic, the OGS connection and every screen's state live in a renderer-free TypeScript core; the screens are native Jetpack Compose; only the board is drawn by Goban (`@kiranpg/goban`) inside a WebView. README.md has setup, OGS OAuth setup and an architecture diagram.
+Myoshu is an Android client for playing games on OGS (online-go.com). Game logic, the OGS connection and every screen's state live in a renderer-free TypeScript core; the screens are native Jetpack Compose; only the board is drawn by Goban (`@kiranpg/goban`) inside a WebView. README.md says what the app is and how to install it; CONTRIBUTING.md has setup, OGS OAuth setup, releases and an architecture diagram.
 
 ## Commands
 

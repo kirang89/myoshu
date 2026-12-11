@@ -46,7 +46,7 @@ class Account private constructor(context: Context) {
     /** Who is signed in, or null. */
     val user: StateFlow<SignedInUser?> = signedIn.asStateFlow()
 
-    /** Whether this build can sign in: it needs an OGS client ID (myoshu.ogsClientId, see README.md). */
+    /** Whether this build can sign in: it needs an OGS client ID (myoshu.ogsClientId, see CONTRIBUTING.md). */
     val canSignIn: Boolean get() = BuildConfig.OGS_CLIENT_ID.isNotEmpty()
 
     /** Starts a sign-in: the page to open in the browser. finishSignIn takes what it redirects to. */

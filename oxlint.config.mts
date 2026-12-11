@@ -5,7 +5,7 @@ import cloudflare from '@cloudflare/oxlint-config';
 // purpose, the line says why with an oxlint-disable-next-line comment. The type-aware typescript/*
 // rules stay off (typeAware: false), as in Goban: `just typecheck` runs tsc instead.
 //
-// On top of those, import rules keep the layers apart (see README.md, Architecture):
+// On top of those, import rules keep the layers apart (see CONTRIBUTING.md, Architecture):
 // - Goban's game functions are used only in core/src/game/rules.ts, and OGS's socket only in
 //   core/src/ogs/connection.ts, so each dependency sits behind one module.
 // - The WebView reaches the core only through '@core' (core/src/index.ts). Inside it, the board

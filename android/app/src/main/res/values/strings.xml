@@ -6,7 +6,7 @@
     <string name="sign_in_tagline">A modern OGS client</string>
     <string name="sign_in_button">Sign in with OGS</string>
     <string name="sign_in_working">Signing in…</string>
-    <string name="sign_in_unavailable">This build has no OGS client ID, so it can\'t sign in. Set myoshu.ogsClientId (see README.md).</string>
+    <string name="sign_in_unavailable">This build has no OGS client ID, so it can\'t sign in. Set myoshu.ogsClientId (see CONTRIBUTING.md).</string>
 
     <!-- Games -->
     <string name="games_title">Your games</string>
