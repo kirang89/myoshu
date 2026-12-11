@@ -1,0 +1,127 @@
+# On every push to main: run just check, build a signed release APK and publish it as a GitHub
+# Release (tag v0.1.<run number>) with the APK attached as kimyou-<version>.apk.
+#
+# Secrets (Settings → Secrets and variables → Actions): OGS_CLIENT_ID, KIMYOU_KEYSTORE_BASE64,
+# KIMYOU_KEYSTORE_PASSWORD, KIMYOU_KEY_ALIAS, KIMYOU_KEY_PASSWORD. README.md's Releases section says
+# how to make them.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+# One release at a time, in push order; a newer push waits rather than cancelling one mid-publish.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      # The versions installed locally with brew, so CI lints the same way as the pre-commit hook.
+      KTLINT_VERSION: 2.0.0
+      DETEKT_VERSION: 1.23.8
+      VERSION: 0.1.${{ github.run_number }}
+      VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the secrets are set
+        env:
+          OGS_CLIENT_ID: ${{ secrets.OGS_CLIENT_ID }}
+          KEYSTORE_BASE64: ${{ secrets.KIMYOU_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KIMYOU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KIMYOU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KIMYOU_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in OGS_CLIENT_ID KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret for $name is not set; see README.md, Releases."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - uses: extractions/setup-just@v3
+
+      - name: Install ktlint and detekt
+        run: |
+          bin="$RUNNER_TEMP/bin"
+          mkdir -p "$bin"
+          curl -fsSL -o "$bin/ktlint" \
+            "https://github.com/pinterest/ktlint/releases/download/$KTLINT_VERSION/ktlint_linux-x86-64"
+          curl -fsSL -o "$RUNNER_TEMP/detekt-cli.jar" \
+            "https://github.com/detekt/detekt/releases/download/v$DETEKT_VERSION/detekt-cli-$DETEKT_VERSION-all.jar"
+          printf '#!/bin/sh\nexec java -jar "%s" "$@"\n' "$RUNNER_TEMP/detekt-cli.jar" > "$bin/detekt"
+          chmod +x "$bin/ktlint" "$bin/detekt"
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - run: npm ci
+
+      # Types, lint, unit and property tests, and Android Lint: the same as before a commit.
+      - run: just check
+
+      - name: Build the signed release APK
+        working-directory: android
+        env:
+          OGS_CLIENT_ID: ${{ secrets.OGS_CLIENT_ID }}
+          KEYSTORE_BASE64: ${{ secrets.KIMYOU_KEYSTORE_BASE64 }}
+          KIMYOU_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          KIMYOU_KEYSTORE_PASSWORD: ${{ secrets.KIMYOU_KEYSTORE_PASSWORD }}
+          KIMYOU_KEY_ALIAS: ${{ secrets.KIMYOU_KEY_ALIAS }}
+          KIMYOU_KEY_PASSWORD: ${{ secrets.KIMYOU_KEY_PASSWORD }}
+          KIMYOU_VERSION_CODE: ${{ env.VERSION_CODE }}
+          KIMYOU_VERSION_NAME: ${{ env.VERSION }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$KIMYOU_KEYSTORE_FILE"
+          ./gradlew assembleRelease "-Pkimyou.ogsClientId=$OGS_CLIENT_ID"
+          rm -f "$KIMYOU_KEYSTORE_FILE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kimyou-$VERSION.apk"
+
+      # Sign-in needs the release key's fingerprint in oauth/assetlinks.json (served at
+      # kimyou.kirang.in); warn when it isn't there rather than fail, since the server is deployed
+      # separately.
+      - name: Check the signature
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/kimyou-$VERSION.apk" > "$RUNNER_TEMP/certs.txt"
+          digest="$(grep -m 1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*digest: //')"
+          fingerprint="$(echo "$digest" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')"
+          if [ -z "$fingerprint" ]; then
+            cat "$RUNNER_TEMP/certs.txt"
+            echo "::error::The APK isn't signed."
+            exit 1
+          fi
+          echo "Release key SHA-256: \`$fingerprint\`" >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -q "$fingerprint" oauth/assetlinks.json; then
+            echo "::warning::The release key ($fingerprint) isn't in oauth/assetlinks.json, so sign-in will fail; add it and run just deploy-oauth."
+          fi
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" "$RUNNER_TEMP/kimyou-$VERSION.apk" \
+            --target "$GITHUB_SHA" \
+            --title "Kimyou $VERSION" \
+            --generate-notes

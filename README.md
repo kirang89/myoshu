@@ -52,6 +52,30 @@ In browsers without Auth Tab, the redirect opens the app as an App Link, and if 
 
 `just login` signs a debug build in from the computer instead, without touching the phone: with the phone or emulator connected and the app installed, it opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb.
 
+### Releases
+
+Every push to `main` runs `.github/workflows/release.yml`: `just check`, then a signed release build, published as a GitHub Release tagged `v0.1.<run number>` with the APK attached as `kimyou-0.1.<run number>.apk` (the [Releases page](https://github.com/kirang89/kimyou/releases); download it on the phone and open it to install). The run number is also the `versionCode`, so each release installs over the last.
+
+It needs a release signing key and five repository secrets (Settings → Secrets and variables → Actions). Make the key once and keep it, and its passwords, somewhere safe outside the repo: a release signed with another key won't install over the last one.
+
+```sh
+keytool -genkeypair -v -keystore kimyou-release.keystore -storetype PKCS12 \
+  -alias kimyou -keyalg RSA -keysize 4096 -validity 10000
+base64 -i kimyou-release.keystore | pbcopy     # the keystore, for KIMYOU_KEYSTORE_BASE64
+```
+
+| Secret | Value |
+| --- | --- |
+| `KIMYOU_KEYSTORE_BASE64` | the keystore, base64-encoded as above |
+| `KIMYOU_KEYSTORE_PASSWORD` | the keystore's password |
+| `KIMYOU_KEY_ALIAS` | the key's alias (`kimyou` above) |
+| `KIMYOU_KEY_PASSWORD` | the key's password (a PKCS12 keystore's is the keystore's) |
+| `OGS_CLIENT_ID` | the OGS client ID, as in `~/.gradle/gradle.properties` |
+
+Sign-in from a release build also needs the release key in `oauth/assetlinks.json` (see [OGS sign-in](#ogs-sign-in)): add its SHA-256 fingerprint (`keytool -list -v -keystore kimyou-release.keystore -alias kimyou`, or the one the workflow's run summary shows) to `sha256_cert_fingerprints`, keeping the debug key's, and run `just deploy-oauth`. The workflow warns when the key isn't listed.
+
+To build a signed release locally, set the same values as Gradle properties (`kimyou.keystoreFile`, `kimyou.keystorePassword`, `kimyou.keyAlias`, `kimyou.keyPassword`) or environment variables (`KIMYOU_KEYSTORE_FILE`, `KIMYOU_KEYSTORE_PASSWORD`, `KIMYOU_KEY_ALIAS`, `KIMYOU_KEY_PASSWORD`) and run `cd android && ./gradlew assembleRelease`. Without them it builds an unsigned APK; debug builds never use them.
+
 ## Usage
 
 ```sh
