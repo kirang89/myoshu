@@ -2,8 +2,8 @@ package kimyou.design
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.background
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -25,14 +25,25 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +52,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.launch
 
 /**
  * A small pill of icons, as wide as they need, centred over the bottom of the screen above the
@@ -48,7 +60,8 @@ import dev.chrisbanes.haze.HazeState
  * the solid tint when not [blur]. While [hidden] it sinks below the screen's edge, shrinking a
  * little and fading as it goes, and rises back with a soft settle. Screens under it leave
  * [floatingNavBarClearance] at the end of their scrolling content, so their last row can scroll
- * clear of it.
+ * clear of it. The selected tab's pill is the bar's, not each icon's: it slides from one icon to
+ * the next, its leading edge a little ahead of its trailing one, so it stretches and settles.
  */
 @Composable
 fun FloatingNavBar(
@@ -71,6 +84,30 @@ fun FloatingNavBar(
         if (hidden) motion.fastEffectsSpec() else motion.defaultEffectsSpec(),
         label = "opacity"
     )
+    val indicator = remember { NavIndicator() }
+    val pillColour = MaterialTheme.colorScheme.secondaryContainer
+    val left = remember { Animatable(0f) }
+    val right = remember { Animatable(0f) }
+    val shown = remember { Animatable(0f) }
+    val lead = motion.fastSpatialSpec<Float>()
+    val trail = motion.defaultSpatialSpec<Float>()
+    LaunchedEffect(indicator.target) {
+        val target = indicator.target
+        if (target == null) {
+            shown.animateTo(0f, motion.fastEffectsSpec())
+            return@LaunchedEffect
+        }
+        if (shown.value == 0f) {
+            // First shown, or back after none was selected: it appears in place.
+            left.snapTo(target.start)
+            right.snapTo(target.end)
+            shown.animateTo(1f, motion.defaultEffectsSpec())
+            return@LaunchedEffect
+        }
+        val rightwards = target.start > left.value
+        launch { left.animateTo(target.start, if (rightwards) trail else lead) }
+        launch { right.animateTo(target.end, if (rightwards) lead else trail) }
+    }
     Row(
         modifier
             .graphicsLayer {
@@ -87,11 +124,33 @@ fun FloatingNavBar(
             .padding(bottom = BAR_GAP)
             .height(BAR_HEIGHT)
             .glass(look, CircleShape, haze, blur)
-            .padding(horizontal = BAR_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content
-    )
+            .padding(horizontal = BAR_PADDING)
+            .drawBehind {
+                if (shown.value > 0f) {
+                    val height = PILL_HEIGHT.toPx()
+                    drawRoundRect(
+                        pillColour,
+                        topLeft = Offset(left.value, (size.height - height) / 2),
+                        size = Size(right.value - left.value, height),
+                        cornerRadius = CornerRadius(height / 2),
+                        alpha = shown.value
+                    )
+                }
+            },
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CompositionLocalProvider(LocalNavIndicator provides indicator) { content() }
+    }
 }
+
+/** Where the selected tab's pill should be, across the bar in pixels; null while none is selected. */
+private class NavIndicator {
+    var target by mutableStateOf<Span?>(null)
+}
+
+private data class Span(val start: Float, val end: Float)
+
+private val LocalNavIndicator = staticCompositionLocalOf<NavIndicator?> { null }
 
 /**
  * One icon on the bar, with [label] for TalkBack. A tab ([selected] is its state) shows a pill
@@ -102,11 +161,16 @@ fun RowScope.FloatingNavItem(@DrawableRes icon: Int, label: String, selected: Bo
     val interactions = remember { MutableInteractionSource() }
     val colours = MaterialTheme.colorScheme
     val on = selected == true
-    val pill by animateColorAsState(
-        if (on) colours.secondaryContainer else Color.Transparent,
-        MaterialTheme.motionScheme.defaultEffectsSpec(),
-        label = "pill"
-    )
+    // Where this icon's slot starts across the bar; the selected one moves the bar's pill to it.
+    var slotStart by remember { mutableStateOf<Float?>(null) }
+    val indicator = LocalNavIndicator.current
+    val pillInset = with(LocalDensity.current) { ((ITEM_WIDTH - PILL_WIDTH) / 2).toPx() to PILL_WIDTH.toPx() }
+    LaunchedEffect(on, slotStart) {
+        val start = slotStart
+        if (on && start != null && indicator != null) {
+            indicator.target = Span(start + pillInset.first, start + pillInset.first + pillInset.second)
+        }
+    }
     val ink by animateColorAsState(
         if (on) colours.onSecondaryContainer else colours.onSurface,
         MaterialTheme.motionScheme.defaultEffectsSpec(),
@@ -121,6 +185,7 @@ fun RowScope.FloatingNavItem(@DrawableRes icon: Int, label: String, selected: Bo
         Modifier
             .width(ITEM_WIDTH)
             .fillMaxHeight()
+            .onPlaced { slotStart = it.positionInParent().x }
             .then(press)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
@@ -129,8 +194,9 @@ fun RowScope.FloatingNavItem(@DrawableRes icon: Int, label: String, selected: Bo
             Modifier
                 .size(PILL_WIDTH, PILL_HEIGHT)
                 .clip(CircleShape)
-                .background(pill)
-                .indication(interactions, ripple()),
+                // An action ripples; a tab's feedback is the pill sliding to it, and a ripple
+                // where it's heading would read as a second pill.
+                .then(if (selected == null) Modifier.indication(interactions, ripple()) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             Icon(painterResource(icon), contentDescription = null, tint = ink)
