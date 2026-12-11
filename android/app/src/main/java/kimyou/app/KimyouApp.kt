@@ -1,6 +1,8 @@
 package kimyou.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -124,6 +126,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
 private fun metadataOf(screen: Screen): Map<String, Any> = when (screen) {
     Screen.SignIn -> mapOf(TOP_LEVEL to true)
     Screen.Games, Screen.Profile, Screen.Settings -> mapOf(TAB to true)
+    Screen.NewGame -> mapOf(RISES to true)
     else -> emptyMap()
 }
 
@@ -157,12 +160,10 @@ private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, hide: Hid
     AnimatedVisibility(
         visible = tab != null,
         modifier = modifier,
-        enter =
-            fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) +
-                slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it / 2 },
-        exit =
-            fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-                slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it / 2 }
+        // All the way off the screen and back, in step with the screen opening over the tab or
+        // closing back to it, so the bar is seen to go rather than vanish.
+        enter = slideInVertically(tween(DURATION, easing = FastOutSlowInEasing)) { it },
+        exit = slideOutVertically(tween(DURATION, easing = FastOutSlowInEasing)) { it }
     ) {
         FloatingNavBar(haze, blur, hidden = hide.hidden && !exploring) {
             FloatingNavItem(R.drawable.ic_board, stringResource(R.string.games_title), selected = shown == Tab.GAMES) {
