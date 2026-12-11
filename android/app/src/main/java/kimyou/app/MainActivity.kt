@@ -70,7 +70,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val theme by app.settings.theme.collectAsStateWithLifecycle()
-            val palette by app.settings.palette.collectAsStateWithLifecycle()
             val dark = theme.isDark()
             // The system bars' icons follow the app's theme, which can differ from the system's.
             DisposableEffect(dark) {
@@ -78,7 +77,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
                 onDispose {}
             }
-            KimyouTheme(theme, palette) {
+            KimyouTheme(theme) {
                 // The theme's own background behind every screen. The window's is the system's light
                 // or dark, which shows through screen transitions when the app's theme differs.
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

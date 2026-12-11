@@ -130,23 +130,4 @@
     <string name="see_all">See all</string>
     <string name="past_games_title">Past games</string>
     <string name="move_slider">Move</string>
-    <string name="settings_colours">Colours</string>
-    <string name="palette_kimyou" translatable="false">Kimyou</string>
-    <string name="palette_kimyou_light">Warm paper</string>
-    <string name="palette_kimyou_dark">Warm grey</string>
-    <string name="palette_paper">Paper &amp; ink</string>
-    <string name="palette_paper_light">Paper</string>
-    <string name="palette_paper_dark">Ink</string>
-    <string name="palette_catppuccin" translatable="false">Catppuccin</string>
-    <string name="palette_catppuccin_light" translatable="false">Latte</string>
-    <string name="palette_catppuccin_dark" translatable="false">Macchiato</string>
-    <string name="palette_rose_pine" translatable="false">Rosé Pine</string>
-    <string name="palette_rose_pine_light" translatable="false">Dawn</string>
-    <string name="palette_rose_pine_dark" translatable="false">Moon</string>
-    <string name="palette_gruvbox" translatable="false">Gruvbox</string>
-    <string name="palette_gruvbox_light">Light</string>
-    <string name="palette_gruvbox_dark">Dark</string>
-    <string name="palette_kanagawa" translatable="false">Kanagawa</string>
-    <string name="palette_kanagawa_light" translatable="false">Lotus</string>
-    <string name="palette_kanagawa_dark" translatable="false">Wave</string>
 </resources>

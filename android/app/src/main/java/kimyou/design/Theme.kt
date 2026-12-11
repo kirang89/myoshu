@@ -2,7 +2,6 @@ package kimyou.design
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -16,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,24 +42,19 @@ fun ThemeChoice.isDark(): Boolean = when (this) {
 }
 
 /**
- * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in the chosen
- * palette (Palettes.kt). Kimyou's own is warm, like a wooden board in lamplight: warm paper with
- * burnt sienna when light, a calm warm grey with honey when dark. Text is set in Allo (Type.kt). The
- * colours are fixed rather than taken from the wallpaper (dynamic colour), so a palette looks as
- * it should. Every text colour has at least 4.5:1 contrast with the surfaces it sits on.
+ * Kimyou's look: Material 3 Expressive (its shapes, springy motion and components) in Kimyou's warm
+ * colours (Look.kt), like a wooden board in lamplight: warm paper with burnt sienna when light, dark
+ * umber with honey when dark. Text is set in Allo (Type.kt). The colours are fixed rather than taken
+ * from the wallpaper (dynamic colour), so the warmth stays. Every text colour has at least 4.5:1
+ * contrast with the surfaces it sits on.
  */
 @Composable
-fun KimyouTheme(choice: ThemeChoice, palette: Palette, content: @Composable () -> Unit) {
-    ModeFade(choice.isDark(), background = { palette.look(it).scheme.background }) { dark ->
-        val look = palette.look(dark)
-        // A palette change keeps light or dark, so its colours ease over. Across light and dark
-        // they change at once, out of sight (ModeFade).
-        val drawn = remember { DrawnMode(dark) }
-        val instantly = drawn.dark != dark
-        SideEffect { drawn.dark = dark }
-        CompositionLocalProvider(LocalWin provides look.win.faded(instantly), LocalLoss provides look.loss.faded(instantly)) {
+fun KimyouTheme(choice: ThemeChoice, content: @Composable () -> Unit) {
+    ModeFade(choice.isDark(), background = { kimyouLook(it).scheme.background }) { dark ->
+        val look = kimyouLook(dark)
+        CompositionLocalProvider(LocalWin provides look.win, LocalLoss provides look.loss) {
             MaterialExpressiveTheme(
-                colorScheme = fading(look.scheme, instantly),
+                colorScheme = look.scheme,
                 motionScheme = KimyouMotion,
                 typography = AlloTypography,
                 content = content
@@ -130,70 +123,6 @@ private fun ModeFade(dark: Boolean, background: (Boolean) -> Color, content: @Co
 }
 
 private const val RESTYLE_FRAMES = 2
-
-/**
- * [target], with each colour easing over from the last scheme when it changes: picking another
- * palette, or light or dark, recolours the whole app at once in a short fade rather than a cut.
- */
-@Composable
-private fun fading(target: ColorScheme, instantly: Boolean): ColorScheme = target.copy(
-    primary = target.primary.faded(instantly),
-    onPrimary = target.onPrimary.faded(instantly),
-    primaryContainer = target.primaryContainer.faded(instantly),
-    onPrimaryContainer = target.onPrimaryContainer.faded(instantly),
-    inversePrimary = target.inversePrimary.faded(instantly),
-    secondary = target.secondary.faded(instantly),
-    onSecondary = target.onSecondary.faded(instantly),
-    secondaryContainer = target.secondaryContainer.faded(instantly),
-    onSecondaryContainer = target.onSecondaryContainer.faded(instantly),
-    tertiary = target.tertiary.faded(instantly),
-    onTertiary = target.onTertiary.faded(instantly),
-    tertiaryContainer = target.tertiaryContainer.faded(instantly),
-    onTertiaryContainer = target.onTertiaryContainer.faded(instantly),
-    background = target.background.faded(instantly),
-    onBackground = target.onBackground.faded(instantly),
-    surface = target.surface.faded(instantly),
-    onSurface = target.onSurface.faded(instantly),
-    surfaceVariant = target.surfaceVariant.faded(instantly),
-    onSurfaceVariant = target.onSurfaceVariant.faded(instantly),
-    surfaceTint = target.surfaceTint.faded(instantly),
-    inverseSurface = target.inverseSurface.faded(instantly),
-    inverseOnSurface = target.inverseOnSurface.faded(instantly),
-    error = target.error.faded(instantly),
-    onError = target.onError.faded(instantly),
-    errorContainer = target.errorContainer.faded(instantly),
-    onErrorContainer = target.onErrorContainer.faded(instantly),
-    outline = target.outline.faded(instantly),
-    outlineVariant = target.outlineVariant.faded(instantly),
-    scrim = target.scrim.faded(instantly),
-    surfaceBright = target.surfaceBright.faded(instantly),
-    surfaceDim = target.surfaceDim.faded(instantly),
-    surfaceContainer = target.surfaceContainer.faded(instantly),
-    surfaceContainerHigh = target.surfaceContainerHigh.faded(instantly),
-    surfaceContainerHighest = target.surfaceContainerHighest.faded(instantly),
-    surfaceContainerLow = target.surfaceContainerLow.faded(instantly),
-    surfaceContainerLowest = target.surfaceContainerLowest.faded(instantly),
-    primaryFixed = target.primaryFixed.faded(instantly),
-    primaryFixedDim = target.primaryFixedDim.faded(instantly),
-    onPrimaryFixed = target.onPrimaryFixed.faded(instantly),
-    onPrimaryFixedVariant = target.onPrimaryFixedVariant.faded(instantly),
-    secondaryFixed = target.secondaryFixed.faded(instantly),
-    secondaryFixedDim = target.secondaryFixedDim.faded(instantly),
-    onSecondaryFixed = target.onSecondaryFixed.faded(instantly),
-    onSecondaryFixedVariant = target.onSecondaryFixedVariant.faded(instantly),
-    tertiaryFixed = target.tertiaryFixed.faded(instantly),
-    tertiaryFixedDim = target.tertiaryFixedDim.faded(instantly),
-    onTertiaryFixed = target.onTertiaryFixed.faded(instantly),
-    onTertiaryFixedVariant = target.onTertiaryFixedVariant.faded(instantly)
-)
-
-/** This colour, easing to each new value on the slow effects spring, or not. Each call site keeps its own. */
-@Composable
-private fun Color.faded(instantly: Boolean): Color =
-    animateColorAsState(this, if (instantly) snap() else KimyouMotion.slowEffectsSpec(), label = "theme").value
-
-/** Light or dark as last drawn. Not state: only read in the composition that changes it. */
-private class DrawnMode(var dark: Boolean)
 
 private const val THEME_FADE_MS = 300
 

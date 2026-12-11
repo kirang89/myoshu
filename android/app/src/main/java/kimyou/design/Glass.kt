@@ -182,8 +182,7 @@ fun Modifier.glass(look: GlassLook, shape: Shape, state: HazeState, blur: Boolea
 }
 
 /**
- * The mockup's opacity, a little over half. The palettes whose text is paler than Kimyou's own
- * (Catppuccin, Rosé Pine, Gruvbox, Kanagawa) need more to keep 3:1 when light, up to 0.7.
+ * The mockup's opacity, a little over half; more where that leaves the icons under 3:1.
  */
 const val GLASS_ALPHA = 0.55f
 

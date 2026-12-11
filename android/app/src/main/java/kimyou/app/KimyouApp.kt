@@ -46,7 +46,6 @@ import kimyou.core.ProfileIntent
 import kimyou.design.FloatingNavBar
 import kimyou.design.FloatingNavItem
 import kimyou.design.HideOnScroll
-import kimyou.design.Palette
 import kimyou.design.ThemeChoice
 import kimyou.design.floatingNavBarClearance
 import kimyou.design.isDark
@@ -332,15 +331,12 @@ private fun CreateChallenge(app: AppController) {
 @Composable
 private fun Settings(app: AppController, platform: PlatformActions) {
     val theme by app.settings.theme.collectAsStateWithLifecycle()
-    val palette by app.settings.palette.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     SettingsScreen(
-        state = SettingsState(theme, palette, style),
+        state = SettingsState(theme, style),
         bottomSpace = floatingNavBarClearance(),
         actions = object : SettingsActions {
             override fun setTheme(choice: ThemeChoice) = app.settings.setTheme(choice)
-
-            override fun setPalette(palette: Palette) = app.settings.setPalette(palette)
 
             override fun setBoardStyle(style: BoardStyle) = app.settings.setBoardStyle(style)
 
