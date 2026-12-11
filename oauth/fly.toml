@@ -1,6 +1,7 @@
 # myoshu.kirang.in (oauth/server.ts): the App Link and OGS redirect for the in-app sign-in.
-# Deploy from the repo root with `just deploy-oauth`. The machine stops when idle and starts on the
-# next request, which costs Android's link check and a sign-in about a second.
+# Deploy from the repo root with `just deploy-oauth`. One machine always runs: Android checks the
+# App Link once, at install, and a machine starting from cold can be too slow for it, leaving the
+# link unverified. A second machine starts only when needed.
 app = 'myoshu-oauth'
 primary_region = 'sin'
 
@@ -9,7 +10,7 @@ primary_region = 'sin'
   force_https = true
   auto_stop_machines = 'stop'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
 
   [[http_service.checks]]
     grace_period = '5s'
