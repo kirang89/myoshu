@@ -486,6 +486,8 @@ internal fun ReviewToolbar(review: ReviewView, send: (GameIntent) -> Unit) {
         }
         Column(
             Modifier
+                // Level with the arrows, whether it has one line or two.
+                .align(Alignment.CenterVertically)
                 .widthIn(min = 96.dp)
                 .padding(horizontal = 4.dp)
                 .semantics(mergeDescendants = true) {
@@ -495,12 +497,14 @@ internal fun ReviewToolbar(review: ReviewView, send: (GameIntent) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(review.label, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), maxLines = 1)
-            Text(
-                review.sublabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
+            if (review.sublabel.isNotEmpty()) {
+                Text(
+                    review.sublabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
         }
         RepeatingIconButton(R.drawable.ic_chevron_right, stringResource(R.string.next_move), review.canGoForward, REPEAT_MS) {
             send(ReviewIntent.Step(1))

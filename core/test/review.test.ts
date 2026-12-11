@@ -37,20 +37,20 @@ const at = (x: number, y: number) => ({ x, y });
 test('a finished game opens in review at its final position, and stepping follows the game', async () => {
   const { screen, view, review, send } = await openReview();
   assert.deepEqual(view().navigation, { shown: 12, latest: 12, slider: true });
-  assert.equal(review().label, 'Move 12');
-  assert.equal(review().sublabel, 'of 12');
+  assert.equal(review().label, 'Move 12/12');
+  assert.equal(review().sublabel, '');
   assert.equal(review().canGoForward, false);
   assert.equal(review().hint, 'Tap a point to try a move · hold to mark', 'an empty review says what to do');
   assert.equal(review().hasTree, false);
 
   send({ type: 'step', by: -10 });
-  assert.equal(review().label, 'Move 2');
+  assert.equal(review().label, 'Move 2/12');
   send({ type: 'step', by: -10 });
-  assert.equal(review().label, 'Move 0', 'stops at the start');
+  assert.equal(review().label, 'Move 0/12', 'stops at the start');
   assert.equal(review().canGoBack, false);
   assert.equal(view().board?.stones.length, 0);
   send({ type: 'step', by: 1 });
-  assert.equal(review().label, 'Move 1');
+  assert.equal(review().label, 'Move 1/12');
   send({ type: 'show-move', move: 7 });
   assert.equal(view().board?.stones.length, 7);
   assert.equal(view().record?.moves.length, 7);
@@ -62,7 +62,7 @@ test('tapping an empty point starts a variation numbered from where it left the 
   send({ type: 'show-move', move: 4 });
   // The game's move 5 is Black at (2, 2): playing it steps forward instead of branching.
   send({ type: 'tap', point: at(2, 2) });
-  assert.equal(review().label, 'Move 5');
+  assert.equal(review().label, 'Move 5/12');
   assert.equal(review().hasTree, false);
 
   send({ type: 'show-move', move: 4 });
@@ -98,7 +98,7 @@ test('tapping an empty point starts a variation numbered from where it left the 
   );
   // › follows the game, not the variation.
   send({ type: 'step', by: 1 });
-  assert.equal(review().label, 'Move 5');
+  assert.equal(review().label, 'Move 5/12');
   // Tapping where a variation already goes follows it.
   send({ type: 'show-move', move: 4 });
   send({ type: 'tap', point: at(4, 4) });
@@ -112,7 +112,7 @@ test('an illegal move is refused with a short notice, and a stone tapped shows t
   const { screen, review, send } = await openReview();
   const before = review().noticeId;
   send({ type: 'tap', point: at(0, 2) });
-  assert.equal(review().label, 'Move 1', 'the stone at (0, 2) is move 1');
+  assert.equal(review().label, 'Move 1/12', 'the stone at (0, 2) is move 1');
   assert.equal(review().noticeId, before);
 
   send({ type: 'show-move', move: 12 });
@@ -164,7 +164,7 @@ test('nested variations, and the switcher keeps the same number of moves in', as
   assert.equal(review().label, '4 + 3');
   send({ type: 'step', by: -2 });
   send({ type: 'step', by: -1 });
-  assert.equal(review().label, 'Move 4');
+  assert.equal(review().label, 'Move 4/12');
   send({ type: 'tap', point: at(4, 4) });
   send({ type: 'step', by: 2 });
   assert.equal(review().label, '4 + 3');
@@ -174,15 +174,15 @@ test('nested variations, and the switcher keeps the same number of moves in', as
   send({ type: 'switch-line', line: 2 });
   assert.equal(review().label, '4 + 1');
   send({ type: 'switch-line', line: 0 });
-  assert.equal(review().label, 'Move 5', 'to the game, one move in');
+  assert.equal(review().label, 'Move 5/12', 'to the game, one move in');
 
   // From C's end (one move in), B two moves in is that line's end only if shorter.
   send({ type: 'leave-variation' });
-  assert.equal(review().label, 'Move 5', 'already in the game');
+  assert.equal(review().label, 'Move 5/12', 'already in the game');
   send({ type: 'show-move', move: 4 });
   send({ type: 'switch-line', line: 2 });
   send({ type: 'leave-variation' });
-  assert.equal(review().label, 'Move 4', 'back to where the variation left the game');
+  assert.equal(review().label, 'Move 4/12', 'back to where the variation left the game');
   assert.equal(view().navigation?.shown, 4);
   screen.close();
 });
@@ -265,7 +265,7 @@ test('deleting a variation takes everything after it; undo brings it back, and t
   assert.equal(tree.subtitle, '1 variation · you’re at 2 + 2');
 
   send({ type: 'delete-node', node: first.id });
-  assert.equal(review().label, 'Move 2', 'showing a deleted move goes back to where it left from');
+  assert.equal(review().label, 'Move 2/12', 'showing a deleted move goes back to where it left from');
   assert.equal(review().hasTree, false);
   assert.equal(review().hint, '', 'no hint beside Undo');
   assert.equal(review().tree?.nodes.length, 13);
@@ -283,7 +283,7 @@ test('deleting a variation takes everything after it; undo brings it back, and t
 
   // Opened again (as after a restart), the review is there, and it opens at the final position.
   const again = await openReview(platform);
-  assert.equal(again.review().label, 'Move 12');
+  assert.equal(again.review().label, 'Move 12/12');
   assert.equal(again.review().canUndo, false);
   assert.equal(again.review().hasTree, true);
   again.send({ type: 'show-move', move: 2 });
@@ -435,10 +435,10 @@ test('moves tried after the game’s last move are a variation, not more of the 
   );
 
   send({ type: 'show-move', move: 12 });
-  assert.equal(review().label, 'Move 12');
+  assert.equal(review().label, 'Move 12/12');
   assert.equal(review().canGoForward, false, '› stays at the end of the game');
   send({ type: 'step', by: 1 });
-  assert.equal(review().label, 'Move 12');
+  assert.equal(review().label, 'Move 12/12');
   assert.deepEqual(
     review().lines?.lines.map(line => [line.letter, line.label, line.selected]),
     [['A', 'J1', false]],

@@ -60,7 +60,7 @@ function checkView(view: GameView): void {
   if (review.sublabel === 'variation') {
     assert.equal(review.label, `${navigation.shown} + ${played - navigation.shown}`);
   } else {
-    assert.equal(review.label, `Move ${played}`);
+    assert.equal(review.label, `Move ${played}/${navigation.latest}`);
     assert.equal(navigation.shown, played);
   }
   // The board is the record's position.
@@ -113,7 +113,10 @@ function checkTree(tree: TreeView, review: ReviewView, latest: number): void {
   assert.equal(new Set(tree.nodes.map(n => `${n.row},${n.column}`)).size, tree.nodes.length, 'no two moves in one place');
   assert.equal(tree.nodes.filter(n => n.current).length, 1);
   assert.equal(tree.nodes.filter(n => n.trunk).length, latest + 1, 'every move of the game');
-  assert.equal(tree.nodes.find(n => n.current)?.label, review.label === 'Move 0' ? 'Start' : review.label);
+  // The tree names a game move "Move 5" (or "Start") where the toolbar says "Move 5/12".
+  const inGame = /^Move (\d+)\/\d+$/.exec(review.label);
+  const treeLabel = inGame ? (inGame[1] === '0' ? 'Start' : `Move ${inGame[1]}`) : review.label;
+  assert.equal(tree.nodes.find(n => n.current)?.label, treeLabel);
   for (const node of tree.nodes) {
     assert.ok(node.row < tree.rows && node.column < tree.columns);
     if (node.parent === null) {
@@ -166,7 +169,7 @@ async function reviewSession(game: { size: number; moves: GameRecord['moves'] },
       opened.screen.close();
       opened = await open();
       assert.equal(opened.screen.reviewSgf(), before, 'the review is saved as it was');
-      assert.equal(opened.view().review?.label, `Move ${game.moves.length}`, 'it opens at the final position');
+      assert.equal(opened.view().review?.label, `Move ${game.moves.length}/${game.moves.length}`, 'it opens at the final position');
       history = [];
       continue;
     } else {

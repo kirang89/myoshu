@@ -154,9 +154,9 @@ export interface GameView {
  * The navigation's slider follows the game: in a variation it shows the move the variation left from.
  */
 export interface ReviewView {
-  /** The toolbar's label: "Move 40", or in a variation "40 + 2" (two moves on from move 40). */
+  /** The toolbar's label: "Move 40/98", or in a variation "40 + 2" (two moves on from move 40). */
   readonly label: string;
-  /** Under it: "of 98", or "variation". */
+  /** Under it: "variation" in a variation, else ''. */
   readonly sublabel: string;
   /** What a screen reader says for it: "Move 40 of 98", "Variation from move 40, move 2". */
   readonly spoken: string;

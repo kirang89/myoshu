@@ -349,8 +349,8 @@ export function openReview(start: GameRecord, store: ReviewStore | null): Review
     const counts = reviewCounts(review);
     const markingNode = marking ? current.marks.find(mark => marking !== null && samePoint(mark, marking)) : undefined;
     return {
-      label: labelOf(current) === 'Start' ? 'Move 0' : labelOf(current),
-      sublabel: inVariation ? 'variation' : `of ${review.latest}`,
+      label: inVariation ? labelOf(current) : `Move ${current.depth}/${review.latest}`,
+      sublabel: inVariation ? 'variation' : '',
       spoken: inVariation ? `Variation from move ${from.depth}, move ${current.depth - from.depth}` : `Move ${current.depth} of ${review.latest}`,
       canGoBack: current.parent !== null,
       canGoForward: nextOf(review, current) !== null,

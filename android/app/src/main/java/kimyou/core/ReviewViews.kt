@@ -7,9 +7,9 @@ import org.json.JSONObject
  * game as its trunk, moves tried as variations, and notes, ratings and marks on any move.
  */
 data class ReviewView(
-    /** The toolbar's label: "Move 40", or "40 + 2" in a variation. */
+    /** The toolbar's label: "Move 40/98", or "40 + 2" in a variation. */
     val label: String,
-    /** "of 98", or "variation". */
+    /** "variation" in a variation, else "". */
     val sublabel: String,
     /** "Move 40 of 98", "Variation from move 40, move 2". */
     val spoken: String,
