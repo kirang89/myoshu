@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Kimyou is an Android client for playing games on OGS (online-go.com). Game logic, the OGS connection and every screen's state live in a renderer-free TypeScript core; the screens are native Jetpack Compose; only the board is drawn by Goban (`@kiranpg/goban`) inside a WebView. README.md has setup, OGS OAuth setup and an architecture diagram.
+Myoshu is an Android client for playing games on OGS (online-go.com). Game logic, the OGS connection and every screen's state live in a renderer-free TypeScript core; the screens are native Jetpack Compose; only the board is drawn by Goban (`@kiranpg/goban`) inside a WebView. README.md has setup, OGS OAuth setup and an architecture diagram.
 
 ## Commands
 
@@ -25,8 +25,8 @@ Single tests:
 ```sh
 node --test core/test/rules.test.ts
 node --test --test-name-pattern="Submit sends it" core/test/game-screen.test.ts
-KIMYOU_PROPERTY_RUNS=5000 node --test core/props/clock.props.ts
-cd android && ./gradlew testDebugUnitTest --tests 'kimyou.turns.TurnTrackerTest'
+MYOSHU_PROPERTY_RUNS=5000 node --test core/props/clock.props.ts
+cd android && ./gradlew testDebugUnitTest --tests 'myoshu.turns.TurnTrackerTest'
 ```
 
 Property-test failures print the seed and path that reproduce them.
@@ -37,7 +37,7 @@ Property-test failures print the seed and path that reproduce them.
 
 **WebView (`webview/src/`).** `native/` is the page loaded in the Android app, which bridges intents/views to Kotlin and draws only the board. `dev/` is a desktop web UI over the same core for `just dev`. `board/` is shared by both. Vite builds it; the Android Gradle build runs `npm run build` into generated assets served at `https://appassets.androidplatform.net/assets/web/`.
 
-**Android (`android/app/src/main/java/kimyou/`).** One WebView runs the core for the app's lifetime, owned by `core/CoreHost.kt`, with views decoded into Kotlin types in `core/CoreViews.kt`. Packages depend one way, towards `account` and `core`:
+**Android (`android/app/src/main/java/myoshu/`).** One WebView runs the core for the app's lifetime, owned by `core/CoreHost.kt`, with views decoded into Kotlin types in `core/CoreViews.kt`. Packages depend one way, towards `account` and `core`:
 - `account`: OGS OAuth (PKCE), token storage, renewal, revocation. Exactly one per process, because OGS rotates the refresh token on every renewal and both the app and the background check renew.
 - `signin`, `games` (with Past games), `game` (also the review of a finished game), `challenges`, `settings`: screens, each taking state plus an actions interface and knowing nothing of the others. `challenges` is New game (accept an open challenge) and Create challenge, a form the core describes field by field.
 - `turns`: the 15-minute WorkManager turn check and notifications. `ogs`: the REST calls Kotlin makes itself (who signed in, the turn check's games, a finished game's SGF).
@@ -66,7 +66,7 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 
 - To play freely, use the fake OGS: `just fake-ogs` (run it in the background), then `just device fake`; `just device real` goes back to online-go.com afterwards. On the fake, Submit, Pass, Resign, Play and posting are all safe; the real account stays signed in separately. When the app makes a new OGS call, mirror it in `core/test/support/fake-ogs-server/` (the fake logs unmirrored calls, and `core/test/fake-ogs-server.test.ts` fails on them).
 
-- adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.kimyou/kimyou.app.MainActivity`; the emulator is `emulator-5554` (1080×2400; `just emulator` starts it). With a phone connected too, adb, Gradle and `just device` need `ANDROID_SERIAL=<serial>`.
+- adb is `/opt/homebrew/share/android-commandlinetools/platform-tools/adb` (the justfile's `adb`). The app is `in.kirang.myoshu/myoshu.app.MainActivity`; the emulator is `emulator-5554` (1080×2400; `just emulator` starts it). With a phone connected too, adb, Gradle and `just device` need `ANDROID_SERIAL=<serial>`.
 - On online-go.com the signed-in account plays real games: never press Submit, Pass or Resign, accept a challenge (Play) or post one. Tapping a point and then Cancel is safe, and so is browsing New game and the form.
 - If testing changes the look, put it back afterwards: `just device look dark realistic` (what the user uses).
 - Take a screenshot only to judge how something looks, cropped; python3 here has no PIL (`shot` crops with ImageMagick's `magick`).
@@ -85,4 +85,4 @@ just device eval 'document.documentElement.style.colorScheme'   # JS in the boar
 
 - Commit to `main`, one change per commit; the message says what changed and why, in plain imperative English (see `git log`).
 - Only square 9×9, 13×13 and 19×19 games are playable (the sizes Goban draws); others list but open with an explanatory message.
-- The OGS client ID is per developer and lives in `~/.gradle/gradle.properties` as `kimyou.ogsClientId`, not in the repo. The app signs in in an Auth Tab; OGS redirects to `https://kimyou.kirang.in/oauth`, an App Link served by `oauth/` (a Node server on Fly, not part of the app; `just deploy-oauth`). Its `assetlinks.json` lists the signing keys allowed to take the redirect, so a new signing key must be added there. `just login` still signs a debug build in from the computer.
+- The OGS client ID is per developer and lives in `~/.gradle/gradle.properties` as `myoshu.ogsClientId`, not in the repo. The app signs in in an Auth Tab; OGS redirects to `https://myoshu.kirang.in/oauth`, an App Link served by `oauth/` (a Node server on Fly, not part of the app; `just deploy-oauth`). Its `assetlinks.json` lists the signing keys allowed to take the redirect, so a new signing key must be added there. `just login` still signs a debug build in from the computer.

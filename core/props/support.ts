@@ -1,12 +1,12 @@
 // Shared generators for the property tests. Run them with `just props` (200 runs per property) or
-// `just props 5000`; KIMYOU_PROPERTY_RUNS sets the count, and a failure prints the seed and path
+// `just props 5000`; MYOSHU_PROPERTY_RUNS sets the count, and a failure prints the seed and path
 // that reproduce it.
 import fc from 'fast-check';
 import { newGame, pass, play } from '@kiranpg/goban';
 import type { Game } from '@kiranpg/goban';
 import type { Color, Move, Point } from '../src/game/game-record.ts';
 
-fc.configureGlobal({ numRuns: Number(process.env.KIMYOU_PROPERTY_RUNS ?? 200) });
+fc.configureGlobal({ numRuns: Number(process.env.MYOSHU_PROPERTY_RUNS ?? 200) });
 
 export { fc };
 

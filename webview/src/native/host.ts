@@ -1,8 +1,8 @@
 // The page inside the Android app. It runs the core's screens for the native UI, which draws
-// everything but the board: views go out to Kotlin as JSON (KimyouNative.showGames, showGame…), and
-// intents and commands come back through window.kimyou. The page itself draws only the board.
+// everything but the board: views go out to Kotlin as JSON (MyoshuNative.showGames, showGame…), and
+// intents and commands come back through window.myoshu. The page itself draws only the board.
 //
-// Kotlin's side of this is android/app/src/main/java/kimyou/core/CoreHost.kt; the two change together.
+// Kotlin's side of this is android/app/src/main/java/myoshu/core/CoreHost.kt; the two change together.
 import { createAccount, createProfiles, openCreateChallengeScreen, openGameScreen, openGamesScreen, openNewGameScreen, openPastGamesScreen, openProfileScreen } from '@core';
 import type {
   CreateChallengeIntent,
@@ -45,7 +45,7 @@ function boardLook(lookJson: string): BoardLook {
   return { style: look.style, background: 'transparent', coordinates: false };
 }
 
-/** window.KimyouNative: Kotlin's methods, which take and return strings and numbers only. */
+/** window.MyoshuNative: Kotlin's methods, which take and return strings and numbers only. */
 export interface NativeBridge {
   getToken(): string;
   tokenRefused(): void;
@@ -67,7 +67,7 @@ export interface NativeBridge {
   showProfile(viewJson: string): void;
 }
 
-/** window.KimyouRecords: the core's records (Platform.loadRecord), kept by Kotlin in the app's files. */
+/** window.MyoshuRecords: the core's records (Platform.loadRecord), kept by Kotlin in the app's files. */
 export interface NativeRecords {
   /** The record saved under the key; null (or undefined, as some WebViews give a null string) if there's none. */
   loadRecord(key: string): string | null | undefined;
@@ -106,9 +106,9 @@ export interface HostCommands {
 
 declare global {
   interface Window {
-    KimyouNative?: NativeBridge;
-    KimyouRecords?: NativeRecords;
-    kimyou?: HostCommands;
+    MyoshuNative?: NativeBridge;
+    MyoshuRecords?: NativeRecords;
+    myoshu?: HostCommands;
   }
 }
 
@@ -144,8 +144,8 @@ function placeInView(style: BoardLook['style'], size: number, point: Point): Pla
 
 /** The challenge form's last values, in the page's own storage, which lasts as long as the app's data. */
 const challengeFormMemory: FormMemory = {
-  load: () => localStorage.getItem('kimyou.challenge-form'),
-  save: text => localStorage.setItem('kimyou.challenge-form', text),
+  load: () => localStorage.getItem('myoshu.challenge-form'),
+  save: text => localStorage.setItem('myoshu.challenge-form', text),
 };
 
 /** A screen that sends its views to Kotlin as JSON, and how to stop it. */
@@ -232,7 +232,7 @@ export function startNativeHost(bridge: NativeBridge, records: NativeRecords, bo
     pastGames = null;
   }
 
-  window.kimyou = {
+  window.myoshu = {
     openGames() {
       closeGames();
       const screen = openGamesScreen(account);

@@ -25,7 +25,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Kimyou"
+        android:theme="@style/Theme.Myoshu"
         tools:targetApi="33">
 
         <!-- singleTask, so a notification or the sign-in redirect brings back the one instance (to
@@ -48,12 +48,12 @@
             </intent-filter>
             <!-- OGS's sign-in redirect (OgsOAuth.REDIRECT_URI), for browsers without Auth Tab, which
                  fall back to a Custom Tab, so the redirect arrives as a link. It's an App Link, which
-                 Android verifies against kimyou.kirang.in/.well-known/assetlinks.json (oauth/). -->
+                 Android verifies against myoshu.kirang.in/.well-known/assetlinks.json (oauth/). -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="kimyou.kirang.in" android:path="/oauth" />
+                <data android:scheme="https" android:host="myoshu.kirang.in" android:path="/oauth" />
             </intent-filter>
             <!-- The same redirect, passed on by the page at REDIRECT_URI when the link didn't open the
                  app. Must match OgsOAuth.APP_SCHEME. -->
@@ -61,7 +61,7 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="in.kirang.kimyou" />
+                <data android:scheme="in.kirang.myoshu" />
             </intent-filter>
         </activity>
     </application>

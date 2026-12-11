@@ -49,7 +49,7 @@ test-android:
 
 # Run the property tests, 200 runs each by default: just props 5000
 props runs="200":
-    KIMYOU_PROPERTY_RUNS={{runs}} npm run props
+    MYOSHU_PROPERTY_RUNS={{runs}} npm run props
 
 # Everything before a pull request: types, lint, unit tests, property tests, Android Lint.
 check: typecheck lint test props lint-android
@@ -57,7 +57,7 @@ check: typecheck lint test props lint-android
 # just check with only the summary: test counts on success, the failures otherwise (full log kept).
 check-quiet:
     #!/usr/bin/env bash
-    log="$(mktemp -t kimyou-check)"
+    log="$(mktemp -t myoshu-check)"
     if just check >"$log" 2>&1; then
         grep -E '^ℹ (pass|fail) ' "$log" | paste -sd' ' -
         echo "check passed (log: $log)"
@@ -75,11 +75,11 @@ fake-ogs port="8090" latency="1":
 profile-fixtures username="gaman":
     node tools/capture-profile-fixtures.ts {{username}}
 
-# Run the sign-in server for kimyou.kirang.in (the App Link and OGS redirect) at http://localhost:8080/oauth.
+# Run the sign-in server for myoshu.kirang.in (the App Link and OGS redirect) at http://localhost:8080/oauth.
 oauth:
     node oauth/server.ts
 
-# Deploy the sign-in server for kimyou.kirang.in to Fly (fly auth login first).
+# Deploy the sign-in server for myoshu.kirang.in to Fly (fly auth login first).
 deploy-oauth:
     cd oauth && fly deploy
 
@@ -93,20 +93,20 @@ apk:
 
 # Sign in to OGS in this computer's browser and pass the tokens to the debug app on the connected device.
 login:
-    node tools/ogs-login.ts "$(sed -n 's/^kimyou.ogsClientId=//p' ~/.gradle/gradle.properties 2>/dev/null)" "{{adb}}"
+    node tools/ogs-login.ts "$(sed -n 's/^myoshu.ogsClientId=//p' ~/.gradle/gradle.properties 2>/dev/null)" "{{adb}}"
 
 # Install the debug APK on the connected phone or emulator, and open it.
 install:
     cd android && ./gradlew installDebug
-    {{adb}} shell am start -n in.kirang.kimyou/kimyou.app.MainActivity
+    {{adb}} shell am start -n in.kirang.myoshu/myoshu.app.MainActivity
 
-# Create an emulator (Android 17, arm64) named kimyou.
+# Create an emulator (Android 17, arm64) named myoshu.
 avd:
-    avdmanager create avd -n kimyou -k "system-images;android-37.0;google_apis;arm64-v8a" -d pixel_8
+    avdmanager create avd -n myoshu -k "system-images;android-37.0;google_apis;arm64-v8a" -d pixel_8
 
 # Start the emulator made by just avd.
 emulator:
-    $ANDROID_HOME/emulator/emulator -avd kimyou &
+    $ANDROID_HOME/emulator/emulator -avd myoshu &
 
 # Drive the debug app on the connected device: just device (lists the commands)
 device *args:
@@ -114,4 +114,4 @@ device *args:
 
 # Show the app's logs, including the WebView's console.
 logs:
-    {{adb}} logcat -s Kimyou chromium
+    {{adb}} logcat -s Myoshu chromium

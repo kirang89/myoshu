@@ -20,7 +20,7 @@ test('assetlinks.json lets the app handle the site’s links', async () => {
   assert.equal(response.headers.get('content-type'), 'application/json');
   const [statement] = (await response.json()) as [{ relation: Array<string>; target: { package_name: string; sha256_cert_fingerprints: Array<string> } }];
   assert.deepEqual(statement.relation, ['delegate_permission/common.handle_all_urls']);
-  assert.equal(statement.target.package_name, 'in.kirang.kimyou');
+  assert.equal(statement.target.package_name, 'in.kirang.myoshu');
   for (const fingerprint of statement.target.sha256_cert_fingerprints) {
     assert.match(fingerprint, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
   }
@@ -32,7 +32,7 @@ test('the redirect page passes the query on to the app’s scheme, and keeps it 
   assert.equal(response.headers.get('cache-control'), 'no-store');
   assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
   const html = await response.text();
-  assert.match(html, /"in\.kirang\.kimyou:\/oauth" \+ location\.search/);
+  assert.match(html, /"in\.kirang\.myoshu:\/oauth" \+ location\.search/);
   // The query is read in the browser, never written into the page.
   assert.doesNotMatch(html, /abc|xyz/);
   // The script runs only if the policy's hash is of exactly what's in the page.

@@ -1,10 +1,10 @@
-# Kimyou
+# Myoshu
 
-Kimyou is an Android app for playing my games on [OGS](https://online-go.com), with the board drawn by [Goban](https://github.com/kirang89/goban). The game logic, the OGS connection and each screen's state are a TypeScript core that knows nothing about how it is drawn. The screens are native Android (Jetpack Compose, Material 3 Expressive); only the board is drawn by Goban, in a WebView.
+Myoshu is an Android app for playing my games on [OGS](https://online-go.com), with the board drawn by [Goban](https://github.com/kirang89/goban). The game logic, the OGS connection and each screen's state are a TypeScript core that knows nothing about how it is drawn. The screens are native Android (Jetpack Compose, Material 3 Expressive); only the board is drawn by Goban, in a WebView.
 
 ## Features
 
-- Sign in with OGS in a browser tab over the app. Kimyou never sees the password. The session renews itself and lasts until I sign out.
+- Sign in with OGS in a browser tab over the app. Myoshu never sees the password. The session renews itself and lasts until I sign out.
 - List my active OGS games, with the ones waiting on me first. Pull down to check again.
 - Start a correspondence game: accept someone's open challenge (only ones I can accept, filtered by board size and ranked), or post my own. Mine wait on the games list until someone accepts, and can be withdrawn.
 - Play a game: tap to preview a stone, then **Submit** to send it. Pass and Resign ask first. Clocks count down for main time, byo-yomi, Canadian and per-move time.
@@ -13,7 +13,7 @@ Kimyou is an Android app for playing my games on [OGS](https://online-go.com), w
 - Get a notification when it's my move, from a check that runs every 15 minutes while the app is closed.
 - Warm light and dark themes, following the system or chosen in Settings.
 
-Kimyou plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other games show in the list but open with a message saying why they can't be played here.
+Myoshu plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other games show in the list but open with a message saying why they can't be played here.
 
 ## Setup
 
@@ -26,8 +26,8 @@ Kimyou plays square 9×9, 13×13 and 19×19 games, the sizes Goban draws. Other 
 ### Install
 
 ```sh
-git clone https://github.com/kirang89/kimyou.git
-cd kimyou
+git clone https://github.com/kirang89/myoshu.git
+cd myoshu
 npm install                 # also turns on the pre-commit hook
 sdkmanager --licenses       # once, to accept the Android SDK licenses
 sdkmanager "platform-tools" "platforms;android-37.2" "build-tools;37.0.0" \
@@ -38,43 +38,43 @@ Run `just dev` and open <http://localhost:5173/>. If the Settings page appears, 
 
 ### OGS sign-in
 
-Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and two redirect URIs, one per line: `https://kimyou.kirang.in/oauth` (the app's) and `http://127.0.0.1:8765/callback` (`just login`'s). Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
+Signing in needs an OAuth application on OGS. Register one at <https://online-go.com/oauth2/applications/> with client type **Public**, grant type **Authorization code**, and two redirect URIs, one per line: `https://myoshu.kirang.in/oauth` (the app's) and `http://127.0.0.1:8765/callback` (`just login`'s). Put its client ID in `~/.gradle/gradle.properties`, which overrides the empty one in `android/gradle.properties`:
 
 ```properties
-kimyou.ogsClientId=<client ID>
+myoshu.ogsClientId=<client ID>
 ```
 
 A public client's ID isn't a secret, but it is per developer, so it isn't committed.
 
-The app signs in in an Auth Tab (a browser tab over the app), with PKCE. OGS redirects only to `https`, so the redirect is an Android App Link: `kimyou.kirang.in` is served by `oauth/`, a small Node server on Fly (`just deploy-oauth`), whose `/.well-known/assetlinks.json` says which signing keys' apps may open it. It lists the debug key of the computer the app was first built on. A build signed with another key (another computer's debug key, or a release key) needs that key's SHA-256 fingerprint added there (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`) and the server deployed again; otherwise the browser can't confirm the redirect is the app's and the sign-in fails. `adb shell pm get-app-links in.kirang.kimyou` shows whether Android has verified it.
+The app signs in in an Auth Tab (a browser tab over the app), with PKCE. OGS redirects only to `https`, so the redirect is an Android App Link: `myoshu.kirang.in` is served by `oauth/`, a small Node server on Fly (`just deploy-oauth`), whose `/.well-known/assetlinks.json` says which signing keys' apps may open it. It lists the debug key of the computer the app was first built on. A build signed with another key (another computer's debug key, or a release key) needs that key's SHA-256 fingerprint added there (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`) and the server deployed again; otherwise the browser can't confirm the redirect is the app's and the sign-in fails. `adb shell pm get-app-links in.kirang.myoshu` shows whether Android has verified it.
 
-In browsers without Auth Tab, the redirect opens the app as an App Link, and if Android hasn't verified the link, the page at `/oauth` passes the code on to the app's own scheme, `in.kirang.kimyou:/oauth`.
+In browsers without Auth Tab, the redirect opens the app as an App Link, and if Android hasn't verified the link, the page at `/oauth` passes the code on to the app's own scheme, `in.kirang.myoshu:/oauth`.
 
 `just login` signs a debug build in from the computer instead, without touching the phone: with the phone or emulator connected and the app installed, it opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb.
 
 ### Releases
 
-Every push to `main` runs `.github/workflows/release.yml`: `just check`, then a signed release build, published as a GitHub Release tagged `v0.1.<run number>` with the APK attached as `kimyou-0.1.<run number>.apk` (the [Releases page](https://github.com/kirang89/kimyou/releases); download it on the phone and open it to install). The run number is also the `versionCode`, so each release installs over the last.
+Every push to `main` runs `.github/workflows/release.yml`: `just check`, then a signed release build, published as a GitHub Release tagged `v0.1.<run number>` with the APK attached as `myoshu-0.1.<run number>.apk` (the [Releases page](https://github.com/kirang89/myoshu/releases); download it on the phone and open it to install). The run number is also the `versionCode`, so each release installs over the last.
 
 It needs a release signing key and five repository secrets (Settings → Secrets and variables → Actions). Make the key once and keep it, and its passwords, somewhere safe outside the repo: a release signed with another key won't install over the last one.
 
 ```sh
-keytool -genkeypair -v -keystore kimyou-release.keystore -storetype PKCS12 \
-  -alias kimyou -keyalg RSA -keysize 4096 -validity 10000
-base64 -i kimyou-release.keystore | pbcopy     # the keystore, for KIMYOU_KEYSTORE_BASE64
+keytool -genkeypair -v -keystore myoshu-release.keystore -storetype PKCS12 \
+  -alias myoshu -keyalg RSA -keysize 4096 -validity 10000
+base64 -i myoshu-release.keystore | pbcopy     # the keystore, for MYOSHU_KEYSTORE_BASE64
 ```
 
 | Secret | Value |
 | --- | --- |
-| `KIMYOU_KEYSTORE_BASE64` | the keystore, base64-encoded as above |
-| `KIMYOU_KEYSTORE_PASSWORD` | the keystore's password |
-| `KIMYOU_KEY_ALIAS` | the key's alias (`kimyou` above) |
-| `KIMYOU_KEY_PASSWORD` | the key's password (a PKCS12 keystore's is the keystore's) |
+| `MYOSHU_KEYSTORE_BASE64` | the keystore, base64-encoded as above |
+| `MYOSHU_KEYSTORE_PASSWORD` | the keystore's password |
+| `MYOSHU_KEY_ALIAS` | the key's alias (`myoshu` above) |
+| `MYOSHU_KEY_PASSWORD` | the key's password (a PKCS12 keystore's is the keystore's) |
 | `OGS_CLIENT_ID` | the OGS client ID, as in `~/.gradle/gradle.properties` |
 
-Sign-in from a release build also needs the release key in `oauth/assetlinks.json` (see [OGS sign-in](#ogs-sign-in)): add its SHA-256 fingerprint (`keytool -list -v -keystore kimyou-release.keystore -alias kimyou`, or the one the workflow's run summary shows) to `sha256_cert_fingerprints`, keeping the debug key's, and run `just deploy-oauth`. The workflow warns when the key isn't listed.
+Sign-in from a release build also needs the release key in `oauth/assetlinks.json` (see [OGS sign-in](#ogs-sign-in)): add its SHA-256 fingerprint (`keytool -list -v -keystore myoshu-release.keystore -alias myoshu`, or the one the workflow's run summary shows) to `sha256_cert_fingerprints`, keeping the debug key's, and run `just deploy-oauth`. The workflow warns when the key isn't listed.
 
-To build a signed release locally, set the same values as Gradle properties (`kimyou.keystoreFile`, `kimyou.keystorePassword`, `kimyou.keyAlias`, `kimyou.keyPassword`) or environment variables (`KIMYOU_KEYSTORE_FILE`, `KIMYOU_KEYSTORE_PASSWORD`, `KIMYOU_KEY_ALIAS`, `KIMYOU_KEY_PASSWORD`) and run `cd android && ./gradlew assembleRelease`. Without them it builds an unsigned APK; debug builds never use them.
+To build a signed release locally, set the same values as Gradle properties (`myoshu.keystoreFile`, `myoshu.keystorePassword`, `myoshu.keyAlias`, `myoshu.keyPassword`) or environment variables (`MYOSHU_KEYSTORE_FILE`, `MYOSHU_KEYSTORE_PASSWORD`, `MYOSHU_KEY_ALIAS`, `MYOSHU_KEY_PASSWORD`) and run `cd android && ./gradlew assembleRelease`. Without them it builds an unsigned APK; debug builds never use them.
 
 ## Usage
 
@@ -126,7 +126,7 @@ After that the phone can be unplugged; the app stays signed in. To update it, pl
 ```mermaid
 %%{init: {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "themeVariables": {"fontFamily": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"Noto Sans\", Helvetica, Arial, sans-serif", "fontSize": "13px"}, "flowchart": {"nodeSpacing": 20, "rankSpacing": 40, "padding": 8}}}%%
 flowchart LR
-    subgraph android ["Android app, Kotlin (android/app/src/main/java/kimyou/)"]
+    subgraph android ["Android app, Kotlin (android/app/src/main/java/myoshu/)"]
         App("<b>App</b><br/>app/")
         Screens2("<b>Screens</b><br/>signin/, games/, game/, challenges/, settings/")
         Host("<b>Core host</b><br/>core/")
@@ -172,7 +172,7 @@ The core has three parts, and each hides one thing:
 - **OGS** (`core/src/ogs/`) is the only code that knows OGS's formats and protocol. `wire-format.ts` turns OGS's game data into game records and its seek graph into open challenges, and `connection.ts` keeps the socket up, sends moves, and posts, accepts and withdraws challenges.
 - **Screens** (`core/src/screens/`) hold each screen's state. A renderer subscribes to a screen and gets a *view*: plain JSON that says what to show, down to which buttons to offer, what they say, and whether to ask first. It sends back *intents*, such as a tap on a point, a press of Submit, or a move to show. `views.ts` is the whole contract between the core and a renderer.
 
-The core runs in one WebView for the life of the app. `CoreHost` (`kimyou/core/`) owns it: it passes intents in and views out as JSON, and decodes the views into Kotlin types (`CoreViews.kt`). The page in the WebView draws nothing but the board; the screens around it are Compose, and every button is native. Only taps on the board go through the WebView.
+The core runs in one WebView for the life of the app. `CoreHost` (`myoshu/core/`) owns it: it passes intents in and views out as JSON, and decodes the views into Kotlin types (`CoreViews.kt`). The page in the WebView draws nothing but the board; the screens around it are Compose, and every button is native. Only taps on the board go through the WebView.
 
 The Android packages each hide one thing, and depend one way, towards `account` and `core`:
 
@@ -185,13 +185,13 @@ The Android packages each hide one thing, and depend one way, towards `account` 
 
 `just dev` runs the same core with a plain web UI (`webview/src/dev/`), for working on the core in a desktop browser.
 
-`oauth/` is not part of the app: it's the server at `kimyou.kirang.in` that OGS's sign-in redirects to (see [OGS sign-in](#ogs-sign-in)).
+`oauth/` is not part of the app: it's the server at `myoshu.kirang.in` that OGS's sign-in redirects to (see [OGS sign-in](#ogs-sign-in)).
 
 The boundaries are checked: the core's `tsconfig.json` has no DOM types, and import rules in `oxlint.config.mts` keep Goban inside `rules.ts` and OGS's socket inside `connection.ts`, make the WebView code import the core only through `@core`, and keep the board apart from the native host and the dev UI.
 
 ### Design
 
-Kimyou follows [Android's design guidelines](https://developer.android.com/design/ui/mobile) and targets Android 17:
+Myoshu follows [Android's design guidelines](https://developer.android.com/design/ui/mobile) and targets Android 17:
 
 - It draws edge to edge and supports predictive back.
 - On wide screens (landscape, tablets, foldables), the board sits beside the controls, and lists stay phone-width.

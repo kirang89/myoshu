@@ -38,8 +38,8 @@ export interface FakeOgs {
 /** Tokens the fake hands out and takes. Any token starting with this is the signed-in tester's. */
 export const FAKE_TOKEN_PREFIX = 'fake-';
 
-/** The redirects registered with Kimyou's OAuth application on OGS: the app's, and just login's. */
-export const REDIRECT_URIS: ReadonlyArray<string> = ['https://kimyou.kirang.in/oauth', 'http://127.0.0.1:8765/callback'];
+/** The redirects registered with Myoshu's OAuth application on OGS: the app's, and just login's. */
+export const REDIRECT_URIS: ReadonlyArray<string> = ['https://myoshu.kirang.in/oauth', 'http://127.0.0.1:8765/callback'];
 
 export interface FakeOgsOptions extends WorldOptions {
   port?: number;
@@ -102,7 +102,7 @@ export async function startFakeOgs(options: FakeOgsOptions = {}): Promise<FakeOg
     note(`${method} ${path}${url.search}${delay > 0 ? `  +${delay} ms` : ''}${known ? '' : '  UNMIRRORED'}`);
 
     if (method === 'GET' && path === '/oauth2/authorize/') {
-      // OGS asks the person to authorize Kimyou; the fake's tester always does, at once.
+      // OGS asks the person to authorize Myoshu; the fake's tester always does, at once.
       const query = url.searchParams;
       const redirect = query.get('redirect_uri') ?? '';
       const challenge = query.get('code_challenge');

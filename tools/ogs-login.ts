@@ -1,5 +1,5 @@
 // Signs in to OGS in this computer's browser and hands the tokens to the debug app over adb:
-// `just login`. The app can sign itself in (an Auth Tab, redirecting to kimyou.kirang.in); this
+// `just login`. The app can sign itself in (an Auth Tab, redirecting to myoshu.kirang.in); this
 // does it from the computer, without touching the phone, through a redirect to this computer.
 //
 // Usage: node tools/ogs-login.ts <client id> <adb>
@@ -13,12 +13,12 @@ const PORT = 8765;
 // Registered with the OAuth application on OGS; it must match exactly.
 const REDIRECT_URI = `http://127.0.0.1:${PORT}/callback`;
 const OGS = 'https://online-go.com';
-const ACTIVITY = 'in.kirang.kimyou/kimyou.app.MainActivity';
+const ACTIVITY = 'in.kirang.myoshu/myoshu.app.MainActivity';
 const TIMEOUT_MS = 5 * 60 * 1000;
 
 const [clientId, adb] = process.argv.slice(2);
 if (!clientId || !adb) {
-  console.error('Set kimyou.ogsClientId in ~/.gradle/gradle.properties first (see README.md, OGS sign-in).');
+  console.error('Set myoshu.ogsClientId in ~/.gradle/gradle.properties first (see README.md, OGS sign-in).');
   process.exit(1);
 }
 
@@ -38,7 +38,7 @@ authorize.search = new URLSearchParams({
 const code = await waitForCode();
 const tokens = await exchange(code);
 
-// The debug app takes these extras (kimyou.app.MainActivity); release builds ignore them.
+// The debug app takes these extras (myoshu.app.MainActivity); release builds ignore them.
 execFileSync(adb, [
   'shell',
   'am',
@@ -46,13 +46,13 @@ execFileSync(adb, [
   '-n',
   ACTIVITY,
   '--es',
-  'kimyou.debug.access',
+  'myoshu.debug.access',
   tokens.access_token,
   '--es',
-  'kimyou.debug.refresh',
+  'myoshu.debug.refresh',
   tokens.refresh_token,
   '--el',
-  'kimyou.debug.expires_in',
+  'myoshu.debug.expires_in',
   String(tokens.expires_in),
 ]);
 console.log('Signed in. The tokens went to the app on the connected device.');
@@ -71,7 +71,7 @@ function waitForCode(): Promise<string> {
     const ok = !error && received && url.searchParams.get('state') === state;
     response
       .writeHead(ok ? 200 : 400, { 'content-type': 'text/plain; charset=utf-8' })
-      .end(ok ? 'Signed in to Kimyou. You can close this tab.' : `Sign-in failed: ${error ?? 'unexpected answer'}.`);
+      .end(ok ? 'Signed in to Myoshu. You can close this tab.' : `Sign-in failed: ${error ?? 'unexpected answer'}.`);
     server.close();
     if (ok) {
       resolve(received);

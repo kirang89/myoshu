@@ -16,7 +16,7 @@ command -v just >/dev/null 2>&1 || missing just "brew install just"
 command -v ktlint >/dev/null 2>&1 || missing ktlint "brew install ktlint"
 command -v detekt >/dev/null 2>&1 || missing detekt "brew install detekt"
 
-log="$(mktemp -t kimyou-pre-commit)"
+log="$(mktemp -t myoshu-pre-commit)"
 trap 'rm -f "$log"' EXIT
 if ! just lint >"$log" 2>&1; then
     cat "$log" >&2

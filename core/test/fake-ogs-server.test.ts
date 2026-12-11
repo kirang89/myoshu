@@ -233,7 +233,7 @@ test('signing in: authorize redirects back with a code, which only the PKCE veri
     fetch(
       `${ogs.url}/oauth2/authorize/?${new URLSearchParams({
         response_type: 'code',
-        client_id: 'kimyou',
+        client_id: 'myoshu',
         redirect_uri: redirect,
         scope: 'read write',
         code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
@@ -244,26 +244,26 @@ test('signing in: authorize redirects back with a code, which only the PKCE veri
     );
   assert.equal((await authorize('https://evil.example/oauth')).status, 400);
 
-  const answer = await authorize('https://kimyou.kirang.in/oauth');
+  const answer = await authorize('https://myoshu.kirang.in/oauth');
   assert.equal(answer.status, 302);
   const back = new URL(answer.headers.get('location') ?? '');
-  assert.equal(`${back.origin}${back.pathname}`, 'https://kimyou.kirang.in/oauth');
+  assert.equal(`${back.origin}${back.pathname}`, 'https://myoshu.kirang.in/oauth');
   assert.equal(back.searchParams.get('state'), 'xyz');
   const code = back.searchParams.get('code') ?? '';
 
   const exchange = (codeVerifier: string) =>
     fetch(`${ogs.url}/oauth2/token/`, {
       method: 'POST',
-      body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: 'https://kimyou.kirang.in/oauth', client_id: 'kimyou' }),
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, code_verifier: codeVerifier, redirect_uri: 'https://myoshu.kirang.in/oauth', client_id: 'myoshu' }),
     });
   // Any attempt spends the code, so a wrong verifier leaves it unusable.
   assert.equal((await exchange('wrong')).status, 400);
   assert.equal((await exchange(verifier)).status, 400);
 
-  const again = new URL((await authorize('https://kimyou.kirang.in/oauth')).headers.get('location') ?? '');
+  const again = new URL((await authorize('https://myoshu.kirang.in/oauth')).headers.get('location') ?? '');
   const tokens = await fetch(`${ogs.url}/oauth2/token/`, {
     method: 'POST',
-    body: new URLSearchParams({ grant_type: 'authorization_code', code: again.searchParams.get('code') ?? '', code_verifier: verifier, redirect_uri: 'https://kimyou.kirang.in/oauth', client_id: 'kimyou' }),
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: again.searchParams.get('code') ?? '', code_verifier: verifier, redirect_uri: 'https://myoshu.kirang.in/oauth', client_id: 'myoshu' }),
   });
   assert.equal(tokens.status, 200);
   assert.match(((await tokens.json()) as { access_token: string }).access_token, /^fake-/);

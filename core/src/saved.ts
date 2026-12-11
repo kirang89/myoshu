@@ -52,7 +52,7 @@ interface GameIndexEntry {
 
 /** The prefix of every key saved for this server. */
 function serverPrefix(platform: Platform): string {
-  return `kimyou.saved.${VERSION}|${platform.ogsServer()}|`;
+  return `myoshu.saved.${VERSION}|${platform.ogsServer()}|`;
 }
 
 /** Who last signed in on this server, as saved when they did. */

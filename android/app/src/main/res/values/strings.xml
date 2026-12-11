@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Kimyou</string>
+    <string name="app_name">Myoshu</string>
 
     <!-- Sign in -->
     <string name="sign_in_tagline">A modern OGS client</string>
     <string name="sign_in_button">Sign in with OGS</string>
     <string name="sign_in_working">Signing in…</string>
-    <string name="sign_in_unavailable">This build has no OGS client ID, so it can\'t sign in. Set kimyou.ogsClientId (see README.md).</string>
+    <string name="sign_in_unavailable">This build has no OGS client ID, so it can\'t sign in. Set myoshu.ogsClientId (see README.md).</string>
 
     <!-- Games -->
     <string name="games_title">Your games</string>
@@ -21,7 +21,7 @@
     <string name="withdraw_challenge">Withdraw challenge</string>
     <string name="new_game">New game</string>
     <string name="notifications_card_title">Know when it\'s your move</string>
-    <string name="notifications_card_text">Kimyou checks your correspondence games every 15 minutes and lets you know when one is waiting on you.</string>
+    <string name="notifications_card_text">Myoshu checks your correspondence games every 15 minutes and lets you know when one is waiting on you.</string>
     <string name="notifications_card_allow">Turn on</string>
     <string name="notifications_card_dismiss">Not now</string>
 
@@ -104,7 +104,7 @@
     <string name="theme_dark">Dark</string>
     <string name="settings_light_colours">Light colours</string>
     <string name="settings_dark_colours">Dark colours</string>
-    <string name="palette_kimyou" translatable="false">Kimyou</string>
+    <string name="palette_myoshu" translatable="false">Myoshu</string>
     <string name="palette_monochrome">Monochrome</string>
     <string name="settings_board">Board</string>
     <string name="board_classic">Classic</string>
@@ -112,7 +112,7 @@
     <string name="board_realistic_note">Realistic boards are path-traced with WebGL and use more battery.</string>
     <string name="sign_out">Sign out</string>
     <string name="sign_out_title">Sign out of OGS?</string>
-    <string name="sign_out_text">Kimyou forgets your sign-in on this device and stops checking for your turn.</string>
+    <string name="sign_out_text">Myoshu forgets your sign-in on this device and stops checking for your turn.</string>
     <string name="about_title">%1$s v%2$s</string>
     <string name="about_built_with">Built with</string>
     <string name="about_love">love</string>
@@ -120,7 +120,7 @@
     <string name="back">Back</string>
     <string name="more_options">More options</string>
     <string name="open_profile">Your profile</string>
-    <string name="about_kimyou">About Kimyou</string>
+    <string name="about_myoshu">About Myoshu</string>
     <string name="profile_try_again">Try again</string>
 
     <!-- Notifications -->

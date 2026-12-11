@@ -379,7 +379,7 @@ test('the first open shows a placeholder with my name, then fetches the profile 
   assert.equal(shown?.rating?.title, '5k? · 1562 ± 292');
   assert.equal(shown?.rating?.change, '+62 since 2021');
   assert.equal(shown?.results?.detail, '1 rated · 0 unrated');
-  assert.ok(platform.saved.has(`kimyou.profile.${ID}`));
+  assert.ok(platform.saved.has(`myoshu.profile.${ID}`));
   // What goes to the renderer stays small.
   assert.ok(JSON.stringify(shown).length < 10_000);
   screen.close();
@@ -548,7 +548,7 @@ test('when one of my games ends, my profile is marked stale, checked shortly, an
 
   anotherGame(server);
   server.announceGame(finished(99_000_001));
-  const saved = (): { stale?: boolean } => JSON.parse(platform.saved.get(`kimyou.profile.${ID}`) ?? '{}') as { stale?: boolean };
+  const saved = (): { stale?: boolean } => JSON.parse(platform.saved.get(`myoshu.profile.${ID}`) ?? '{}') as { stale?: boolean };
   // Saved as stale, so a restart before the fetch still fetches.
   assert.equal(saved().stale, true);
   // A game still being played changes nothing.
@@ -596,7 +596,7 @@ test('warming fetches my profile in the background, after the games list has had
   time.advance(WARM_DELAY_MS);
   await settled();
   assert.deepEqual(server.profileRequests.toSorted(), FULL_FETCH);
-  assert.ok(platform.saved.has(`kimyou.profile.${ID}`));
+  assert.ok(platform.saved.has(`myoshu.profile.${ID}`));
   profiles.close();
 });
 
@@ -617,8 +617,8 @@ test('a history that stops short asks OGS how many rated games there are', async
 test('a saved profile from an older version, or that isn\'t JSON, is ignored', () => {
   const server = gamansServer();
   const platform = memoryPlatform();
-  platform.saveStored(`kimyou.profile.${ID}`, JSON.stringify({ version: 0, summary: { nonsense: true } }));
-  platform.saveStored('kimyou.profile.2', 'not json');
+  platform.saveStored(`myoshu.profile.${ID}`, JSON.stringify({ version: 0, summary: { nonsense: true } }));
+  platform.saveStored('myoshu.profile.2', 'not json');
   const profiles = createProfiles(server.account, platform, fakeTime());
   const states: Array<ProfileState> = [];
   profiles.follow(ID, state => states.push(state));

@@ -3,7 +3,7 @@
     "relation": ["delegate_permission/common.handle_all_urls"],
     "target": {
       "namespace": "android_app",
-      "package_name": "in.kirang.kimyou",
+      "package_name": "in.kirang.myoshu",
       "sha256_cert_fingerprints": ["A2:D4:DE:A1:CD:07:43:EC:6E:20:B3:79:EF:55:68:5D:4D:83:84:20:8C:2C:9F:2E:BB:08:9E:3D:10:65:B2:42"]
     }
   }

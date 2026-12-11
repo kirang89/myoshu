@@ -1,4 +1,4 @@
-// The page's entry point. Inside the Android app (window.KimyouNative is there) it hosts the core
+// The page's entry point. Inside the Android app (window.MyoshuNative is there) it hosts the core
 // for the native UI and draws only the board. In a desktop browser, for development, it loads the
 // dev renderer instead: plain HTML pages over the same core.
 import { startNativeHost } from './native/host.ts';
@@ -10,13 +10,13 @@ if (!root) {
 }
 const container = root;
 
-if (window.KimyouNative) {
+if (window.MyoshuNative) {
   document.documentElement.dataset.host = 'native';
-  const records = window.KimyouRecords;
+  const records = window.MyoshuRecords;
   if (!records) {
-    throw new Error('The app gives the page window.KimyouRecords alongside window.KimyouNative.');
+    throw new Error('The app gives the page window.MyoshuRecords alongside window.MyoshuNative.');
   }
-  startNativeHost(window.KimyouNative, records, container);
+  startNativeHost(window.MyoshuNative, records, container);
 } else {
   const { startDevApp } = await import('./dev/app.ts');
   startDevApp(container);

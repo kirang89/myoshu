@@ -1,7 +1,7 @@
-# kimyou.kirang.in (oauth/server.ts): the App Link and OGS redirect for the in-app sign-in.
+# myoshu.kirang.in (oauth/server.ts): the App Link and OGS redirect for the in-app sign-in.
 # Deploy from the repo root with `just deploy-oauth`. The machine stops when idle and starts on the
 # next request, which costs Android's link check and a sign-in about a second.
-app = 'kimyou-oauth'
+app = 'myoshu-oauth'
 primary_region = 'sin'
 
 [http_service]

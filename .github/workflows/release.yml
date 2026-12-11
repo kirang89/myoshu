@@ -1,8 +1,8 @@
 # On every push to main: run just check, build a signed release APK and publish it as a GitHub
-# Release (tag v0.1.<run number>) with the APK attached as kimyou-<version>.apk.
+# Release (tag v0.1.<run number>) with the APK attached as myoshu-<version>.apk.
 #
-# Secrets (Settings → Secrets and variables → Actions): OGS_CLIENT_ID, KIMYOU_KEYSTORE_BASE64,
-# KIMYOU_KEYSTORE_PASSWORD, KIMYOU_KEY_ALIAS, KIMYOU_KEY_PASSWORD. README.md's Releases section says
+# Secrets (Settings → Secrets and variables → Actions): OGS_CLIENT_ID, MYOSHU_KEYSTORE_BASE64,
+# MYOSHU_KEYSTORE_PASSWORD, MYOSHU_KEY_ALIAS, MYOSHU_KEY_PASSWORD. README.md's Releases section says
 # how to make them.
 name: Release
 
@@ -34,10 +34,10 @@ jobs:
       - name: Check the secrets are set
         env:
           OGS_CLIENT_ID: ${{ secrets.OGS_CLIENT_ID }}
-          KEYSTORE_BASE64: ${{ secrets.KIMYOU_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KIMYOU_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KIMYOU_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KIMYOU_KEY_PASSWORD }}
+          KEYSTORE_BASE64: ${{ secrets.MYOSHU_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MYOSHU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MYOSHU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MYOSHU_KEY_PASSWORD }}
         run: |
           missing=0
           for name in OGS_CLIENT_ID KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
@@ -85,26 +85,26 @@ jobs:
         working-directory: android
         env:
           OGS_CLIENT_ID: ${{ secrets.OGS_CLIENT_ID }}
-          KEYSTORE_BASE64: ${{ secrets.KIMYOU_KEYSTORE_BASE64 }}
-          KIMYOU_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
-          KIMYOU_KEYSTORE_PASSWORD: ${{ secrets.KIMYOU_KEYSTORE_PASSWORD }}
-          KIMYOU_KEY_ALIAS: ${{ secrets.KIMYOU_KEY_ALIAS }}
-          KIMYOU_KEY_PASSWORD: ${{ secrets.KIMYOU_KEY_PASSWORD }}
-          KIMYOU_VERSION_CODE: ${{ env.VERSION_CODE }}
-          KIMYOU_VERSION_NAME: ${{ env.VERSION }}
+          KEYSTORE_BASE64: ${{ secrets.MYOSHU_KEYSTORE_BASE64 }}
+          MYOSHU_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
+          MYOSHU_KEYSTORE_PASSWORD: ${{ secrets.MYOSHU_KEYSTORE_PASSWORD }}
+          MYOSHU_KEY_ALIAS: ${{ secrets.MYOSHU_KEY_ALIAS }}
+          MYOSHU_KEY_PASSWORD: ${{ secrets.MYOSHU_KEY_PASSWORD }}
+          MYOSHU_VERSION_CODE: ${{ env.VERSION_CODE }}
+          MYOSHU_VERSION_NAME: ${{ env.VERSION }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$KIMYOU_KEYSTORE_FILE"
-          ./gradlew assembleRelease "-Pkimyou.ogsClientId=$OGS_CLIENT_ID"
-          rm -f "$KIMYOU_KEYSTORE_FILE"
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/kimyou-$VERSION.apk"
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$MYOSHU_KEYSTORE_FILE"
+          ./gradlew assembleRelease "-Pmyoshu.ogsClientId=$OGS_CLIENT_ID"
+          rm -f "$MYOSHU_KEYSTORE_FILE"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/myoshu-$VERSION.apk"
 
       # Sign-in needs the release key's fingerprint in oauth/assetlinks.json (served at
-      # kimyou.kirang.in); warn when it isn't there rather than fail, since the server is deployed
+      # myoshu.kirang.in); warn when it isn't there rather than fail, since the server is deployed
       # separately.
       - name: Check the signature
         run: |
           apksigner="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)"
-          "$apksigner" verify --print-certs "$RUNNER_TEMP/kimyou-$VERSION.apk" > "$RUNNER_TEMP/certs.txt"
+          "$apksigner" verify --print-certs "$RUNNER_TEMP/myoshu-$VERSION.apk" > "$RUNNER_TEMP/certs.txt"
           digest="$(grep -m 1 'certificate SHA-256 digest' "$RUNNER_TEMP/certs.txt" | sed 's/.*digest: //')"
           fingerprint="$(echo "$digest" | tr '[:lower:]' '[:upper:]' | sed 's/../&:/g; s/:$//')"
           if [ -z "$fingerprint" ]; then
@@ -121,7 +121,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v$VERSION" "$RUNNER_TEMP/kimyou-$VERSION.apk" \
+          gh release create "v$VERSION" "$RUNNER_TEMP/myoshu-$VERSION.apk" \
             --target "$GITHUB_SHA" \
-            --title "Kimyou $VERSION" \
+            --title "Myoshu $VERSION" \
             --generate-notes

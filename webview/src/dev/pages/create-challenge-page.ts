@@ -3,8 +3,8 @@ import type { Account, CreateChallengeScreen, CreateChallengeView, FormField, Fo
 import { h } from '../dom.ts';
 
 const memory: FormMemory = {
-  load: () => localStorage.getItem('kimyou.challenge-form'),
-  save: text => localStorage.setItem('kimyou.challenge-form', text),
+  load: () => localStorage.getItem('myoshu.challenge-form'),
+  save: text => localStorage.setItem('myoshu.challenge-form', text),
 };
 
 /** The challenge form, every field as a plain control. Posting goes back to the games list. */

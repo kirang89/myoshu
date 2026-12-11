@@ -295,9 +295,9 @@ function openSocket(platform: Platform, jwt: string, server: string): OgsSocket 
   const login = {
     jwt,
     device_id: platform.deviceId(),
-    user_agent: `Kimyou/${platform.appVersion()}`,
+    user_agent: `Myoshu/${platform.appVersion()}`,
     language: 'en',
-    client: 'kimyou',
+    client: 'myoshu',
     client_version: platform.appVersion(),
   };
   // GobanSocket logs in again by itself after every reconnect.

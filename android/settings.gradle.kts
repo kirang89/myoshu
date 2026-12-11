@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "kimyou"
+rootProject.name = "myoshu"
 include(":app")

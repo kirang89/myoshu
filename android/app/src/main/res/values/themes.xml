@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The window behind Compose: the warm light surface (colors.xml; the dark one is in
-         values-night). Compose draws everything else (kimyou/design/Theme.kt). The splash screen's
+         values-night). Compose draws everything else (myoshu/design/Theme.kt). The splash screen's
          colours are added in values-v31, the first version with those attributes. -->
-    <style name="Base.Theme.Kimyou" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="Base.Theme.Myoshu" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/window</item>
     </style>
 
-    <style name="Theme.Kimyou" parent="Base.Theme.Kimyou" />
+    <style name="Theme.Myoshu" parent="Base.Theme.Myoshu" />
 </resources>

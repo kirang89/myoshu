@@ -3,8 +3,8 @@
 import { OGS_SERVER } from '@core';
 import type { Platform } from '@core';
 
-const TOKEN_KEY = 'kimyou.token';
-const DEVICE_KEY = 'kimyou.device-id';
+const TOKEN_KEY = 'myoshu.token';
+const DEVICE_KEY = 'myoshu.device-id';
 /** Open the dev UI with ?ogs=http://localhost:8090 to use the fake OGS (just fake-ogs) instead of OGS. */
 const SERVER = new URLSearchParams(location.search).get('ogs') ?? OGS_SERVER;
 
@@ -31,10 +31,10 @@ export function devPlatform(): DevPlatform {
     saveStored: (key, text) => localStorage.setItem(key, text),
     removeStored: key => localStorage.removeItem(key),
     // A desktop browser has nothing more durable to hand; records just get keys of their own.
-    loadRecord: key => localStorage.getItem(`kimyou.record|${key}`),
+    loadRecord: key => localStorage.getItem(`myoshu.record|${key}`),
     saveRecord(key, text) {
       try {
-        localStorage.setItem(`kimyou.record|${key}`, text);
+        localStorage.setItem(`myoshu.record|${key}`, text);
         return true;
       } catch {
         return false;

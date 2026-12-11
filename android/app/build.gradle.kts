@@ -12,27 +12,27 @@ fun setting(property: String, environment: String): String? =
 
 // The release signing key. CI decodes it from a secret; without it, assembleRelease still builds, but
 // an unsigned APK (app-release-unsigned.apk) that Android won't install. Debug builds don't use it.
-val releaseKeystore = setting("kimyou.keystoreFile", "KIMYOU_KEYSTORE_FILE")
+val releaseKeystore = setting("myoshu.keystoreFile", "MYOSHU_KEYSTORE_FILE")
 
 android {
     // The Kotlin package; the application id below is what Android and the Play Store know the
     // app by. They differ because "in" (of in.kirang) is a Kotlin keyword.
-    namespace = "kimyou"
+    namespace = "myoshu"
     // Android 17 QPR2 (37.2): Compose 1.13 needs at least 37.1.
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "in.kirang.kimyou"
+        applicationId = "in.kirang.myoshu"
         minSdk = 29
         targetSdk = 37
         // CI sets these per release (the run number makes each versionCode higher than the last).
-        versionCode = setting("kimyou.versionCode", "KIMYOU_VERSION_CODE")?.toInt() ?: 1
-        versionName = setting("kimyou.versionName", "KIMYOU_VERSION_NAME") ?: "0.1.0"
+        versionCode = setting("myoshu.versionCode", "MYOSHU_VERSION_CODE")?.toInt() ?: 1
+        versionName = setting("myoshu.versionName", "MYOSHU_VERSION_NAME") ?: "0.1.0"
 
         // The OAuth application registered on OGS (a Public client: its id isn't a secret). Set
-        // kimyou.ogsClientId in gradle.properties.
-        buildConfigField("String", "OGS_CLIENT_ID", "\"${providers.gradleProperty("kimyou.ogsClientId").getOrElse("")}\"")
+        // myoshu.ogsClientId in gradle.properties.
+        buildConfigField("String", "OGS_CLIENT_ID", "\"${providers.gradleProperty("myoshu.ogsClientId").getOrElse("")}\"")
     }
 
     buildFeatures {
@@ -44,9 +44,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = setting("kimyou.keystorePassword", "KIMYOU_KEYSTORE_PASSWORD")
-                keyAlias = setting("kimyou.keyAlias", "KIMYOU_KEY_ALIAS")
-                keyPassword = setting("kimyou.keyPassword", "KIMYOU_KEY_PASSWORD")
+                storePassword = setting("myoshu.keystorePassword", "MYOSHU_KEYSTORE_PASSWORD")
+                keyAlias = setting("myoshu.keyAlias", "MYOSHU_KEY_ALIAS")
+                keyPassword = setting("myoshu.keyPassword", "MYOSHU_KEY_PASSWORD")
             }
         }
     }

@@ -1,10 +1,10 @@
-// kimyou.kirang.in: what the in-app sign-in needs from the web, since OGS redirects only to https.
+// myoshu.kirang.in: what the in-app sign-in needs from the web, since OGS redirects only to https.
 //
 // - /.well-known/assetlinks.json says the app may open this site's links (an Android App Link).
 //   That lets Chrome's Auth Tab hand OGS's redirect to the app, and Android open it in the app.
 // - /oauth is the redirect URI registered with OGS. The app normally catches the redirect before
 //   this page loads. When it can't (a browser without Auth Tab, or a link Android hasn't verified),
-//   the page passes the code on to the app through its own scheme, in.kirang.kimyou:/oauth.
+//   the page passes the code on to the app through its own scheme, in.kirang.myoshu:/oauth.
 //
 // The code in the query is useless without the verifier the app kept (PKCE), but the server still
 // logs nothing and the page sends no Referer.
@@ -17,7 +17,7 @@ import { createServer } from 'node:http';
 import process from 'node:process';
 
 // The app's own scheme (OgsOAuth.REDIRECT_SCHEME), which the activity's intent filter takes.
-const APP_REDIRECT = 'in.kirang.kimyou:/oauth';
+const APP_REDIRECT = 'in.kirang.myoshu:/oauth';
 
 const assetLinks = JSON.stringify(JSON.parse(readFileSync(new URL('assetlinks.json', import.meta.url), 'utf8')));
 
@@ -29,10 +29,10 @@ const page = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Kimyou</title>
+<title>Myoshu</title>
 <style>body { font: 18px/1.5 system-ui, sans-serif; margin: 3rem 1.5rem; } a { font-weight: 600; }</style>
-<p>Signing in to Kimyou…</p>
-<p><a id="back" href="${APP_REDIRECT}">Return to Kimyou</a></p>
+<p>Signing in to Myoshu…</p>
+<p><a id="back" href="${APP_REDIRECT}">Return to Myoshu</a></p>
 <script>${forward}</script>
 </html>
 `;
@@ -67,6 +67,6 @@ export function startSite(port: number): Promise<Server> {
 if (import.meta.main) {
   const port = Number(process.env['PORT'] ?? 8080);
   await startSite(port);
-  console.log(`kimyou.kirang.in's sign-in server on port ${port}`);
+  console.log(`myoshu.kirang.in's sign-in server on port ${port}`);
   process.on('SIGTERM', () => process.exit(0));
 }

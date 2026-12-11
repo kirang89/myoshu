@@ -36,7 +36,7 @@ export const WARM_DELAY_MS = 3000;
 
 /** Where a player's profile is saved. */
 function key(playerId: number): string {
-  return `kimyou.profile.${playerId}`;
+  return `myoshu.profile.${playerId}`;
 }
 
 /** Bump when ProfileSummary changes shape or how it is worked out, so old saved summaries are ignored. */

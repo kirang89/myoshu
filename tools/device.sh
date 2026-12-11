@@ -12,7 +12,7 @@
 #   games <busy|mid|quiet|live>  show a made-up games list of that size, or the real one again
 #   fake [port]               point the app at the fake OGS on this computer (start it first: just fake-ogs)
 #   real                      point the app back at online-go.com
-#   shot [file] [WxH+X+Y]     screenshot to a PNG (default /tmp/kimyou-shot.png), optionally cropped
+#   shot [file] [WxH+X+Y]     screenshot to a PNG (default /tmp/myoshu-shot.png), optionally cropped
 #   eval <js>                 evaluate JavaScript in the WebView and print the result as JSON
 #
 # ANDROID_SERIAL picks the device when more than one is connected. Never use this to press
@@ -24,8 +24,8 @@ set -euo pipefail
 
 ANDROID_HOME="${ANDROID_HOME:-/opt/homebrew/share/android-commandlinetools}"
 ADB="${ADB:-$ANDROID_HOME/platform-tools/adb}"
-PACKAGE=in.kirang.kimyou
-ACTIVITY="$PACKAGE/kimyou.app.MainActivity"
+PACKAGE=in.kirang.myoshu
+ACTIVITY="$PACKAGE/myoshu.app.MainActivity"
 DEVTOOLS_PORT=9333
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
@@ -107,8 +107,8 @@ look() {
   # Either order, either or both: look dark, look classic, look light realistic.
   for word in "$@"; do
     case "$word" in
-      system | light | dark) args+=(--es kimyou.debug.theme "$word") ;;
-      classic | realistic) args+=(--es kimyou.debug.board "$word") ;;
+      system | light | dark) args+=(--es myoshu.debug.theme "$word") ;;
+      classic | realistic) args+=(--es myoshu.debug.board "$word") ;;
       *) die "$usage" ;;
     esac
   done
@@ -122,7 +122,7 @@ games() {
   local usage="usage: games busy|mid|quiet|live"
   [[ "${1:-}" =~ ^(busy|mid|quiet|live)$ ]] || die "$usage"
   # A running app gets it as a new intent and stays on its screen; adb warns about that.
-  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.games "$1" >/dev/null 2>&1
+  "$ADB" shell am start -n "$ACTIVITY" --es myoshu.debug.games "$1" >/dev/null 2>&1
 }
 
 # Points the app at the fake OGS (tools/fake-ogs.ts) and signs in to it as its tester. The fake
@@ -133,19 +133,19 @@ fake() {
   # The device's localhost:port is this computer's.
   "$ADB" reverse "tcp:$port" "tcp:$port" >/dev/null
   "$ADB" shell am force-stop "$PACKAGE"
-  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.server "http://localhost:$port" \
-    --es kimyou.debug.access fake-access-0 --es kimyou.debug.refresh fake-refresh-0 --el kimyou.debug.expires_in 2592000 >/dev/null
+  "$ADB" shell am start -n "$ACTIVITY" --es myoshu.debug.server "http://localhost:$port" \
+    --es myoshu.debug.access fake-access-0 --es myoshu.debug.refresh fake-refresh-0 --el myoshu.debug.expires_in 2592000 >/dev/null
   wait_for "Your games" 30
 }
 
 real() {
   "$ADB" shell am force-stop "$PACKAGE"
-  "$ADB" shell am start -n "$ACTIVITY" --es kimyou.debug.server ogs >/dev/null
+  "$ADB" shell am start -n "$ACTIVITY" --es myoshu.debug.server ogs >/dev/null
   wait_for "Your games" 30
 }
 
 shot() {
-  local file="${1:-/tmp/kimyou-shot.png}" crop="${2:-}"
+  local file="${1:-/tmp/myoshu-shot.png}" crop="${2:-}"
   "$ADB" exec-out screencap -p >"$file"
   if [[ -n "$crop" ]]; then
     [[ "$crop" =~ ^[0-9]+x[0-9]+\+[0-9]+\+[0-9]+$ ]] || die "crop is WxH+X+Y, e.g. 1080x760+0+1300"
