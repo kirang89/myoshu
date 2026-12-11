@@ -4,14 +4,11 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +86,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -465,12 +463,13 @@ private fun PlayerRow(view: GameView, top: Boolean) {
             .fillMaxWidth()
             .padding(vertical = if (review) 2.dp else 6.dp)
             .drawBehind { drawTurnWash(reach, wash, shape) }
-            .semantics(mergeDescendants = true) {}
+            // The wash and bold name show the turn; TalkBack says it.
+            .semantics(mergeDescendants = true) { if (line.toMove) stateDescription = toMove }
     ) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = if (review) 8.dp else 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Stone(black = color == StoneColor.BLACK, size = 24.dp)
             Spacer(Modifier.width(12.dp))
-            // The player to move in bold, alongside the wash and "to move".
+            // The player to move in bold, alongside the wash.
             Text(
                 line.name,
                 style = MaterialTheme.typography.titleMedium.let { if (line.toMove) it.copy(fontWeight = FontWeight.Bold) else it },
@@ -478,17 +477,6 @@ private fun PlayerRow(view: GameView, top: Boolean) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            // Faded only: the name gives up the room, so nothing else in the row moves.
-            AnimatedVisibility(
-                line.toMove,
-                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec())
-            ) {
-                Row {
-                    Text(toMove, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.width(12.dp))
-                }
-            }
             // In a review the result is in the top bar; the winner's row says so too.
             if (line.winner && review) {
                 Surface(
