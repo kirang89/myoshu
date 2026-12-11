@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/logo.png" alt="Myoshu's icon: two black stones and a white one on a wooden grid" width="128"></p>
+<p align="center"><img src="docs/logo.png" alt="Myoshu's icon: two black stones and a white one on a wooden board" width="128"></p>
 
 # Myoshu
 
