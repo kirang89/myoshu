@@ -108,7 +108,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                         Screen.CreateChallenge -> CreateChallenge(app)
                         Screen.PastGames -> PastGames(app)
                         Screen.Profile -> UnderBar(haze, blurring) { Profile(app) }
-                        Screen.Settings -> Settings(app, platform)
+                        Screen.Settings -> UnderBar(haze, blurring) { Settings(app, platform) }
                     }
                 }
             }
@@ -119,7 +119,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
 
 private fun metadataOf(screen: Screen): Map<String, Any> = when (screen) {
     Screen.SignIn -> mapOf(TOP_LEVEL to true)
-    Screen.Games, Screen.Profile -> mapOf(TAB to true)
+    Screen.Games, Screen.Profile, Screen.Settings -> mapOf(TAB to true)
     else -> emptyMap()
 }
 
@@ -130,7 +130,7 @@ private fun UnderBar(haze: HazeState, blur: State<Boolean>, content: @Composable
 }
 
 /**
- * Games, New game and Profile, while Games or Profile is on top. It slides away under any other
+ * Games, New game, Profile and Settings, while one of the tabs is on top. It slides away under any other
  * screen, which opens full screen, and back when one of them is on top again.
  */
 @Composable
@@ -158,6 +158,9 @@ private fun NavBar(app: AppController, haze: HazeState, blur: Boolean, modifier:
             }
             FloatingNavItem(R.drawable.ic_person, stringResource(R.string.open_profile), selected = shown == Tab.PROFILE) {
                 app.selectTab(Tab.PROFILE)
+            }
+            FloatingNavItem(R.drawable.ic_settings, stringResource(R.string.settings_title), selected = shown == Tab.SETTINGS) {
+                app.selectTab(Tab.SETTINGS)
             }
         }
     }
@@ -285,8 +288,6 @@ private fun Profile(app: AppController) {
         actions = object : ProfileActions {
             override fun send(intent: ProfileIntent) = app.core.profile.send(intent)
 
-            override fun openSettings() = app.show(Screen.Settings)
-
             override fun signOut() = app.signOut()
         }
     )
@@ -318,6 +319,7 @@ private fun Settings(app: AppController, platform: PlatformActions) {
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     SettingsScreen(
         state = SettingsState(theme, palette, style),
+        bottomSpace = floatingNavBarClearance(),
         actions = object : SettingsActions {
             override fun setTheme(choice: ThemeChoice) = app.settings.setTheme(choice)
 
@@ -326,8 +328,6 @@ private fun Settings(app: AppController, platform: PlatformActions) {
             override fun setBoardStyle(style: BoardStyle) = app.settings.setBoardStyle(style)
 
             override fun openNotificationSettings() = platform.openNotificationSettings()
-
-            override fun back() = app.back()
         }
     )
 }

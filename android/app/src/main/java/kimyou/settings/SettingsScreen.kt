@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -18,12 +20,12 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kimyou.R
 import kimyou.core.BoardStyle
@@ -65,27 +68,26 @@ interface SettingsActions {
     fun setBoardStyle(style: BoardStyle)
 
     fun openNotificationSettings()
-
-    fun back()
 }
 
+/**
+ * Appearance and notifications. It's a tab on the nav bar, so it has no back arrow; its content runs
+ * under the bar and leaves [bottomSpace] at its end to scroll clear of it.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
+fun SettingsScreen(state: SettingsState, bottomSpace: Dp, actions: SettingsActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             MediumFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = actions::back) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), contentDescription = stringResource(R.string.back))
-                    }
-                },
                 scrollBehavior = scroll
             )
-        }
+        },
+        // The content goes under the gesture bar; bottomSpace keeps its end clear.
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { padding ->
         Box(
             Modifier
@@ -97,7 +99,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 Modifier
                     .widthIn(max = 640.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomSpace)
             ) {
                 Section(R.string.settings_appearance)
                 Label(R.string.settings_theme)
@@ -136,7 +138,6 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     supportingContent = { Text(stringResource(R.string.settings_notifications_text)) },
                     trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) }
                 ) { Text(stringResource(R.string.settings_notifications)) }
-                Spacer(Modifier.height(24.dp))
             }
         }
     }

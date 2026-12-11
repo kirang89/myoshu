@@ -97,14 +97,12 @@ import kimyou.design.win
 interface ProfileActions {
     fun send(intent: ProfileIntent)
 
-    fun openSettings()
-
     fun signOut()
 }
 
 /**
  * My profile: who I am, my rating over time, and my rated games summed up in three cards (how do I
- * do, against whom, how much do I play). Settings, About and Sign out are in the ⋮ menu. The core
+ * do, against whom, how much do I play). About and Sign out are in the ⋮ menu. The core
  * shows what it last fetched at once and checks OGS behind it; pull down to check now. It's a tab
  * on the nav bar, so it has no back arrow; the cards run under the bar and leave [bottomSpace] at
  * their end to scroll clear of it.
@@ -567,7 +565,6 @@ private fun ProfileMenu(version: String, actions: ProfileActions) {
         }
         val groups = listOf(
             listOf(
-                MenuEntry(R.drawable.ic_settings, R.string.settings_title) { actions.openSettings() },
                 MenuEntry(R.drawable.ic_info, R.string.about_kimyou) { showingAbout = true }
             ),
             listOf(MenuEntry(R.drawable.ic_logout, R.string.sign_out) { confirmingSignOut = true })
