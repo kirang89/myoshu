@@ -6,6 +6,14 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** A build setting from a Gradle property (-P or gradle.properties) or, failing that, the environment. */
+fun setting(property: String, environment: String): String? =
+    providers.gradleProperty(property).orElse(providers.environmentVariable(environment)).orNull?.ifBlank { null }
+
+// The release signing key. CI decodes it from a secret; without it, assembleRelease still builds, but
+// an unsigned APK (app-release-unsigned.apk) that Android won't install. Debug builds don't use it.
+val releaseKeystore = setting("kimyou.keystoreFile", "KIMYOU_KEYSTORE_FILE")
+
 android {
     // The Kotlin package; the application id below is what Android and the Play Store know the
     // app by. They differ because "in" (of in.kirang) is a Kotlin keyword.
@@ -18,8 +26,9 @@ android {
         applicationId = "in.kirang.kimyou"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI sets these per release (the run number makes each versionCode higher than the last).
+        versionCode = setting("kimyou.versionCode", "KIMYOU_VERSION_CODE")?.toInt() ?: 1
+        versionName = setting("kimyou.versionName", "KIMYOU_VERSION_NAME") ?: "0.1.0"
 
         // The OAuth application registered on OGS (a Public client: its id isn't a secret). Set
         // kimyou.ogsClientId in gradle.properties.
@@ -31,8 +40,20 @@ android {
         buildConfig = true
     }
 
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = setting("kimyou.keystorePassword", "KIMYOU_KEYSTORE_PASSWORD")
+                keyAlias = setting("kimyou.keyAlias", "KIMYOU_KEY_ALIAS")
+                keyPassword = setting("kimyou.keyPassword", "KIMYOU_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
