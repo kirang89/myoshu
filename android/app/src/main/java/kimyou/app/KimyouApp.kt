@@ -73,8 +73,6 @@ interface PlatformActions {
 
     fun askForNotifications()
 
-    fun openNotificationSettings()
-
     fun openGameOnOgs(gameId: Long)
 
     suspend fun downloadSgf(gameId: Long): SgfDownload
@@ -114,7 +112,7 @@ fun KimyouApp(app: AppController, platform: PlatformActions) {
                         Screen.CreateChallenge -> CreateChallenge(app)
                         Screen.PastGames -> PastGames(app)
                         Screen.Profile -> UnderBar(haze, blurring, hide) { Profile(app) }
-                        Screen.Settings -> UnderBar(haze, blurring, hide) { Settings(app, platform) }
+                        Screen.Settings -> UnderBar(haze, blurring, hide) { Settings(app) }
                     }
                 }
             }
@@ -330,7 +328,7 @@ private fun CreateChallenge(app: AppController) {
 }
 
 @Composable
-private fun Settings(app: AppController, platform: PlatformActions) {
+private fun Settings(app: AppController) {
     val theme by app.settings.theme.collectAsStateWithLifecycle()
     val style by app.settings.boardStyle.collectAsStateWithLifecycle()
     val light by app.settings.lightPalette.collectAsStateWithLifecycle()
@@ -344,8 +342,6 @@ private fun Settings(app: AppController, platform: PlatformActions) {
             override fun setPalette(dark: Boolean, palette: Palette) = app.settings.setPalette(dark, palette)
 
             override fun setBoardStyle(style: BoardStyle) = app.settings.setBoardStyle(style)
-
-            override fun openNotificationSettings() = platform.openNotificationSettings()
         }
     )
 }

@@ -19,14 +19,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
@@ -39,7 +36,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -66,12 +62,10 @@ interface SettingsActions {
     fun setPalette(dark: Boolean, palette: Palette)
 
     fun setBoardStyle(style: BoardStyle)
-
-    fun openNotificationSettings()
 }
 
 /**
- * Appearance and notifications. It's a tab on the nav bar, so it has no back arrow; its content runs
+ * Appearance: theme, colours and board. It's a tab on the nav bar, so it has no back arrow; its content runs
  * under the bar and leaves [bottomSpace] at its end to scroll clear of it.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -144,14 +138,6 @@ fun SettingsScreen(state: SettingsState, bottomSpace: Dp, actions: SettingsActio
                         )
                     }
                 }
-
-                Section(R.string.settings_notifications)
-                SegmentedListItem(
-                    onClick = actions::openNotificationSettings,
-                    shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
-                    supportingContent = { Text(stringResource(R.string.settings_notifications_text)) },
-                    trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), contentDescription = null) }
-                ) { Text(stringResource(R.string.settings_notifications)) }
             }
         }
     }
