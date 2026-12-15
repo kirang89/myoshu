@@ -28,9 +28,7 @@ button,
 a,
 .label,
 .brand,
-.controls,
 .actions,
-.dots,
 header {
   display: flex;
   align-items: center;
@@ -235,10 +233,11 @@ p {
   display: grid;
   justify-items: center;
   position: relative;
-  gap: 24px;
+  gap: 22px;
 }
 .phone {
-  width: clamp(230px, min(25vw, 30.5vh), 345px);
+  width: clamp(265px, min(28vw, 33vh), 355px);
+  container-type: inline-size;
   padding: 7px;
   border: 2px solid #61615e;
   background: #101010;
@@ -249,65 +248,24 @@ p {
     0 34px 56px -16px #0c1b1c68,
     0 7px 14px #0c1b1c29;
   position: relative;
-  cursor: zoom-in;
 }
 .phone:before {
   content: "";
   position: absolute;
   top: 2.8%;
+  left: 48%;
+  z-index: 6;
+  pointer-events: none;
   width: 4%;
   aspect-ratio: 1;
   background: #121212;
   border-radius: 50%;
   box-shadow: 0 0 1px #777;
 }
-.phone img {
-  width: 100%;
-  aspect-ratio: 1080/2398;
-  border-radius: 13% / 6%;
-  display: block;
-}
-.controls {
-  border-radius: 30px;
-  background: #fffef3df;
-  color: #20352f;
-  backdrop-filter: blur(10px);
-  padding: 0 4px;
-  box-shadow: 0 2px 10px #0001;
-}
-.controls > button,
 #close {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-}
-.controls > button:hover {
-  background: #8882;
-}
-[data-step="-1"] svg {
-  transform: rotate(180deg);
-}
-.dots button {
-  width: 20px;
-  height: 44px;
-}
-.dots button:before {
-  content: "";
-  background: currentColor;
-  opacity: 0.32;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-.dots [aria-current="true"]:before {
-  opacity: 1;
-  width: 10px;
-  height: 10px;
-}
-.dark .controls,
-dialog .controls {
-  background: #101819dc;
-  color: white;
 }
 dialog {
   background: none;
@@ -322,20 +280,11 @@ dialog::backdrop {
   background: #050909e8;
   backdrop-filter: blur(8px);
 }
-dialog img {
-  display: block;
-  height: min(81dvh, 175vw);
-  margin: 0 auto 14px;
-  border-radius: 22px;
-}
-dialog .controls {
-  gap: 12px;
-  font-size: 14px;
-}
 #close {
   position: fixed;
-  top: 14px;
-  right: 14px;
+  top: 6px;
+  right: 8px;
+  z-index: 10;
   background: #222c;
 }
 body:has(dialog[open]) {
@@ -436,7 +385,7 @@ body:has(dialog[open]) {
     width: 100%;
   }
   .phone {
-    width: min(63vw, 274px);
+    width: min(82vw, 334px);
   }
 }
 @media (max-width: 370px) {

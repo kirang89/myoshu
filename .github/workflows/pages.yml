@@ -6,9 +6,12 @@ on:
     branches: [main]
     paths:
       - 'landing/**'
-      - 'oauth/assetlinks.json'
-      - 'oauth/server.ts'
-      - 'oauth/pages.ts'
+      - 'oauth/**'
+      - 'core/src/game/**'
+      - 'core/src/screens/profile-summary.ts'
+      - 'core/src/screens/results.ts'
+      - 'core/test/support/fake-ogs-server/world.ts'
+      - 'package-lock.json'
       - '.github/workflows/pages.yml'
 
 permissions:
@@ -32,6 +35,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: node --test oauth/server.test.ts
       - run: node oauth/pages.ts
       - uses: actions/upload-pages-artifact@v5
