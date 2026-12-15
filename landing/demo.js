@@ -22,8 +22,7 @@ const icon = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths
 const btn = (action, label, graphic, attr = '') =>
   `<button data-do="${action}" aria-label="${label}" title="${label}" ${attr}>${icon(graphic)}</button>`;
 const stone = black => `<i class="stone ${black ? 'black' : ''}"></i>`;
-const phone = $('.phone'),
-  modal = $('dialog');
+const phone = $('.phone');
 phone.innerHTML = `<div id="screen">
   <div id="status">9:41 <svg viewBox="0 0 60 16" style="width:17cqw;height:5cqw"><path d="M1 13v-1m4 1V9m4 4V6m4 7V3M19 5q7-6 14 0M22 8q4-4 8 0M25 11h2"/><rect x="39" y="3" width="17" height="10" rx="3"/><path d="M42 6h11v4H42zM59 7v2" fill="currentColor"/></svg></div>
   <div id="match">
@@ -269,19 +268,6 @@ $('#theme').onclick = () => {
   prefs.theme = night ? 'Dark' : 'Light';
   theme(night);
 };
-function expand() {
-  modal.append(phone);
-  modal.showModal();
-  $('#close').focus({ preventScroll: true });
-}
-$('#enlarge').onclick = expand;
-$('#close').onclick = () => modal.close();
-modal.onclick = e => {
-  if (e.target === modal) {
-    modal.close();
-  }
-};
-modal.onclose = () => $('.gallery').prepend(phone);
 shade.onclick = e => {
   if (e.target === shade) {
     closeSheet();

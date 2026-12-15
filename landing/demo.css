@@ -28,14 +28,6 @@
     font-size: 22px;
   }
 }
-dialog .phone {
-  width: min(43dvh, 94vw, 455px);
-}
-@media (max-width: 480px) {
-  dialog .phone {
-    width: min(40dvh, 94vw);
-  }
-}
 #screen {
   --surface: #fafafa;
   --text: #181818;
