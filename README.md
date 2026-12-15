@@ -30,4 +30,4 @@ Every push to `main` publishes a signed APK on the [Releases page](https://githu
 
 ## License
 
-You can use, modify, and share Myoshu for noncommercial purposes under the [Myoshu Noncommercial License](LICENSE). Keep the license and copyright notices with each copy, and mark any changes. You may not sell, monetize, relicense, or sublicense Myoshu.
+Myoshu is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). You can use, modify, and share it for noncommercial purposes. If you share a copy, include the license or [a link to it](https://polyformproject.org/licenses/noncommercial/1.0.0) and any required notices. You may not sublicense or transfer your license.
