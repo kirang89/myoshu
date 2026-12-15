@@ -30,4 +30,4 @@ Every push to `main` publishes a signed APK on the [Releases page](https://githu
 
 ## License
 
-Private. Not licensed for use or distribution.
+Myoshu is licensed under the [GNU General Public License, version 3 only](LICENSE) (`GPL-3.0-only`).

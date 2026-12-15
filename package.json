@@ -2,6 +2,7 @@
   "name": "myoshu",
   "version": "0.1.0",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "An Android client for playing games on OGS, with the board drawn by Goban.",
   "type": "module",
   "scripts": {
