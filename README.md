@@ -30,4 +30,4 @@ Every push to `main` publishes a signed APK on the [Releases page](https://githu
 
 ## License
 
-Private. Not licensed for use or distribution.
+You can use, modify, and share Myoshu for noncommercial purposes under the [Myoshu Noncommercial License](LICENSE). Keep the license and copyright notices with each copy, and mark any changes. You may not sell, monetize, relicense, or sublicense Myoshu.
