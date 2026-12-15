@@ -39,6 +39,8 @@ test('the redirect page passes the query on to the app’s scheme, and keeps it 
   const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? '';
   const hash = createHash('sha256').update(script).digest('base64');
   assert.ok(response.headers.get('content-security-policy')?.includes(`script-src 'sha256-${hash}'`));
+  assert.ok(html.includes(`<meta http-equiv="Content-Security-Policy" content="${response.headers.get('content-security-policy')}">`));
+  assert.match(html, /<meta name="referrer" content="no-referrer">/);
 });
 
 test('anything else is not found', async () => {

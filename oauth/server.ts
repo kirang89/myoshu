@@ -25,9 +25,14 @@ const forward = `const target = ${JSON.stringify(APP_REDIRECT)} + location.searc
 document.getElementById('back').href = target;
 if (location.search) location.replace(target);`;
 
-const page = `<!doctype html>
+const policy = `default-src 'none'; script-src 'sha256-${createHash('sha256').update(forward).digest('base64')}'; style-src 'unsafe-inline'`;
+
+// Pages can't set custom response headers. Keep the script policy and referrer policy in the HTML too.
+export const redirectPage = `<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Myoshu</title>
 <style>body { font: 18px/1.5 system-ui, sans-serif; margin: 3rem 1.5rem; } a { font-weight: 600; }</style>
@@ -39,7 +44,7 @@ const page = `<!doctype html>
 
 const pageHeaders = {
   'cache-control': 'no-store',
-  'content-security-policy': `default-src 'none'; script-src 'sha256-${createHash('sha256').update(forward).digest('base64')}'; style-src 'unsafe-inline'`,
+  'content-security-policy': policy,
   'content-type': 'text/html; charset=utf-8',
   'referrer-policy': 'no-referrer',
 };
@@ -54,7 +59,7 @@ export function startSite(port: number): Promise<Server> {
       // Android's check wants exactly this: 200, application/json, no redirect.
       response.writeHead(200, { 'cache-control': 'max-age=300', 'content-type': 'application/json' }).end(assetLinks);
     } else if (pathname === '/oauth') {
-      response.writeHead(200, pageHeaders).end(page);
+      response.writeHead(200, pageHeaders).end(redirectPage);
     } else {
       response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not found');
     }

@@ -33,11 +33,22 @@ myoshu.ogsClientId=<client ID>
 
 A public client's ID isn't a secret, but it is per developer, so it isn't committed.
 
-The app signs in in an Auth Tab (a browser tab over the app), with PKCE. OGS redirects only to `https`, so the redirect is an Android App Link: `myoshu.kirang.in` is served by `oauth/`, a small Node server on Fly (`just deploy-oauth`), whose `/.well-known/assetlinks.json` says which signing keys' apps may open it. It lists the debug key of the computer the app was first built on. A build signed with another key (another computer's debug key, or a release key) needs that key's SHA-256 fingerprint added there (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`) and the server deployed again; otherwise the browser can't confirm the redirect is the app's and the sign-in fails. `adb shell pm get-app-links in.kirang.myoshu` shows whether Android has verified it.
+The app signs in in an Auth Tab (a browser tab over the app), with PKCE. OGS redirects only to `https`, so the redirect is an Android App Link. Android reads `https://myoshu.kirang.in/.well-known/assetlinks.json` to check which signing keys' apps may open it. For a new key, add its SHA-256 fingerprint to `oauth/assetlinks.json` and redeploy the site. For a debug key, run `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`. `adb shell pm get-app-links in.kirang.myoshu` shows whether Android has verified the domain.
 
 In browsers without Auth Tab, the redirect opens the app as an App Link, and if Android hasn't verified the link, the page at `/oauth` passes the code on to the app's own scheme, `in.kirang.myoshu:/oauth`.
 
 `just login` signs a debug build in from the computer instead, without touching the phone: with the phone or emulator connected and the app installed, it opens OGS in the computer's browser, takes the redirect on port 8765, and passes the tokens to the app over adb.
+
+### GitHub Pages
+
+Edit `landing/` for the home page. Run `node oauth/pages.ts` with Node 24 to build `dist/pages/`. It includes the same sign-in fallback and Android verification file as the Fly server. While DNS still points to Fly, use `just deploy-oauth` for sign-in updates.
+
+To move `myoshu.kirang.in` to Pages:
+
+1. Once the repo is public and the workflow is on `main`, select **Settings → Pages → Source → GitHub Actions**. Run **Actions → GitHub Pages → Run workflow** on `main`. Later pushes that change the site or sign-in files deploy automatically.
+2. Check `https://kirang89.github.io/myoshu/`, `/myoshu/oauth` (look for “Return to Myoshu”) and `/myoshu/.well-known/assetlinks.json` (HTTP 200, JSON, no redirect) before switching DNS.
+3. In **Settings → Pages**, save `myoshu.kirang.in` as the custom domain. In Cloudflare, replace the `myoshu` A and AAAA records with a single **DNS only** CNAME to `kirang89.github.io`. Keep the old Fly addresses for rollback.
+4. Enable **Enforce HTTPS** once the certificate is ready. Verify `https://myoshu.kirang.in/.well-known/assetlinks.json` and `/oauth`, then test Android sign-in before retiring Fly. The OGS redirect URI stays the same.
 
 ### Releases
 
@@ -59,7 +70,7 @@ base64 -i myoshu-release.keystore | pbcopy     # the keystore, for MYOSHU_KEYSTO
 | `MYOSHU_KEY_PASSWORD` | the key's password (a PKCS12 keystore's is the keystore's) |
 | `OGS_CLIENT_ID` | the OGS client ID, as in `~/.gradle/gradle.properties` |
 
-Sign-in from a release build also needs the release key in `oauth/assetlinks.json` (see [OGS sign-in](#ogs-sign-in)): add its SHA-256 fingerprint (`keytool -list -v -keystore myoshu-release.keystore -alias myoshu`, or the one the workflow's run summary shows) to `sha256_cert_fingerprints`, keeping the debug key's, and run `just deploy-oauth`. The workflow warns when the key isn't listed.
+Sign-in from a release build also needs the release key in `oauth/assetlinks.json` (see [OGS sign-in](#ogs-sign-in)): add its SHA-256 fingerprint (`keytool -list -v -keystore myoshu-release.keystore -alias myoshu`, or the one the workflow's run summary shows) to `sha256_cert_fingerprints`, keeping the debug key's, and [deploy the site](#github-pages). The workflow warns when the key isn't listed.
 
 To build a signed release locally, set the same values as Gradle properties (`myoshu.keystoreFile`, `myoshu.keystorePassword`, `myoshu.keyAlias`, `myoshu.keyPassword`) or environment variables (`MYOSHU_KEYSTORE_FILE`, `MYOSHU_KEYSTORE_PASSWORD`, `MYOSHU_KEY_ALIAS`, `MYOSHU_KEY_PASSWORD`) and run `cd android && ./gradlew assembleRelease`. Without them it builds an unsigned APK; debug builds never use them.
 
