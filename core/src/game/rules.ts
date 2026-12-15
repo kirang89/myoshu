@@ -2,7 +2,7 @@
 // group, the territory while scoring. Goban's game functions do the work. They are pure and don't
 // touch the DOM, so this runs anywhere. OGS remains the authority on legality; checking here only
 // lets the app say "ko" or "occupied" at once instead of waiting for the server to refuse.
-import { labelPoint, markGroup, markPoint, newGame, pass, play, resumePlay, setMode } from '@kiranpg/goban';
+import { labelPoint, markGroup, markPoint, newGame, pass, play, resumePlay, saveSgf, setMode } from '@kiranpg/goban';
 import type { Game, Result, Shape } from '@kiranpg/goban';
 import { opponentOf, samePoint } from './game-record.ts';
 import type { Color, GameRecord, Move, Point, Stone } from './game-record.ts';
@@ -25,6 +25,11 @@ export type Legality = { readonly legal: true } | { readonly legal: false; reado
 /** The boards Goban draws. OGS has other sizes, which this app shows a message for. */
 export function isSupportedSize(size: number): boolean {
   return size === 9 || size === 13 || size === 19;
+}
+
+/** A local game without a server-side SGF, as in the landing page demo. */
+export function gameSgf(record: GameRecord): string {
+  return saveSgf(replay(record));
 }
 
 /**

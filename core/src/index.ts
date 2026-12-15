@@ -19,4 +19,5 @@ export type { ProfileScreen, Profiles } from './screens/profile-screen.ts';
 export type * from './screens/views.ts';
 export type { Color, GameRecord, Point, Stone } from './game/game-record.ts';
 // For renderers that draw with Goban: the record as a Goban game value.
-export { gobanGameOf } from './game/rules.ts';
+export { gameSgf, gobanGameOf, withPlayed } from './game/rules.ts';
+export { recordUpTo } from './game/game-record.ts';

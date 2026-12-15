@@ -41,7 +41,9 @@ In browsers without Auth Tab, the redirect opens the app as an App Link, and if 
 
 ### GitHub Pages
 
-Edit `landing/` for the home page. Run `node oauth/pages.ts` with Node 24 to build `dist/pages/`. It includes the same sign-in fallback and Android verification file as the Fly server. While DNS still points to Fly, use `just deploy-oauth` for sign-in updates.
+Edit `landing/` for the home page. After `npm ci`, run `node oauth/pages.ts` with Node 24 to build `dist/pages/` and `python3 -m http.server --directory dist/pages` to preview it. The build generates games and profile charts from the fake OGS. Demo moves and messages stay in the tab until reload.
+
+The site includes the same sign-in fallback and Android verification file as the Fly server. While DNS still points to Fly, use `just deploy-oauth` for sign-in updates.
 
 To move `myoshu.kirang.in` to Pages:
 
